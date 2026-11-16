@@ -13,3 +13,7 @@ libraryDependencies += "org.apache.spark" %% "spark-core" % "4.2.0"
 libraryDependencies += "org.apache.spark" %% "spark-sql" % "4.2.0"
 // Source: https://mvnrepository.com/artifact/org.apache.spark/spark-hadoop-cloud
 libraryDependencies += "org.apache.spark" %% "spark-hadoop-cloud" % "4.2.0"
+
+// Spark 4.2.0 tire scala-library 2.13.18 : on garde le Scala 2.13.17 imposé par le dépôt du prof.
+// Alternative plus propre, à décider en groupe : passer scalaVersion à 2.13.18.
+ThisBuild / allowUnsafeScalaLibUpgrade := true
