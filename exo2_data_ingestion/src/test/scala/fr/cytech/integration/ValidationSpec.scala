@@ -35,15 +35,16 @@ class ValidationSpec extends AnyFunSuite with TestTrips {
     "cbd_congestion_fee_tarif" -> Seq("cbd_congestion_fee" -> 0.5)
   )
 
-  test("les tarifs officiels anciens et actuels des suppléments sont acceptés") {
+  test("les tarifs officiels anciens et actuels des suppléments sont acceptés, au centime près") {
     val tariffs = Seq(
       trip("mta_tax" -> 0.0, "improvement_surcharge" -> 0.3, "congestion_surcharge" -> 0.75, "Airport_fee" -> 1.25, "cbd_congestion_fee" -> 0.0),
       trip("improvement_surcharge" -> 0.0, "congestion_surcharge" -> 0.0, "Airport_fee" -> 1.75),
-      trip("Airport_fee" -> 2.0)
+      trip("Airport_fee" -> 2.0),
+      trip("improvement_surcharge" -> (0.1 + 0.2))
     )
     val result = Validation.validate(rawDf(tariffs), contract, jan2025)
     assert(reasons(result.rejected).isEmpty)
-    assert(result.valid.count() == 3)
+    assert(result.valid.count() == 4)
   }
 
   test("un supplément négatif n'est compté que par montants_positifs") {
