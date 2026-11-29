@@ -136,6 +136,19 @@ class ValidationSpec extends AnyFunSuite with TestTrips {
     assert(reasons(notANumber.rejected) == List(List("type_invalide:vendor_id", "vendor_valide")))
   }
 
+  test("une conversion numérique qui perd de l'information est rejetée avec type_invalide:<colonne>") {
+    val doubleCounts = rawSchema.map { case (n, t) => if (n == "passenger_count" || n == "RatecodeID") n -> DoubleType else n -> t }
+    val rows = Seq(
+      trip("passenger_count" -> 2.0, "RatecodeID" -> 1.0),
+      trip("passenger_count" -> 1.5, "RatecodeID" -> 1.0),
+      trip("passenger_count" -> 1.0, "RatecodeID" -> 1.7)
+    )
+    val result = Validation.validate(rawDf(rows, doubleCounts), contract, jan2025)
+    val kept = result.valid.collect().toList
+    assert(kept.map(r => (r.getAs[Int]("passenger_count"), r.getAs[Int]("ratecode_id"))) == List((2, 1)))
+    assert(reasons(result.rejected).toSet == Set(List("type_invalide:passenger_count"), List("type_invalide:ratecode_id")))
+  }
+
   test("une date passe dans le pipeline sans changer d'heure") {
     val expected = LocalDateTime.of(2025, 1, 15, 8, 30)
     val fromNtz = validateOne(trip("tpep_pickup_datetime" -> expected)).valid

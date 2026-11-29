@@ -7,7 +7,7 @@ import scala.util.{Failure, Success, Try}
 
 import org.apache.spark.sql.{Column, DataFrame}
 import org.apache.spark.sql.functions._
-import org.apache.spark.sql.types.BooleanType
+import org.apache.spark.sql.types.{BooleanType, NumericType}
 
 final case class ValidationResult(valid: DataFrame, rejected: DataFrame)
 
@@ -51,7 +51,8 @@ object Validation {
 
   /**
    * Garde les colonnes de output_schema, dans l'ordre et avec leur type (try_cast : null si la conversion échoue).
-   * Crée reject_reasons avec une raison « type_invalide:<colonne> » par valeur non nulle devenue null au cast.
+   * Crée reject_reasons avec une raison « type_invalide:<colonne> » par valeur non nulle que la conversion perd :
+   * devenue null, ou modifiée entre deux types numériques (aller-retour différent, par exemple 1.5 -> 1).
    */
   def castToSchema(df: DataFrame, contract: Contract): DataFrame = {
     val sources = contract.outputSchema.map(spec => spec -> findColumn(df, spec.name))
@@ -61,7 +62,12 @@ object Validation {
         s"Colonnes absentes après renommage et ajout des colonnes manquantes : ${missing.mkString(", ")}")
     val columns = sources.collect { case (spec, Some(name)) => (spec, col(name), col(name).try_cast(spec.dataType)) }
     val typeErrors = columns.map { case (spec, source, cast) =>
-      when(source.isNotNull && cast.isNull, lit(TypeErrorPrefix + spec.name))
+      val sourceType = df.schema(findColumn(df, spec.name).get).dataType
+      val lossy = (sourceType, spec.dataType) match {
+        case (from: NumericType, to: NumericType) if from != to => cast.isNull || cast.cast(from) =!= source
+        case _ => cast.isNull
+      }
+      when(source.isNotNull && lossy, lit(TypeErrorPrefix + spec.name))
     }
     df.select(columns.map { case (spec, _, cast) => cast.as(spec.name) } :+ array_compact(array(typeErrors: _*)).as(RejectReasons): _*)
   }
