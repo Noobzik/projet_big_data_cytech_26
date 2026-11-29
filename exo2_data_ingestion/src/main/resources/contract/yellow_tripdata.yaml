@@ -101,3 +101,29 @@ rules:
   - name: store_and_fwd_valide
     description: "Indicateur d'envoi différé : Y, N ou absent"
     condition: "store_and_fwd_flag IS NULL OR store_and_fwd_flag IN ('Y', 'N')"
+
+  # Suppléments : valeur de la grille tarifaire TLC, tarifs anciens et actuels acceptés.
+  # Le dictionnaire ne donne pas les montants : il renvoie à la page tarifaire
+  # https://www.nyc.gov/site/tlc/passengers/taxi-fare.page (consultée le 29 novembre 2026).
+  # Une valeur négative passe ici : elle n'est comptée que par montants_positifs.
+  - name: mta_tax_tarif
+    description: "0 ou 0.50 (MTA State Surcharge, page tarifaire TLC)"
+    condition: "mta_tax < 0 OR mta_tax IN (0, 0.5)"
+
+  - name: improvement_surcharge_tarif
+    description: "0, 1.00 (page tarifaire TLC) ou 0.30 (ancien tarif, observé dans les données faute de source datée)"
+    condition: "improvement_surcharge < 0 OR improvement_surcharge IN (0, 0.3, 1.0)"
+
+  - name: congestion_surcharge_tarif
+    description: "0, 2.50 (taxi jaune) ou 0.75 (course partagée), page tarifaire TLC"
+    condition: "congestion_surcharge < 0 OR congestion_surcharge IN (0, 0.75, 2.5)"
+
+  - name: airport_fee_tarif
+    description: >-
+      0, 2.00 (tarif actuel, page tarifaire TLC), 1.75 et 1.25 (tarifs observés dans les données
+      d'octobre 2024 et janvier 2025, faute de source datée)
+    condition: "airport_fee < 0 OR airport_fee IN (0, 1.25, 1.75, 2.0)"
+
+  - name: cbd_congestion_fee_tarif
+    description: "0 ou 0.75 (MTA Congestion Pricing toll depuis le 5 janvier 2025, page tarifaire TLC)"
+    condition: "cbd_congestion_fee < 0 OR cbd_congestion_fee IN (0, 0.75)"

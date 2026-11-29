@@ -27,8 +27,31 @@ class ValidationSpec extends AnyFunSuite with TestTrips {
       "tpep_dropoff_datetime" -> LocalDateTime.of(2025, 1, 1, 0, 10)),
     "distance_positive" -> Seq("trip_distance" -> 0.0),
     "montants_positifs" -> Seq("tip_amount" -> -1.0),
-    "store_and_fwd_valide" -> Seq("store_and_fwd_flag" -> "X")
+    "store_and_fwd_valide" -> Seq("store_and_fwd_flag" -> "X"),
+    "mta_tax_tarif" -> Seq("mta_tax" -> 0.8),
+    "improvement_surcharge_tarif" -> Seq("improvement_surcharge" -> 0.5),
+    "congestion_surcharge_tarif" -> Seq("congestion_surcharge" -> 1.0),
+    "airport_fee_tarif" -> Seq("Airport_fee" -> 5.0),
+    "cbd_congestion_fee_tarif" -> Seq("cbd_congestion_fee" -> 0.5)
   )
+
+  test("les tarifs officiels anciens et actuels des suppléments sont acceptés") {
+    val tariffs = Seq(
+      trip("mta_tax" -> 0.0, "improvement_surcharge" -> 0.3, "congestion_surcharge" -> 0.75, "Airport_fee" -> 1.25, "cbd_congestion_fee" -> 0.0),
+      trip("improvement_surcharge" -> 0.0, "congestion_surcharge" -> 0.0, "Airport_fee" -> 1.75),
+      trip("Airport_fee" -> 2.0)
+    )
+    val result = Validation.validate(rawDf(tariffs), contract, jan2025)
+    assert(reasons(result.rejected).isEmpty)
+    assert(result.valid.count() == 3)
+  }
+
+  test("un supplément négatif n'est compté que par montants_positifs") {
+    Seq("mta_tax" -> -0.5, "improvement_surcharge" -> -1.0, "congestion_surcharge" -> -2.5,
+      "Airport_fee" -> -1.75, "cbd_congestion_fee" -> -0.75).foreach { negative =>
+      assert(reasons(validateOne(trip(negative)).rejected) == List(List("montants_positifs")), negative._1)
+    }
+  }
 
   test("chaque règle du contrat a un cas de test") {
     assert(violations.map(_._1).toSet == contract.rules.map(_.name).toSet)
