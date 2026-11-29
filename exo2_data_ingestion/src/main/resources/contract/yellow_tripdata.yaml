@@ -23,17 +23,12 @@ missing_columns:
   cbd_congestion_fee: 0.0
 
 # 3. Remplacement des nulls.
-#    Les courses Flex Fare (payment_type = 0, 10 à 15 % des lignes) n'ont pas de RatecodeID :
-#    99 = « Null/unknown » dans le dictionnaire. Sans ce remplacement, ces courses seraient rejetées.
-#    passenger_count reste null (inconnu pour ces courses).
+#    Les courses Flex Fare (payment_type = 0, 10 à 15 % des lignes) n'ont ni RatecodeID, ni passenger_count,
+#    ni congestion_surcharge, ni Airport_fee. RatecodeID devient 99 (« Null/unknown » dans le dictionnaire) :
+#    sans ce remplacement, ces courses seraient rejetées. Les autres restent null : un montant inconnu
+#    n'est pas un montant nul.
 fill_nulls:
   ratecode_id: 99
-  extra: 0.0
-  mta_tax: 0.0
-  tolls_amount: 0.0
-  improvement_surcharge: 0.0
-  congestion_surcharge: 0.0
-  airport_fee: 0.0
 
 # 4. Schéma de sortie de nyc_clean : ordre et types imposés, identiques pour tous les mois.
 #    Les colonnes techniques (source_file, ingested_at, year, month) sont ajoutées par le job.
@@ -92,11 +87,12 @@ rules:
     condition: "trip_distance > 0"
 
   - name: montants_positifs
-    description: "Aucun montant négatif (remboursements et litiges exclus)"
+    description: "Aucun montant négatif (remboursements et litiges exclus) ; un supplément inconnu (null) est accepté"
     condition: >-
-      fare_amount >= 0 AND extra >= 0 AND mta_tax >= 0 AND tip_amount >= 0
-      AND tolls_amount >= 0 AND improvement_surcharge >= 0 AND total_amount >= 0
-      AND congestion_surcharge >= 0 AND airport_fee >= 0 AND cbd_congestion_fee >= 0
+      fare_amount >= 0 AND tip_amount >= 0 AND total_amount >= 0 AND cbd_congestion_fee >= 0
+      AND coalesce(extra, 0) >= 0 AND coalesce(mta_tax, 0) >= 0 AND coalesce(tolls_amount, 0) >= 0
+      AND coalesce(improvement_surcharge, 0) >= 0 AND coalesce(congestion_surcharge, 0) >= 0
+      AND coalesce(airport_fee, 0) >= 0
 
   - name: store_and_fwd_valide
     description: "Indicateur d'envoi différé : Y, N ou absent"
@@ -105,26 +101,26 @@ rules:
   # Suppléments : valeur de la grille tarifaire TLC, tarifs anciens et actuels acceptés.
   # Le dictionnaire ne donne pas les montants : il renvoie à la page tarifaire
   # https://www.nyc.gov/site/tlc/passengers/taxi-fare.page (consultée le 29 novembre 2026).
-  # Une valeur négative passe ici : elle n'est comptée que par montants_positifs.
+  # Une valeur inconnue (null) est acceptée ; une valeur négative passe aussi : elle n'est comptée que par montants_positifs.
   # round(…, 2) : comparaison au centime, insensible aux erreurs d'arrondi des doubles.
   - name: mta_tax_tarif
     description: "0 ou 0.50 (MTA State Surcharge, page tarifaire TLC)"
-    condition: "mta_tax < 0 OR round(mta_tax, 2) IN (0, 0.5)"
+    condition: "mta_tax IS NULL OR mta_tax < 0 OR round(mta_tax, 2) IN (0, 0.5)"
 
   - name: improvement_surcharge_tarif
     description: "0, 1.00 (page tarifaire TLC) ou 0.30 (ancien tarif, observé dans les données faute de source datée)"
-    condition: "improvement_surcharge < 0 OR round(improvement_surcharge, 2) IN (0, 0.3, 1.0)"
+    condition: "improvement_surcharge IS NULL OR improvement_surcharge < 0 OR round(improvement_surcharge, 2) IN (0, 0.3, 1.0)"
 
   - name: congestion_surcharge_tarif
     description: "0, 2.50 (taxi jaune) ou 0.75 (course partagée), page tarifaire TLC"
-    condition: "congestion_surcharge < 0 OR round(congestion_surcharge, 2) IN (0, 0.75, 2.5)"
+    condition: "congestion_surcharge IS NULL OR congestion_surcharge < 0 OR round(congestion_surcharge, 2) IN (0, 0.75, 2.5)"
 
   - name: airport_fee_tarif
     description: >-
       0, 2.00 (tarif actuel, page tarifaire TLC), 1.75 et 1.25 (tarifs observés dans les données
       d'octobre 2024 et janvier 2025, faute de source datée)
-    condition: "airport_fee < 0 OR round(airport_fee, 2) IN (0, 1.25, 1.75, 2.0)"
+    condition: "airport_fee IS NULL OR airport_fee < 0 OR round(airport_fee, 2) IN (0, 1.25, 1.75, 2.0)"
 
   - name: cbd_congestion_fee_tarif
     description: "0 ou 0.75 (MTA Congestion Pricing toll depuis le 5 janvier 2025, page tarifaire TLC)"
-    condition: "cbd_congestion_fee < 0 OR round(cbd_congestion_fee, 2) IN (0, 0.75)"
+    condition: "cbd_congestion_fee IS NULL OR cbd_congestion_fee < 0 OR round(cbd_congestion_fee, 2) IN (0, 0.75)"

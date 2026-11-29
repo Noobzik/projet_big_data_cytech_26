@@ -71,12 +71,31 @@ class ValidationSpec extends AnyFunSuite with TestTrips {
     assert(reasons(result.rejected) == List(List("vendor_valide", "distance_positive")))
   }
 
-  test("une course Flex Fare sans ratecode ni passagers est gardée avec ratecode_id = 99") {
-    val result = validateOne(trip("payment_type" -> 0L, "RatecodeID" -> null, "passenger_count" -> null))
+  test("une course Flex Fare est gardée avec ratecode_id = 99 et ses valeurs inconnues à null") {
+    val flex = trip("payment_type" -> 0L, "RatecodeID" -> null, "passenger_count" -> null, "store_and_fwd_flag" -> null,
+      "congestion_surcharge" -> null, "Airport_fee" -> null)
+    val result = validateOne(flex)
     val row = result.valid.collect().head
     assert(row.getAs[Int]("ratecode_id") == 99)
-    assert(row.isNullAt(row.fieldIndex("passenger_count")))
+    Seq("passenger_count", "store_and_fwd_flag", "congestion_surcharge", "airport_fee").foreach { c =>
+      assert(row.isNullAt(row.fieldIndex(c)), c)
+    }
     assert(result.rejected.isEmpty)
+  }
+
+  test("un supplément inconnu (null) est gardé à null, sans rejet") {
+    Seq("extra", "mta_tax", "tolls_amount", "improvement_surcharge", "congestion_surcharge", "Airport_fee").foreach { c =>
+      val result = validateOne(trip(c -> null))
+      assert(result.rejected.isEmpty, c)
+      val row = result.valid.collect().head
+      assert(row.isNullAt(row.fieldIndex(c.toLowerCase)), c)
+    }
+  }
+
+  test("un montant obligatoire null est rejeté par montants_positifs") {
+    Seq("fare_amount", "tip_amount", "total_amount", "cbd_congestion_fee").foreach { c =>
+      assert(reasons(validateOne(trip(c -> null)).rejected) == List(List("montants_positifs")), c)
+    }
   }
 
   test("un fichier sans cbd_congestion_fee obtient la colonne à 0") {
