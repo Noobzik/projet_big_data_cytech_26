@@ -33,8 +33,10 @@ object Main {
       month <- parseArgs(args)
       config <- Config.fromEnv()
       contract <- Contract.load()
-      _ <- Try(withSpark(config)(spark => runMonth(spark, month, config, contract))).toEither.left
-        .map(e => s"Échec : ${e.getMessage}")
+      _ <- Try(withSpark(config)(spark => runMonth(spark, month, config, contract))).toEither.left.map { e =>
+        log.error("Échec du job", e)
+        s"Échec : ${Option(e.getMessage).getOrElse(e.getClass.getName)}"
+      }
     } yield ()
 
     result.left.foreach { error =>
