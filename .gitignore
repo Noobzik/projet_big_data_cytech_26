@@ -1,0 +1,35 @@
+# Données : jamais dans git (seuls les .gitkeep gardent l'arborescence)
+data/**
+!data/**/
+!data/**/.gitkeep
+*.parquet
+*.csv.gz
+
+# Secrets
+.env
+!.env.example
+
+# Scala / sbt / IntelliJ
+target/
+project/target/
+project/project/
+.bsp/
+.idea/
+.metals/
+.bloop/
+*.class
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+__marimo__/
+
+# MLflow
+mlruns/
+mlartifacts/
+
+# Système
+.DS_Store

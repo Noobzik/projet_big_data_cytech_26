@@ -11,13 +11,67 @@ services:
         - RUSTFS_ADDRESS=0.0.0.0:9000
         - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
         - RUSTFS_CONSOLE_ENABLE=true
-        - RUSTFS_ACCESS_KEY=rustfsadmin
-        - RUSTFS_SECRET_KEY=rustfsadmin
+        - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY:?copier .env.example en .env}
+        - RUSTFS_SECRET_KEY=${S3_SECRET_KEY:?copier .env.example en .env}
         - RUSTFS_VOLUMES=/data
     volumes:
         - rustfs-data:/data
     networks:
         - spark-net
+
+  # Crée le bucket et ses préfixes au démarrage, puis s'arrête.
+  # Un nom de bucket S3 n'accepte pas « _ » : nyc_raw est donc un préfixe du bucket datalake.
+  rustfs-init:
+    image: amazon/aws-cli:2.40.0
+    container_name: rustfs-init
+    depends_on:
+      - rustfs
+    environment:
+      - AWS_ACCESS_KEY_ID=${S3_ACCESS_KEY}
+      - AWS_SECRET_ACCESS_KEY=${S3_SECRET_KEY}
+      - AWS_DEFAULT_REGION=us-east-1
+      - BUCKET=${S3_BUCKET:-datalake}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        S3="aws --endpoint-url http://rustfs:9000"
+        echo "Attente de RustFS..."
+        i=0
+        until $$S3 s3api list-buckets > /dev/null 2>&1; do
+          i=$$((i + 1)); [ $$i -ge 30 ] && echo "RustFS injoignable" && exit 1
+          sleep 2
+        done
+        $$S3 s3api head-bucket --bucket "$$BUCKET" 2>/dev/null || $$S3 s3api create-bucket --bucket "$$BUCKET"
+        for prefix in nyc_raw/ nyc_clean/ quarantine/; do
+          $$S3 s3api put-object --bucket "$$BUCKET" --key "$$prefix" > /dev/null
+        done
+        echo "Bucket $$BUCKET prêt : nyc_raw/, nyc_clean/, quarantine/"
+    restart: "no"
+    networks:
+      - spark-net
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:?copier .env.example en .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?copier .env.example en .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # creation.sql puis insertion.sql (ordre alphabétique), au premier démarrage seulement
+      - ./exo3_sql_olap:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - spark-net
 
   spark-master:
     image: apache/spark:4.2.0
@@ -73,3 +127,4 @@ networks:
 
 volumes:
   rustfs-data:
+  pg-data:

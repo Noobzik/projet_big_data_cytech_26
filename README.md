@@ -6,11 +6,11 @@ object SparkApp extends App {
   val spark = SparkSession.builder()
     .appName("SparkApp")
     .master("local")
-    .config("fs.s3a.access.key", "rustfsadmin")
-    .config("fs.s3a.secret.key", "rustfsadmin")
-    .config("fs.s3a.endpoint", "http://localhost:9000/") // A changer lors du déploiement
+    .config("fs.s3a.access.key", sys.env("S3_ACCESS_KEY"))
+    .config("fs.s3a.secret.key", sys.env("S3_SECRET_KEY"))
+    .config("fs.s3a.endpoint", sys.env("S3_ENDPOINT")) // http://localhost:9000 depuis l'hôte, http://rustfs:9000 depuis les conteneurs
     .config("fs.s3a.path.style.access", "true")
-    .config("fs.s3a.connection.ssl.enable", "false")
+    .config("fs.s3a.connection.ssl.enabled", "false") // « enabled » : avec « enable », le paramètre est ignoré sans erreur
     .config("fs.s3a.attempts.maximum", "1")
     .config("fs.s3a.connection.establish.timeout", "6000")
     .config("fs.s3a.connection.timeout", "5000")
@@ -23,6 +23,33 @@ object SparkApp extends App {
 En cas de développement de composants en langage Python pour l'exercice 4 et ex exercice 5, l'utilisation de UV est obligatoire.
 
 Si vous faites un notebook exploratoire de données, je vous demande de le faire via Marimo et non via Jupyter.
+
+## Démarrage rapide
+
+```bash
+cp .env.example .env        # puis remplacer les mots de passe change_me_*
+docker compose up -d        # RustFS, cluster Spark, PostgreSQL, création du bucket
+```
+
+| Service | Adresse |
+|---|---|
+| Console RustFS | http://localhost:9001 |
+| Spark master | http://localhost:8080 |
+| PostgreSQL | `localhost:5432` (identifiants du `.env`) |
+
+Le bucket `datalake` est créé au démarrage avec les préfixes `nyc_raw/`, `nyc_clean/` et `quarantine/`.
+Les scripts SQL de `exo3_sql_olap/` sont exécutés au **premier** démarrage de Postgres seulement :
+après une modification, `docker compose down -v` puis `docker compose up -d` (efface les données de la base).
+
+### Exo 1 : collecte
+
+Depuis `exo1_data_retrieval/`, avec les variables du `.env` chargées (`set -a; source ../.env; set +a`) :
+
+```bash
+sbt "run local 2025-01"    # télécharge le mois dans data/raw
+sbt "run upload 2025-01"   # envoie data/raw/... vers s3a://datalake/nyc_raw/
+sbt "run direct 2025-01"   # télécharge directement vers RustFS, sans passer par le disque
+```
 
 ## Modalités de rendu
 
