@@ -126,10 +126,6 @@ object Main {
       .set("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
       .set("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
       .set("spark.hadoop.fs.s3a.aws.credentials.provider", "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider")
-      // Avec spark-hadoop-cloud, Spark active sinon le committer S3A « magic », incompatible avec l'overwrite dynamique.
-      .set("spark.hadoop.fs.s3a.committer.name", "file")
-      .set("spark.sql.sources.commitProtocolClass", "org.apache.spark.sql.execution.datasources.SQLHadoopMapReduceCommitProtocol")
-      .set("spark.sql.parquet.output.committer.class", "org.apache.parquet.hadoop.ParquetOutputCommitter")
     val spark = SparkSession.builder().config(conf).getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     Configurator.setLevel("fr.cytech.integration", Level.INFO)
