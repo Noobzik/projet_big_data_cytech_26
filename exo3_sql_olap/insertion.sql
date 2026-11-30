@@ -27,23 +27,25 @@ INSERT INTO dim_payment_type (payment_type_key, payment_type_id, payment_type_na
     (7, 6, 'Voided trip')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO dim_borough (borough_name) VALUES
-    ('Manhattan'),
-    ('Brooklyn'),
-    ('Queens'),
-    ('Bronx'),
-    ('Staten Island'),
-    ('EWR'),
-    ('Unknown'),
-    ('N/A')
+CREATE TEMP TABLE taxi_zone_lookup (
+    location_id INTEGER NOT NULL,
+    borough_name TEXT NOT NULL,
+    zone_name TEXT NOT NULL,
+    service_zone_name TEXT NOT NULL
+);
+
+COPY taxi_zone_lookup (location_id, borough_name, zone_name, service_zone_name)
+FROM '/opt/tlc-references/taxi_zone_lookup.csv'
+WITH (FORMAT csv, HEADER true, QUOTE '"');
+
+INSERT INTO dim_borough (borough_name)
+SELECT DISTINCT borough_name
+FROM taxi_zone_lookup
 ON CONFLICT (borough_name) DO NOTHING;
 
-INSERT INTO dim_service_zone (service_zone_name) VALUES
-    ('Yellow Zone'),
-    ('Boro Zone'),
-    ('Airports'),
-    ('EWR'),
-    ('Unknown')
+INSERT INTO dim_service_zone (service_zone_name)
+SELECT DISTINCT service_zone_name
+FROM taxi_zone_lookup
 ON CONFLICT (service_zone_name) DO NOTHING;
 
 INSERT INTO dim_time (time_key, hour_of_day, time_bucket)
@@ -69,20 +71,14 @@ SELECT day::DATE,
 FROM generate_series(DATE '2024-10-01', DATE '2025-03-31', INTERVAL '1 day') AS dates(day)
 ON CONFLICT (date_key) DO NOTHING;
 
--- The detailed TLC lookup file will replace these labels when it is added to references/.
--- All 265 official location IDs are present so foreign-key loading can start immediately.
 INSERT INTO dim_location (location_id, zone_name, borough_key, service_zone_key)
-SELECT location_id,
-       CASE
-           WHEN location_id = 264 THEN 'Unknown'
-           WHEN location_id = 265 THEN 'N/A'
-           ELSE 'Location ' || location_id
-       END,
-       (SELECT borough_key FROM dim_borough WHERE borough_name =
-           CASE WHEN location_id = 264 THEN 'Unknown' WHEN location_id = 265 THEN 'N/A' ELSE 'Unknown' END),
-       (SELECT service_zone_key FROM dim_service_zone WHERE service_zone_name =
-           CASE WHEN location_id = 264 THEN 'Unknown' WHEN location_id = 265 THEN 'Unknown' ELSE 'Yellow Zone' END)
-FROM generate_series(1, 265) AS locations(location_id)
+SELECT lookup.location_id,
+       lookup.zone_name,
+       borough.borough_key,
+       service_zone.service_zone_key
+FROM taxi_zone_lookup AS lookup
+JOIN dim_borough AS borough ON borough.borough_name = lookup.borough_name
+JOIN dim_service_zone AS service_zone ON service_zone.service_zone_name = lookup.service_zone_name
 ON CONFLICT (location_id) DO NOTHING;
 
 COMMIT;

@@ -65,6 +65,7 @@ services:
       - pg-data:/var/lib/postgresql/data
       # creation.sql puis insertion.sql (ordre alphabétique), au premier démarrage seulement
       - ./exo3_sql_olap:/docker-entrypoint-initdb.d:ro
+      - ./references:/opt/tlc-references:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

@@ -51,6 +51,18 @@ BEGIN
         RAISE EXCEPTION 'dim_location: expected %, got %', expected_count, actual_count;
     END IF;
 
+    IF EXISTS (SELECT 1 FROM dim_location WHERE zone_name LIKE 'Location %') THEN
+        RAISE EXCEPTION 'dim_location still contains provisional zone names';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM dim_location
+        WHERE borough_key IS NULL OR service_zone_key IS NULL
+    ) THEN
+        RAISE EXCEPTION 'dim_location contains unresolved reference keys';
+    END IF;
+
     IF to_regclass('ops.ingestion_log') IS NULL OR to_regclass('ops.dq_metrics') IS NULL THEN
         RAISE EXCEPTION 'Required ops tables are missing';
     END IF;
