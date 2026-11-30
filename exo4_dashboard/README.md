@@ -23,9 +23,10 @@ POSTGRES_READONLY_USER=nyc_reader
 POSTGRES_READONLY_PASSWORD=<secret>
 ```
 
-The warehouse role and the dashboard container wiring are the next integration
-step. Until fact rows are loaded, the app intentionally renders explicit empty
-states instead of fabricated sample data.
+The PostgreSQL initialization creates the role from
+`POSTGRES_READONLY_USER` and `POSTGRES_READONLY_PASSWORD`, then grants it
+`SELECT` access only. Until fact rows are loaded, the app intentionally renders
+explicit empty states instead of fabricated sample data.
 
 ## Design contract
 

@@ -61,6 +61,8 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
       - POSTGRES_USER=${POSTGRES_USER:?copier .env.example en .env}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?copier .env.example en .env}
+      - POSTGRES_READONLY_USER=${POSTGRES_READONLY_USER:?copier .env.example en .env}
+      - POSTGRES_READONLY_PASSWORD=${POSTGRES_READONLY_PASSWORD:?copier .env.example en .env}
     volumes:
       - pg-data:/var/lib/postgresql/data
       # creation.sql puis insertion.sql (ordre alphabétique), au premier démarrage seulement
