@@ -1,8 +1,11 @@
+BEGIN;
+
 INSERT INTO dim_vendor (vendor_key, vendor_id, vendor_name) VALUES
     (1, 1, 'Creative Mobile Technologies'),
     (2, 2, 'Curb Mobility'),
     (3, 6, 'Myle Technologies'),
-    (4, 7, 'Helix');
+    (4, 7, 'Helix')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO dim_rate_code (rate_code_key, rate_code_id, rate_code_name) VALUES
     (1, 1, 'Standard rate'),
@@ -11,7 +14,8 @@ INSERT INTO dim_rate_code (rate_code_key, rate_code_id, rate_code_name) VALUES
     (4, 4, 'Nassau or Westchester'),
     (5, 5, 'Negotiated fare'),
     (6, 6, 'Group ride'),
-    (7, 99, 'Unknown');
+    (7, 99, 'Unknown')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO dim_payment_type (payment_type_key, payment_type_id, payment_type_name) VALUES
     (1, 0, 'Flex Fare'),
@@ -20,7 +24,8 @@ INSERT INTO dim_payment_type (payment_type_key, payment_type_id, payment_type_na
     (4, 3, 'No charge'),
     (5, 4, 'Dispute'),
     (6, 5, 'Unknown'),
-    (7, 6, 'Voided trip');
+    (7, 6, 'Voided trip')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO dim_borough (borough_name) VALUES
     ('Manhattan'),
@@ -79,3 +84,5 @@ SELECT location_id,
            CASE WHEN location_id = 264 THEN 'Unknown' WHEN location_id = 265 THEN 'Unknown' ELSE 'Yellow Zone' END)
 FROM generate_series(1, 265) AS locations(location_id)
 ON CONFLICT (location_id) DO NOTHING;
+
+COMMIT;
