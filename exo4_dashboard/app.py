@@ -9,6 +9,14 @@ import psycopg
 import streamlit as st
 
 
+TEAL = "#0b7285"
+CORAL = "#d65a3a"
+NAVY = "#102336"
+INK = "#172334"
+MUTED = "#667281"
+SURFACE = "#fffdf8"
+
+
 st.set_page_config(
     page_title="NYC Taxi Observatory",
     layout="wide",
@@ -100,7 +108,7 @@ st.markdown(
     [data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:has(input:checked) { background: #28506a; }
     [data-testid="stSidebar"] hr { border-color: #2c4559; }
     h1, h2, h3 { color: var(--ink); letter-spacing: -0.035em; }
-    h1 { font-size: clamp(2.35rem, 4vw, 4rem); line-height: .98; margin: 0; }
+    h1 { font-size: 3rem; line-height: .98; margin: 0; }
     h2 { font-size: 1.22rem; margin-top: 1.8rem; margin-bottom: .7rem; }
     h3 { font-size: 1rem; }
     [data-testid="stMainBlockContainer"] { max-width: 1440px; padding-top: 3rem; }
@@ -130,6 +138,10 @@ st.markdown(
     .empty-state p { color: var(--muted); margin: .35rem 0 0; line-height: 1.5; }
     [data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
     .js-plotly-plot { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: .25rem; box-shadow: 0 7px 22px rgba(25, 38, 48, .04); }
+    button:focus-visible, input:focus-visible, label:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
     section[data-testid="stSidebar"] .stRadio label { padding: .35rem 0; }
     @media (max-width: 800px) {
         [data-testid="stMainBlockContainer"] { padding-top: 1.8rem; }
@@ -223,7 +235,7 @@ if view == "Overview":
             with left:
                 st.markdown('<div class="section-label">Volume trend</div>', unsafe_allow_html=True)
                 st.subheader("Monthly activity")
-                chart = px.area(monthly, x="month", y="trips", color_discrete_sequence=["#126782"])
+                chart = px.area(monthly, x="month", y="trips", color_discrete_sequence=[TEAL])
                 chart.update_layout(
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=320,
@@ -231,15 +243,15 @@ if view == "Overview":
                     plot_bgcolor="rgba(0,0,0,0)",
                     yaxis_title="Trips",
                     xaxis_title=None,
-                    font=dict(family="Inter, Arial, sans-serif", color="#667281"),
-                    hoverlabel=dict(bgcolor="#102336", font_color="#fffdf8"),
+                    font=dict(family="Inter, Arial, sans-serif", color=MUTED),
+                    hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                 )
                 st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
             with right:
                 st.markdown('<div class="section-label">Revenue behavior</div>', unsafe_allow_html=True)
                 st.subheader("Payment mix")
                 if payment is not None and not payment.empty:
-                    chart = px.bar(payment, x="trips", y="payment_type", orientation="h", color_discrete_sequence=["#d97745"])
+                    chart = px.bar(payment, x="trips", y="payment_type", orientation="h", color_discrete_sequence=[CORAL])
                     chart.update_layout(
                         margin=dict(l=0, r=0, t=10, b=0),
                         height=320,
@@ -247,14 +259,14 @@ if view == "Overview":
                         plot_bgcolor="rgba(0,0,0,0)",
                         xaxis_title="Trips",
                         yaxis_title=None,
-                        font=dict(family="Inter, Arial, sans-serif", color="#667281"),
-                        hoverlabel=dict(bgcolor="#102336", font_color="#fffdf8"),
+                        font=dict(family="Inter, Arial, sans-serif", color=MUTED),
+                        hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                     )
                     st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
             st.markdown('<div class="section-label">Demand rhythm</div>', unsafe_allow_html=True)
             st.subheader("Demand by pickup hour")
             if hourly is not None and not hourly.empty:
-                chart = px.bar(hourly, x="hour", y="trips", color_discrete_sequence=["#126782"])
+                chart = px.bar(hourly, x="hour", y="trips", color_discrete_sequence=[TEAL])
                 chart.update_layout(
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=300,
@@ -262,8 +274,8 @@ if view == "Overview":
                     plot_bgcolor="rgba(0,0,0,0)",
                     xaxis_title="Pickup hour",
                     yaxis_title="Trips",
-                    font=dict(family="Inter, Arial, sans-serif", color="#667281"),
-                    hoverlabel=dict(bgcolor="#102336", font_color="#fffdf8"),
+                    font=dict(family="Inter, Arial, sans-serif", color=MUTED),
+                    hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                 )
                 st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
     elif metrics is not None:
@@ -301,8 +313,8 @@ elif view == "Urban toll":
         second.metric("Zone trips", format_number(toll["zone_trips"].sum()))
         third.metric("Share of trips", f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%")
         fourth.metric("Average speed", f"{format_number(toll['average_speed'].mean(), 1)} mph")
-        chart = px.bar(toll, x="period", y="cbd_fees", color_discrete_sequence=["#126782"])
-        chart.update_layout(margin=dict(l=0, r=0, t=20, b=0), height=350, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis_title="CBD fees ($)", xaxis_title=None, font=dict(family="Inter, Arial, sans-serif", color="#667281"), hoverlabel=dict(bgcolor="#102336", font_color="#fffdf8"))
+        chart = px.bar(toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL])
+        chart.update_layout(margin=dict(l=0, r=0, t=20, b=0), height=350, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis_title="CBD fees ($)", xaxis_title=None, font=dict(family="Inter, Arial, sans-serif", color=MUTED), hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE))
         st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
         st.dataframe(toll, use_container_width=True, hide_index=True)
     elif toll is not None:
