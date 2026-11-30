@@ -28,6 +28,31 @@ The PostgreSQL initialization creates the role from
 `SELECT` access only. Until fact rows are loaded, the app intentionally renders
 explicit empty states instead of fabricated sample data.
 
+## Run in Docker Compose
+
+From the repository root, create the local environment file once and start the
+dashboard with its PostgreSQL dependency:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d postgres dashboard
+```
+
+The dashboard is then available at `http://localhost:8501/`. Inside Compose it
+connects to PostgreSQL through the service name `postgres`, not `localhost`.
+The image runs as the unprivileged `dashboard` user and contains only the
+dashboard source and its locked Python dependencies. Credentials are supplied
+at runtime through `.env`; they are never copied into the image.
+
+To inspect the service health and logs:
+
+```powershell
+docker compose ps dashboard
+docker compose logs --follow dashboard
+```
+
+Stop only the dashboard with `docker compose stop dashboard`.
+
 ## Design contract
 
 - Operational dashboard: scanability and familiar controls take priority over decoration.

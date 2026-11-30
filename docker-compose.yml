@@ -76,6 +76,33 @@ services:
     networks:
       - spark-net
 
+  dashboard:
+    build:
+      context: ./exo4_dashboard
+      dockerfile: Dockerfile
+    container_name: nyc-taxi-dashboard
+    hostname: dashboard
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-nyc_dw}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:?copier .env.example en .env}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?copier .env.example en .env}
+    ports:
+      - "8501:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - spark-net
+
   spark-master:
     image: apache/spark:4.2.0
     container_name: spark-master
