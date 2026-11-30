@@ -82,6 +82,8 @@ st.markdown(
     }
     .stApp { background: #f7f9fa; color: var(--ink); }
     [data-testid="stSidebar"] { background: #eef3f5; border-right: 1px solid var(--line); }
+    [data-testid="stSidebar"] * { color: var(--ink) !important; }
+    [data-testid="stSidebar"] svg { color: var(--ink) !important; fill: currentColor; }
     [data-testid="stSidebar"] > div:first-child { padding-top: 2rem; }
     h1, h2, h3 { color: var(--ink); letter-spacing: -0.025em; }
     h1 { font-size: 2.25rem; margin-bottom: .35rem; }
@@ -139,17 +141,21 @@ if view == "Overview":
         SELECT COUNT(*) AS trips,
                COALESCE(SUM(total_amount), 0) AS revenue,
                AVG(total_amount) AS average_total,
-               AVG(trip_distance) AS average_distance
+               AVG(trip_distance) AS average_distance,
+               SUM(tip_amount) FILTER (WHERE payment_type_key = 1)
+                   / NULLIF(SUM(fare_amount) FILTER (WHERE payment_type_key = 1), 0)
+                   AS card_tip_rate
         FROM fact_trip
         """
     )
     if metrics is not None and not metrics.empty and int(metrics.iloc[0]["trips"]) > 0:
         row = metrics.iloc[0]
-        first, second, third, fourth = st.columns(4)
+        first, second, third, fourth, fifth = st.columns(5)
         first.metric("Trips", format_number(row["trips"]))
         second.metric("Gross total", format_currency(row["revenue"]))
         third.metric("Average total", format_currency(row["average_total"]))
         fourth.metric("Average distance", f"{format_number(row['average_distance'], 1)} mi")
+        fifth.metric("Card tip rate", f"{100 * float(row['card_tip_rate'] or 0):.1f}%")
 
         monthly = query_or_error(
             """
@@ -168,6 +174,15 @@ if view == "Overview":
             JOIN dim_payment_type p ON p.payment_type_key = f.payment_type_key
             GROUP BY 1
             ORDER BY trips DESC
+            """
+        )
+        hourly = query_or_error(
+            """
+            SELECT t.hour_of_day AS hour, COUNT(*) AS trips
+            FROM fact_trip f
+            JOIN dim_time t ON t.time_key = f.pickup_time
+            GROUP BY 1
+            ORDER BY 1
             """
         )
         if monthly is not None and not monthly.empty:
@@ -197,6 +212,18 @@ if view == "Overview":
                         yaxis_title=None,
                     )
                     st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
+            st.subheader("Demand by pickup hour")
+            if hourly is not None and not hourly.empty:
+                chart = px.bar(hourly, x="hour", y="trips", color_discrete_sequence=["#126782"])
+                chart.update_layout(
+                    margin=dict(l=0, r=0, t=10, b=0),
+                    height=300,
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    xaxis_title="Pickup hour",
+                    yaxis_title="Trips",
+                )
+                st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
     elif metrics is not None:
         render_empty_state(
             "The warehouse is connected but has no trips yet.",
@@ -210,21 +237,29 @@ elif view == "Urban toll":
     )
     toll = query_or_error(
         """
-        SELECT date_trunc('month', pickup_date)::date AS month,
+        SELECT CASE
+                   WHEN pickup_date < DATE '2025-01-05' THEN 'Before 2025-01-05'
+                   ELSE 'From 2025-01-05'
+               END AS period,
                COUNT(*) AS trips,
+               AVG(total_amount) AS average_total,
+               AVG(
+                   trip_distance / NULLIF(duration_minutes / 60.0, 0)
+               ) FILTER (WHERE duration_minutes > 0) AS average_speed,
                SUM(cbd_congestion_fee) AS cbd_fees,
                COUNT(*) FILTER (WHERE is_congestion_zone_trip) AS zone_trips
         FROM fact_trip
         GROUP BY 1
-        ORDER BY 1
+        ORDER BY MIN(pickup_date)
         """
     )
     if toll is not None and not toll.empty and int(toll["trips"].sum()) > 0:
-        first, second, third = st.columns(3)
+        first, second, third, fourth = st.columns(4)
         first.metric("CBD fees", format_currency(toll["cbd_fees"].sum()))
         second.metric("Zone trips", format_number(toll["zone_trips"].sum()))
         third.metric("Share of trips", f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%")
-        chart = px.bar(toll, x="month", y="cbd_fees", color_discrete_sequence=["#126782"])
+        fourth.metric("Average speed", f"{format_number(toll['average_speed'].mean(), 1)} mph")
+        chart = px.bar(toll, x="period", y="cbd_fees", color_discrete_sequence=["#126782"])
         chart.update_layout(margin=dict(l=0, r=0, t=20, b=0), height=350, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis_title="CBD fees ($)", xaxis_title=None)
         st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
         st.dataframe(toll, use_container_width=True, hide_index=True)
