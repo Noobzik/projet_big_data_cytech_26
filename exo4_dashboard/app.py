@@ -1,0 +1,267 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import pandas as pd
+import plotly.express as px
+import psycopg
+import streamlit as st
+
+
+st.set_page_config(
+    page_title="NYC Taxi Observatory",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+@st.cache_resource
+def get_connection() -> psycopg.Connection[Any]:
+    """Create one read-only dashboard connection per Streamlit process."""
+    return psycopg.connect(
+        host=os.getenv("POSTGRES_HOST", "localhost"),
+        port=int(os.getenv("POSTGRES_PORT", "5432")),
+        dbname=os.getenv("POSTGRES_DB", "nyc_dw"),
+        user=os.getenv("POSTGRES_READONLY_USER", "nyc_reader"),
+        password=os.getenv("POSTGRES_READONLY_PASSWORD", ""),
+        connect_timeout=5,
+        application_name="nyc-taxi-dashboard",
+    )
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def read_query(query: str, params: tuple[Any, ...] = ()) -> pd.DataFrame:
+    """Return a query result while keeping dashboard reads cacheable and bounded."""
+    with get_connection().cursor() as cursor:
+        cursor.execute(query, params)
+        rows = cursor.fetchall()
+        columns = [column.name for column in cursor.description]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def query_or_error(query: str, params: tuple[Any, ...] = ()) -> pd.DataFrame | None:
+    try:
+        return read_query(query, params)
+    except psycopg.Error as exc:
+        st.error(
+            "The warehouse could not answer this view. "
+            "Check that PostgreSQL is running and the dashboard role is configured."
+        )
+        st.caption(f"Database error: {exc.__class__.__name__}")
+        return None
+
+
+def format_currency(value: Any) -> str:
+    if value is None or pd.isna(value):
+        return "—"
+    return f"${float(value):,.0f}"
+
+
+def format_number(value: Any, digits: int = 0) -> str:
+    if value is None or pd.isna(value):
+        return "—"
+    return f"{float(value):,.{digits}f}"
+
+
+def render_empty_state(title: str, message: str) -> None:
+    st.info(f"**{title}**\n\n{message}")
+
+
+st.markdown(
+    """
+    <style>
+    :root {
+        --ink: #18212b;
+        --muted: #667381;
+        --line: #dbe2e8;
+        --surface: #ffffff;
+        --surface-alt: #f3f6f8;
+        --accent: #126782;
+        --accent-soft: #e6f2f5;
+    }
+    .stApp { background: #f7f9fa; color: var(--ink); }
+    [data-testid="stSidebar"] { background: #eef3f5; border-right: 1px solid var(--line); }
+    [data-testid="stSidebar"] > div:first-child { padding-top: 2rem; }
+    h1, h2, h3 { color: var(--ink); letter-spacing: -0.025em; }
+    h1 { font-size: 2.25rem; margin-bottom: .35rem; }
+    h2 { font-size: 1.35rem; margin-top: 1.5rem; }
+    [data-testid="stMetric"] {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: 14px; padding: 1rem 1.1rem;
+    }
+    [data-testid="stMetricLabel"] { color: var(--muted); font-size: .82rem; }
+    [data-testid="stMetricValue"] { color: var(--ink); font-size: 1.7rem; }
+    .dashboard-note { color: var(--muted); max-width: 70ch; line-height: 1.55; }
+    .status-line {
+        display: inline-flex; align-items: center; gap: .45rem;
+        background: var(--accent-soft); color: var(--accent);
+        border-radius: 999px; padding: .35rem .7rem; font-size: .82rem;
+    }
+    .status-dot { width: .5rem; height: .5rem; background: #238b70; border-radius: 50%; }
+    section[data-testid="stSidebar"] .stRadio label { padding: .35rem 0; }
+    @media (max-width: 800px) {
+        h1 { font-size: 1.8rem; }
+        [data-testid="stMetricValue"] { font-size: 1.35rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+with st.sidebar:
+    st.markdown("## NYC Taxi")
+    st.caption("Warehouse observatory")
+    view = st.radio(
+        "Navigate",
+        ["Overview", "Urban toll", "Data quality"],
+        label_visibility="collapsed",
+    )
+    st.divider()
+    st.caption("Source: fact_trip + dimensions")
+    st.caption("Refresh window: 60 seconds")
+
+
+st.title(view)
+st.markdown(
+    '<div class="status-line"><span class="status-dot"></span>Read-only warehouse view</div>',
+    unsafe_allow_html=True,
+)
+
+if view == "Overview":
+    st.markdown(
+        '<p class="dashboard-note">A concise view of trip volume, revenue, and demand rhythm across the loaded NYC taxi period.</p>',
+        unsafe_allow_html=True,
+    )
+    metrics = query_or_error(
+        """
+        SELECT COUNT(*) AS trips,
+               COALESCE(SUM(total_amount), 0) AS revenue,
+               AVG(total_amount) AS average_total,
+               AVG(trip_distance) AS average_distance
+        FROM fact_trip
+        """
+    )
+    if metrics is not None and not metrics.empty and int(metrics.iloc[0]["trips"]) > 0:
+        row = metrics.iloc[0]
+        first, second, third, fourth = st.columns(4)
+        first.metric("Trips", format_number(row["trips"]))
+        second.metric("Gross total", format_currency(row["revenue"]))
+        third.metric("Average total", format_currency(row["average_total"]))
+        fourth.metric("Average distance", f"{format_number(row['average_distance'], 1)} mi")
+
+        monthly = query_or_error(
+            """
+            SELECT date_trunc('month', pickup_date)::date AS month,
+                   COUNT(*) AS trips,
+                   SUM(total_amount) AS revenue
+            FROM fact_trip
+            GROUP BY 1
+            ORDER BY 1
+            """
+        )
+        payment = query_or_error(
+            """
+            SELECT p.payment_type_name AS payment_type, COUNT(*) AS trips
+            FROM fact_trip f
+            JOIN dim_payment_type p ON p.payment_type_key = f.payment_type_key
+            GROUP BY 1
+            ORDER BY trips DESC
+            """
+        )
+        if monthly is not None and not monthly.empty:
+            left, right = st.columns([1.55, 1])
+            with left:
+                st.subheader("Monthly activity")
+                chart = px.area(monthly, x="month", y="trips", color_discrete_sequence=["#126782"])
+                chart.update_layout(
+                    margin=dict(l=0, r=0, t=10, b=0),
+                    height=320,
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    yaxis_title="Trips",
+                    xaxis_title=None,
+                )
+                st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
+            with right:
+                st.subheader("Payment mix")
+                if payment is not None and not payment.empty:
+                    chart = px.bar(payment, x="trips", y="payment_type", orientation="h", color_discrete_sequence=["#d97745"])
+                    chart.update_layout(
+                        margin=dict(l=0, r=0, t=10, b=0),
+                        height=320,
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        xaxis_title="Trips",
+                        yaxis_title=None,
+                    )
+                    st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
+    elif metrics is not None:
+        render_empty_state(
+            "The warehouse is connected but has no trips yet.",
+            "Load a validated clean dataset into fact_trip to activate the operational views.",
+        )
+
+elif view == "Urban toll":
+    st.markdown(
+        '<p class="dashboard-note">Track the CBD congestion charge as a measurable business signal, not as a decorative KPI.</p>',
+        unsafe_allow_html=True,
+    )
+    toll = query_or_error(
+        """
+        SELECT date_trunc('month', pickup_date)::date AS month,
+               COUNT(*) AS trips,
+               SUM(cbd_congestion_fee) AS cbd_fees,
+               COUNT(*) FILTER (WHERE is_congestion_zone_trip) AS zone_trips
+        FROM fact_trip
+        GROUP BY 1
+        ORDER BY 1
+        """
+    )
+    if toll is not None and not toll.empty and int(toll["trips"].sum()) > 0:
+        first, second, third = st.columns(3)
+        first.metric("CBD fees", format_currency(toll["cbd_fees"].sum()))
+        second.metric("Zone trips", format_number(toll["zone_trips"].sum()))
+        third.metric("Share of trips", f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%")
+        chart = px.bar(toll, x="month", y="cbd_fees", color_discrete_sequence=["#126782"])
+        chart.update_layout(margin=dict(l=0, r=0, t=20, b=0), height=350, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis_title="CBD fees ($)", xaxis_title=None)
+        st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False})
+        st.dataframe(toll, use_container_width=True, hide_index=True)
+    elif toll is not None:
+        render_empty_state("No toll observations yet.", "This view becomes active when fact_trip contains validated CBD fee fields.")
+
+else:
+    st.markdown(
+        '<p class="dashboard-note">A control-room view for ingestion status and data-quality measurements recorded by the pipeline.</p>',
+        unsafe_allow_html=True,
+    )
+    ingestion = query_or_error(
+        """
+        SELECT source_month, status, rows_read, rows_valid, rows_rejected, ingested_at
+        FROM ops.ingestion_log
+        ORDER BY source_month DESC
+        LIMIT 12
+        """
+    )
+    quality = query_or_error(
+        """
+        SELECT source_month, rule_name, rejected_rows, measured_at
+        FROM ops.dq_metrics
+        ORDER BY source_month DESC, rule_name
+        LIMIT 100
+        """
+    )
+    if ingestion is not None and not ingestion.empty:
+        latest = ingestion.iloc[0]
+        first, second, third = st.columns(3)
+        first.metric("Latest month", str(latest["source_month"]))
+        second.metric("Latest status", str(latest["status"]).upper())
+        third.metric("Rows rejected", format_number(ingestion["rows_rejected"].sum()))
+        st.subheader("Recent ingestion runs")
+        st.dataframe(ingestion, use_container_width=True, hide_index=True)
+        if quality is not None and not quality.empty:
+            st.subheader("Quality rules")
+            st.dataframe(quality, use_container_width=True, hide_index=True)
+    elif ingestion is not None:
+        render_empty_state("No ingestion runs recorded.", "The quality panel will populate after the ingestion pipeline writes to ops.ingestion_log.")
