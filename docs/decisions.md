@@ -22,4 +22,5 @@ Ce choix evite de dupliquer les attributs de borough et de zone de service dans 
 - Les dates sont stockees dans `dim_date` et les heures dans `dim_time`.
 - Les montants sont stockes en `NUMERIC(12, 2)`.
 - Les identifiants de localisation TLC restent distincts des cles techniques de `dim_location`.
-- Les donnees de reference detaillees des zones devront remplacer les libelles provisoires avant la carte choroplethe.
+- Les donnees de reference des zones proviennent du referentiel officiel TLC deja charge dans `dim_location`.
+  La carte choroplethe necessite encore le fichier geospatial TLC (GeoJSON ou Parquet geospatial) pour dessiner les limites.
