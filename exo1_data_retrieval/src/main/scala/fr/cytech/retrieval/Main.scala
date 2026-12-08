@@ -1,21 +1,43 @@
 package fr.cytech.retrieval
 
-import java.nio.file.Paths
+import java.nio.file.{Files, Paths}
 
 /**
  * Entry point of exercise 1.
  *
- * Usage: sbt "run <year> <month> [outputDir]"
- * Example: sbt "run 2024 1" downloads yellow_tripdata_2024-01.parquet into ../data/raw
+ * Usage:
+ *   sbt "run download <year> <month>"   downloads the parquet file into ../data/raw
+ *   sbt "run upload <year> <month>"     uploads ../data/raw/<file> to the RustFS bucket nyc-raw
  */
 object Main {
-  def main(args: Array[String]): Unit = {
-    val year      = if (args.length > 0) args(0).toInt else 2024
-    val month     = if (args.length > 1) args(1).toInt else 1
-    val outputDir = Paths.get(if (args.length > 2) args(2) else "../data/raw")
 
+  val RawDir = Paths.get("../data/raw")
+
+  def main(args: Array[String]): Unit = args.toList match {
+    case "download" :: year :: month :: Nil => download(year.toInt, month.toInt)
+    case "upload" :: year :: month :: Nil   => upload(year.toInt, month.toInt)
+    case _ =>
+      System.err.println(
+        """Usage:
+          |  sbt "run download <year> <month>"
+          |  sbt "run upload <year> <month>"""".stripMargin)
+      sys.exit(1)
+  }
+
+  private def download(year: Int, month: Int): Unit = {
     println(s"Downloading ${Downloader.url(year, month)} ...")
-    val path = Downloader.download(year, month, outputDir)
-    println(s"Downloaded: ${path.toAbsolutePath.normalize()} (${java.nio.file.Files.size(path) / (1024 * 1024)} MB)")
+    val path = Downloader.download(year, month, RawDir)
+    println(s"Downloaded: ${path.toAbsolutePath.normalize()} (${Files.size(path) / (1024 * 1024)} MB)")
+  }
+
+  private def upload(year: Int, month: Int): Unit = {
+    val localFile = RawDir.resolve(Downloader.fileName(year, month))
+    val spark = S3Config.sparkSession("exo1-upload")
+    try {
+      println(s"Uploading ${localFile.toAbsolutePath.normalize()} to bucket ${S3Config.RawBucket} ...")
+      val destination = Uploader.uploadFile(spark, localFile, S3Config.RawBucket)
+      println(s"Uploaded: $destination")
+      println(s"Check: ${Uploader.countRows(spark, destination)} rows read back from RustFS")
+    } finally spark.stop()
   }
 }
