@@ -18,11 +18,15 @@ object Downloader {
   /** Full download URL of the parquet file for a given month. */
   def url(year: Int, month: Int): String = s"$BaseUrl/${fileName(year, month)}"
 
+  /** Opens an HTTP stream on the parquet file of the given month. The caller must close it. */
+  def openStream(year: Int, month: Int): InputStream =
+    URI.create(url(year, month)).toURL.openStream()
+
   /** Downloads the parquet file of the given month into outputDir and returns its path. */
   def download(year: Int, month: Int, outputDir: Path): Path = {
     Files.createDirectories(outputDir)
     val target = outputDir.resolve(fileName(year, month))
-    val in: InputStream = URI.create(url(year, month)).toURL.openStream()
+    val in = openStream(year, month)
     try Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING)
     finally in.close()
     target
