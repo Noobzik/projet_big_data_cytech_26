@@ -1,0 +1,75 @@
+# Local Big Data infrastructure / Infrastructure Big Data locale
+#   docker compose up -d      -> start everything
+#   docker compose down       -> stop (data is kept in the named volumes)
+#   docker compose down -v    -> stop AND wipe all data
+
+services:
+  # Data Lake (S3-compatible object storage, replaces MinIO)
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: bd-rustfs
+    ports:
+      - "9000:9000"   # S3 API  -> used by Spark / Python
+      - "9001:9001"   # Web console -> http://localhost:9001
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    volumes:
+      - rustfs_data:/data
+    restart: unless-stopped
+
+  # Creates the buckets once RustFS is up (one-shot container)
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    container_name: bd-rustfs-init
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: >
+      sh -c "
+      for i in 1 2 3 4 5 6 7 8 9 10; do
+        aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1 && break; sleep 3;
+      done;
+      aws --endpoint-url http://rustfs:9000 s3 mb s3://${S3_BUCKET_RAW:-nyc-raw} || true;
+      aws --endpoint-url http://rustfs:9000 s3 mb s3://${S3_BUCKET_CLEAN:-nyc-clean} || true;
+      echo 'buckets ready'
+      "
+    restart: "no"
+
+  # Data Warehouse
+  postgres:
+    image: postgres:16
+    container_name: bd-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-nyc_dwh}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # creation.sql then insertion.sql run automatically on the FIRST start only
+      - ./spark_data_integration_exercice3/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./spark_data_integration_exercice3/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+    restart: unless-stopped
+
+  # Optional DB web UI -> http://localhost:5050
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: bd-pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    depends_on:
+      - postgres
+    profiles: ["tools"]   # only started with: docker compose --profile tools up -d
+
+volumes:
+  rustfs_data:
+  pg_data:

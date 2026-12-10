@@ -1,0 +1,4 @@
+-- Exercise 3 - Snowflake schema (OLAP) for the NYC yellow taxi Data Warehouse.
+-- Executed automatically by the postgres container on its FIRST start
+-- (re-run manually after changes: see README "Reset the database").
+-- TODO: dimension tables (+ sub-dimensions) then the fact table, with PK/FK/CHECK constraints.

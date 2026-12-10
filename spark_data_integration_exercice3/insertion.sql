@@ -1,0 +1,3 @@
+-- Exercise 3 - Reference data (from the TLC data dictionary: vendors, rate codes,
+-- payment types, taxi zones, ...). Runs after creation.sql.
+-- TODO
