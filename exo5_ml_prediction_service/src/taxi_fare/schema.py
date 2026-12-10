@@ -30,8 +30,8 @@ MIN_LOCATION_ID, MAX_LOCATION_ID = 1, 265
 """Bornes des zones TLC (264 et 265 : Unknown et N/A)."""
 
 
-class TripRequestSchema(pa.DataFrameModel):
-    """Course connue au moment de la réservation (entrée du modèle).
+class _PreTripColumns(pa.DataFrameModel):
+    """Colonnes de ``nyc_clean`` connues avant la course.
 
     Ni la durée, ni l'heure de dépose, ni aucun montant : ce sont des
     informations postérieures à la course (fuite de données).
@@ -51,6 +51,18 @@ class TripRequestSchema(pa.DataFrameModel):
     ratecode_id: Series[pd.Int32Dtype] = pa.Field(isin=RATECODE_IDS)
     vendor_id: Series[pd.Int32Dtype] = pa.Field(isin=VENDOR_IDS)
 
+
+class TripRequestSchema(_PreTripColumns):
+    """Demande de devis : entrée du modèle, à l'entraînement comme en
+    inférence.
+
+    ``flex_fare`` indique une course Flex Fare (prix fixé à la réservation
+    dans l'application) ; dans ``nyc_clean`` elle correspond à
+    ``payment_type = 0``.
+    """
+
+    flex_fare: Series[bool]
+
     class Config:
         """Les entrées d'inférence peuvent arriver en int64 : on convertit."""
 
@@ -58,7 +70,7 @@ class TripRequestSchema(pa.DataFrameModel):
         strict = False
 
 
-class CleanTripSchema(TripRequestSchema):
+class CleanTripSchema(_PreTripColumns):
     """Course validée de ``nyc_clean`` (contrat de données de l'exo 2).
 
     ``passenger_count``, ``store_and_fwd_flag``, ``congestion_surcharge``

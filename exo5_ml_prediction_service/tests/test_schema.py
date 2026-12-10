@@ -60,6 +60,7 @@ def test_requete_convertit_les_types():
             "passenger_count": [2],
             "ratecode_id": [2],
             "vendor_id": [1],
+            "flex_fare": [False],
         }
     )
     validated = TripRequestSchema.validate(request)
