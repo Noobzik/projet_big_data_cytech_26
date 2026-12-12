@@ -12,6 +12,17 @@ object SparkConfig {
   /** Bucket holding the raw NYC taxi parquet files written by exercise 1. */
   val RawBucket = "nyc-raw"
 
+  /** Bucket holding the cleaned trips written by branch 1 (read by exercise 5). */
+  val CleanBucket = "nyc-clean"
+
+  /** Folder of one month of raw trips, as written by exercise 1. */
+  def rawMonthPath(year: Int, month: Int): String =
+    f"s3a://$RawBucket/yellow/year=$year%04d/month=$month%02d/"
+
+  /** Folder of one month of clean trips (same layout as the raw data). */
+  def cleanMonthPath(year: Int, month: Int): String =
+    f"s3a://$CleanBucket/yellow/year=$year%04d/month=$month%02d/"
+
   /**
    * Folder where Spark writes its temporary files (shuffle, spills).
    * Kept inside the repo's data/ folder (ignored by git) instead of the system temp folder.
@@ -24,6 +35,12 @@ object SparkConfig {
       .appName(appName)
       .master("local[*]")
       .config("spark.local.dir", LocalDir)
+      // The trip times have no time zone (New York local time). Some functions (timestampdiff,
+      // unix_timestamp, ...) convert them through the session time zone, which defaults to the
+      // computer's: in Europe/Paris, 2024-03-31 02:00-02:59 does not exist (daylight saving time)
+      // and is shifted by one hour. UTC has no daylight saving time, so results do not depend
+      // on the computer the job runs on.
+      .config("spark.sql.session.timeZone", "UTC")
       .config("spark.hadoop.fs.s3a.access.key", AccessKey)
       .config("spark.hadoop.fs.s3a.secret.key", SecretKey)
       .config("spark.hadoop.fs.s3a.endpoint", Endpoint)

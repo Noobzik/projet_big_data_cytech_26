@@ -10,20 +10,20 @@ import scala.util.Try
  *   sbt "run explore <path>"                same, on another path (a folder or a single parquet file)
  *   sbt "run profile <year> <month>"        data quality profile of one month stored in RustFS
  *   sbt "run profile <year> <month> <path>" same, on another path (e.g. a local file of data/raw)
+ *   sbt "run ingest <year> <month>"         cleans one month of RustFS and writes the branches
+ *   sbt "run ingest <year> <month> <path>"  same, reading the raw month from another path
  */
 object Main {
 
   val DefaultRawPath = s"s3a://${SparkConfig.RawBucket}/yellow/"
-
-  /** Folder of one month in the data lake, as written by exercise 1. */
-  def monthRawPath(year: Int, month: Int): String =
-    f"s3a://${SparkConfig.RawBucket}/yellow/year=$year/month=$month%02d/"
 
   def main(args: Array[String]): Unit = args.toList match {
     case "explore" :: Nil                   => explore(DefaultRawPath)
     case "explore" :: path :: Nil           => explore(path)
     case "profile" :: y :: m :: Nil         => profile(y, m, None)
     case "profile" :: y :: m :: path :: Nil => profile(y, m, Some(path))
+    case "ingest" :: y :: m :: Nil          => ingest(y, m, None)
+    case "ingest" :: y :: m :: path :: Nil  => ingest(y, m, Some(path))
     case _                                  => usage()
   }
 
@@ -33,7 +33,9 @@ object Main {
         |  sbt "run explore"
         |  sbt "run explore <path>"
         |  sbt "run profile <year> <month>"
-        |  sbt "run profile <year> <month> <path>"""".stripMargin)
+        |  sbt "run profile <year> <month> <path>"
+        |  sbt "run ingest <year> <month>"
+        |  sbt "run ingest <year> <month> <path>"""".stripMargin)
     sys.exit(1)
   }
 
@@ -60,7 +62,15 @@ object Main {
   private def profile(y: String, m: String, path: Option[String]): Unit = {
     val (year, month) = parseYearMonth(y, m).getOrElse(usage())
     val spark = SparkConfig.sparkSession("exo2-profile")
-    try Profiler.run(spark, path.getOrElse(monthRawPath(year, month)), year, month)
+    try Profiler.run(spark, path.getOrElse(SparkConfig.rawMonthPath(year, month)), year, month)
+    finally spark.stop()
+  }
+
+  /** Monthly ingestion of one month (RustFS by default, or `path`), see [[Ingestion]]. */
+  private def ingest(y: String, m: String, path: Option[String]): Unit = {
+    val (year, month) = parseYearMonth(y, m).getOrElse(usage())
+    val spark = SparkConfig.sparkSession("exo2-ingest")
+    try Ingestion.run(spark, path.getOrElse(SparkConfig.rawMonthPath(year, month)), year, month)
     finally spark.stop()
   }
 }
