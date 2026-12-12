@@ -9,8 +9,9 @@ Comme le demande le sujet, c'est **un seul job Spark par mois, avec des branches
 ```
 parquet brut du mois (nyc-raw)
    │  nettoyage (Cleaner) : rejet des lignes invalides, correction des codes manquants
-   ├──► branche 1 : parquet propre (nyc-clean), pour l'exo 5           [fait]
-   └──► branche 2 : PostgreSQL (fact_trip, agg_trip_daily, etl_load)   [à faire]
+   │  (gardé en mémoire pour les deux branches)
+   ├──► branche 1 : parquet propre (nyc-clean), pour l'exo 5
+   └──► branche 2 : ajout des clés de l'entrepôt en mémoire → PostgreSQL (fact_trip, agg_trip_daily, etl_load)
 ```
 
 ## Prérequis
@@ -18,6 +19,7 @@ parquet brut du mois (nyc-raw)
 - Java 17 ou 21, sbt, Docker
 - RustFS lancé et rempli par l'exo 1 (`docker compose up -d` à la racine, puis `sbt "run ingest <année> <mois>"` dans `exo1_data_retrieval/`)
 - Bucket **`nyc-clean`** créé dans la console RustFS (http://localhost:9001, `rustfsadmin` / `rustfsadmin`), pour la branche 1
+- PostgreSQL lancé (`docker compose up -d`) avec les tables de l'exo 3 (créées automatiquement au premier démarrage, voir `exo3_sql_olap/README.md`), pour la branche 2
 - Pour lire un fichier local plutôt que RustFS : un fichier téléchargé dans `data/raw/` par l'exo 1 (`sbt "run download 2024 3"`)
 
 ## Lancement
@@ -25,18 +27,18 @@ parquet brut du mois (nyc-raw)
 Depuis `exo2_data_ingestion/` :
 
 ```
-sbt "run ingest 2024 3"                             # job mensuel : nettoyage + branche 1 (lit nyc-raw)
+sbt "run ingest 2024 3"                             # job mensuel : nettoyage + branches 1 et 2 (lit nyc-raw)
 sbt "run ingest 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"    # idem en lisant un fichier local
 sbt "run profile 2024 3"                            # profil qualité du mois 2024-03 dans RustFS
 sbt "run profile 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"   # idem sur un fichier local
 sbt "run explore"                                   # schéma, nombre de lignes et extrait de nyc-raw/yellow/
 sbt "run explore <chemin>"                          # idem sur un autre chemin (dossier ou fichier parquet)
-sbt test                                            # tests unitaires des règles de nettoyage
+sbt test                                            # tests unitaires (nettoyage et branche 2)
 ```
 
-Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les guillemets à `sbt.bat`). Le profil ou le job d'un mois prend 1 à 2 minutes. L'avertissement Spark sur `winutils.exe` / `HADOOP_HOME` est sans effet.
+Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les guillemets à `sbt.bat`). L'avertissement Spark sur `winutils.exe` / `HADOOP_HOME` est sans effet.
 
-`ingest` peut être relancé pour le même mois : il remplace le dossier du mois dans `nyc-clean`, sans doublons.
+`ingest` peut être relancé pour le même mois : il remplace le dossier du mois dans `nyc-clean` et les courses du mois dans PostgreSQL, sans doublons. Il vérifie d'abord que PostgreSQL répond et que son calendrier (`dim_date`, 2020-2030) couvre le mois, pour échouer tout de suite avec un message clair plutôt qu'après plusieurs minutes.
 
 ## Organisation du code
 
@@ -45,13 +47,18 @@ Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les g
 | Fichier | Rôle |
 |---|---|
 | `Main.scala` | point d'entrée, lecture des arguments |
-| `SparkConfig.scala` | session Spark locale configurée pour RustFS (S3), noms des buckets et chemins d'un mois |
+| `SparkConfig.scala` | session Spark locale configurée pour RustFS (S3) et en UTC, noms des buckets et chemins d'un mois |
+| `WarehouseConfig.scala` | connexion à PostgreSQL (`localhost:5432`, base `nyc_taxi_dw`, `postgres` / `postgres`) |
 | `TlcDictionary.scala` | codes autorisés par le dictionnaire de la TLC (vendeurs, tarifs, paiements, zones). **Doit rester identique aux données de référence de `exo3_sql_olap/insertion.sql`**, sinon l'insertion échoue sur les clés étrangères |
 | `Cleaner.scala` | règles de nettoyage, communes aux deux branches (voir « Règles de nettoyage ») |
-| `Ingestion.scala` | job mensuel : lecture, nettoyage, écriture des branches, résumé des lignes rejetées |
+| `Ingestion.scala` | job mensuel : lecture, nettoyage, écriture des deux branches, résumé des lignes rejetées |
+| `Warehouse.scala` | branche 2 : clés de l'entrepôt et chargement dans PostgreSQL |
 | `Profiler.scala` | profil qualité d'un mois (lecture seule) |
 
-`src/test/scala/fr/cytech/ingestion/CleanerSpec.scala` : 20 tests unitaires, au moins un par règle de nettoyage, sur de petites tables construites en mémoire (pas besoin de RustFS).
+`src/test/scala/fr/cytech/ingestion/` : 25 tests unitaires sur de petites tables construites en mémoire (pas besoin de RustFS ni de PostgreSQL) :
+- `CleanerSpec.scala` (20 tests) : au moins un par règle de nettoyage ;
+- `WarehouseSpec.scala` (5 tests) : colonnes envoyées à `fact_trip`, clé de date, `load_id` ;
+- `TestSpark.scala` : session Spark locale partagée par les tests.
 
 ## Sortie de la branche 1 (`nyc-clean`)
 
@@ -97,7 +104,7 @@ Les seuils (100 miles, 500 $, 24 h, 6 passagers) servent seulement à signaler d
 
 **Peu de problèmes de dates.** 23 courses hors du mois (19 le 29/02, 2 le 01/04, 2 le 31/12/2002), 117 déposes avant la prise en charge, 1 011 durées nulles, 20 durées de plus de 24 h.
 
-**Piège du fuseau horaire.** Les heures des courses n'ont pas de fuseau horaire (heure locale de New York). Une première version du profil, qui calculait les durées avec `timestampdiff` dans le fuseau de l'ordinateur (Europe/Paris), trouvait 637 déposes avant la prise en charge au lieu de 117 : la nuit du 31 mars 2024, la France passe à l'heure d'été et l'heure 02:00-02:59 n'existe pas, Spark décale donc ces heures d'une heure. Le job fixe maintenant le fuseau de Spark à UTC (pas d'heure d'été) et la règle des 24 h est calculée sans fuseau (`dropoff > pickup + 24 h`) ; un test unitaire vérifie ce cas.
+**Piège du fuseau horaire.** Les heures des courses n'ont pas de fuseau horaire (heure locale de New York). Une première version du profil, qui calculait les durées avec `timestampdiff` dans le fuseau de l'ordinateur (Europe/Paris), trouvait 637 déposes avant la prise en charge au lieu de 117 : la nuit du 31 mars 2024, la France passe à l'heure d'été et l'heure 02:00-02:59 n'existe pas, Spark décale donc ces heures d'une heure. Le même piège est apparu dans la branche 2 : l'écriture JDBC de Spark convertit les heures avec le fuseau de la JVM (et non celui de Spark SQL), et une course du 31/03 à 02:53 arrivait dans PostgreSQL à 03:53, après sa dépose, ce que la contrainte `chk_trip_chronology` refusait. Le job fixe maintenant **les deux** fuseaux à UTC (pas d'heure d'été) : celui de Spark SQL et celui de la JVM (`SparkConfig`). La règle des 24 h et la clé de date sont en plus calculées sans fuseau ; des tests unitaires vérifient ces cas. Vérification dans PostgreSQL : les 3 127 courses du 31/03 entre 02:00 et 02:59 ont gardé leur heure de New York.
 
 **Distances et montants extrêmes.** 2,4 % de distances nulles, 122 courses de plus de 100 miles (maximum 176 836 miles), 30 prix au-delà de 500 $. La médiane est de 1,75 mile, 12,5 minutes et 20,52 $ au total ; 99 % des courses font moins de 19,9 miles et de 103,36 $.
 
@@ -140,7 +147,44 @@ Le parquet de la branche 1 contient donc des données **valides**, pas des donn�
 
 Presque tout est gardé : c'est voulu (seules les lignes invalides sont rejetées). Les corrections touchent davantage de lignes : environ 426 000 codes tarifaires manquants (courses Flex Fare) remplacés par 99, et environ 40 000 nombres de passagers (0 ou plus de 6) remplacés par NULL.
 
+## Branche 2 : chargement dans PostgreSQL
+
+Elle suit la procédure de chargement mensuel de l'exo 3 (voir `exo3_sql_olap/README.md`) :
+
+| Étape | Quoi |
+|---|---|
+| 0 | vérifier que PostgreSQL répond et que `dim_date` couvre le mois (au début du job, avant tout calcul) |
+| 1 | ouvrir le chargement : `INSERT INTO etl_load ... RETURNING load_id` (statut `running`) |
+| 2 | `SELECT delete_month(année, mois)` : supprime les courses du mois déjà présentes, quel que soit le chargement qui les a insérées |
+| 3 | en mémoire : ajouter `pickup_date_id` (`AAAAMMJJ`) et `load_id` aux courses nettoyées |
+| 4 | écrire les courses dans `fact_trip` (Spark JDBC, 4 connexions en parallèle, insertions groupées par 10 000) |
+| 5 | `SELECT refresh_agg_month(année, mois)` : recalcule `agg_trip_daily` pour ce mois |
+| 6 | clôturer : statut `success`, lignes lues / chargées / rejetées, heure de fin |
+
+En cas d'erreur, le chargement est marqué `failed` et l'erreur est relancée. **Relancer le mois suffit à réparer** : l'étape 2 supprime ce qu'un chargement raté a pu laisser. Les étapes 0, 1, 2, 5 et 6 sont de petites requêtes SQL envoyées par une connexion JDBC simple ; seule l'étape 4 passe par Spark. Les courses nettoyées sont gardées en mémoire (`persist`) entre les deux branches, pour ne pas relire et renettoyer le fichier brut.
+
+Les heures de `etl_load` (`started_at`, `finished_at`) sont en UTC.
+
+### Résultat sur mars 2024
+
+| Vérification | Résultat |
+|---|---|
+| Durée | 4 min 21 s pour tout le job, dont 3 min 08 s pour la branche 2 |
+| `etl_load` | statut `success`, 3 582 628 lues, 3 582 373 chargées, 255 rejetées |
+| `fact_trip` | 3 582 373 lignes (1 Go avec ses index) |
+| `agg_trip_daily` | 56 452 lignes (63 fois moins que `fact_trip`) : 3 538 064 courses et 44 309 lignes d'annulation, mêmes totaux que `fact_trip` (chiffre d'affaires net 97 154 428,29 $) |
+| Rechargement | un deuxième chargement du mois a d'abord supprimé les 3 582 373 courses du précédent : une seule copie du mois |
+| Index BRIN sur la date | 56 Ko (contre 154 Mo pour le B-tree de la clé primaire) |
+
+Volume à prévoir : environ 1 Go par mois dans PostgreSQL, donc **20 à 30 Go pour deux ans**. Le disque de Docker doit être sur un lecteur qui a cette place (Docker Desktop → Settings → Resources → Advanced → Disk image location).
+
+## Problèmes rencontrés sous Windows
+
+- **Un autre PostgreSQL installé sur Windows** (service `postgresql-x64-*`) peut occuper le port 5432 : Spark se connecte alors à lui et non au conteneur (erreur d'authentification, en français). Solution : arrêter le service (`Stop-Service postgresql-x64-18` en administrateur, puis `Set-Service ... -StartupType Manual`).
+- **Disque C: plein** : le disque virtuel de Docker est sur C: par défaut et grossit avec PostgreSQL. Le déplacer sur un autre lecteur (voir ci-dessus) : quitter Docker Desktop, `wsl --shutdown`, relancer Docker Desktop, puis changer l'emplacement du disque.
+- Un chargement interrompu brutalement (machine ou Docker arrêtés) peut rester au statut `running` dans `etl_load` : le relancer suffit, l'ancienne ligne reste dans l'historique.
+
 ## État
 
-- Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), résultats sur mars 2024, règles de nettoyage implémentées et testées (`Cleaner`, 20 tests), branche 1 (parquet propre vers `nyc-clean`, vérifié sur mars 2024)
-- À faire : branche 2 (chargement PostgreSQL avec la procédure de l'exo 3 : `etl_load`, `delete_month`, `refresh_agg_month`)
+- Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), règles de nettoyage implémentées et testées (`Cleaner`), branche 1 (parquet propre vers `nyc-clean`), branche 2 (chargement PostgreSQL idempotent avec suivi dans `etl_load`), 25 tests unitaires ; tout vérifié sur mars 2024
+- À faire : charger les autres mois (au moins deux ans)
