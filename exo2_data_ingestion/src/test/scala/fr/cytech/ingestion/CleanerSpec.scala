@@ -3,7 +3,6 @@ package fr.cytech.ingestion
 import java.time.LocalDateTime
 
 import org.apache.spark.sql.{DataFrame, SparkSession}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
 
 /**
@@ -33,22 +32,11 @@ case class RawTrip(
   Airport_fee: Option[Double] = Some(1.75)
 )
 
-class CleanerSpec extends AnyFunSuite with BeforeAndAfterAll {
+class CleanerSpec extends AnyFunSuite {
 
-  private lazy val spark: SparkSession = {
-    val session = SparkSession.builder()
-      .appName("CleanerSpec")
-      .master("local[1]")
-      .config("spark.ui.enabled", "false")
-      .config("spark.sql.shuffle.partitions", "1")
-      .getOrCreate()
-    session.sparkContext.setLogLevel("WARN")
-    session
-  }
+  private lazy val spark: SparkSession = TestSpark.spark
 
   import spark.implicits._
-
-  override def afterAll(): Unit = spark.stop()
 
   private def march(day: Int, hour: Int, minute: Int): Option[LocalDateTime] =
     Some(LocalDateTime.of(2024, 3, day, hour, minute))

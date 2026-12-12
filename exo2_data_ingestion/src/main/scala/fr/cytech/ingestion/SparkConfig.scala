@@ -1,5 +1,7 @@
 package fr.cytech.ingestion
 
+import java.util.TimeZone
+
 import org.apache.spark.sql.SparkSession
 
 /** Spark and RustFS (S3-compatible data lake) settings for exercise 2. */
@@ -29,18 +31,26 @@ object SparkConfig {
    */
   val LocalDir = "../data/tmp/spark"
 
-  /** Creates a local SparkSession able to read and write s3a:// paths on RustFS. */
+  /**
+   * Creates a local SparkSession able to read and write s3a:// paths on RustFS.
+   *
+   * Time zone: the trip times have no time zone (New York local time), but two layers convert
+   * them through a time zone, which defaults to the computer's. In Europe/Paris,
+   * 2024-03-31 02:00-02:59 does not exist (daylight saving time) and is shifted by one hour:
+   *  - Spark SQL functions (timestampdiff, unix_timestamp, ...) use the session time zone;
+   *  - the JDBC writer of branch 2 uses the time zone of the JVM (java.util.TimeZone).
+   * Both are set to UTC, which has no daylight saving time, so the times are written unchanged
+   * and the results do not depend on the computer the job runs on.
+   */
   def sparkSession(appName: String): SparkSession = {
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
     val spark = SparkSession.builder()
       .appName(appName)
       .master("local[*]")
       .config("spark.local.dir", LocalDir)
-      // The trip times have no time zone (New York local time). Some functions (timestampdiff,
-      // unix_timestamp, ...) convert them through the session time zone, which defaults to the
-      // computer's: in Europe/Paris, 2024-03-31 02:00-02:59 does not exist (daylight saving time)
-      // and is shifted by one hour. UTC has no daylight saving time, so results do not depend
-      // on the computer the job runs on.
       .config("spark.sql.session.timeZone", "UTC")
+      // same setting for the executors if the job is sent to a cluster (spark-submit)
+      .config("spark.executor.extraJavaOptions", "-Duser.timezone=UTC")
       .config("spark.hadoop.fs.s3a.access.key", AccessKey)
       .config("spark.hadoop.fs.s3a.secret.key", SecretKey)
       .config("spark.hadoop.fs.s3a.endpoint", Endpoint)

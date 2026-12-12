@@ -19,5 +19,7 @@ libraryDependencies += "org.postgresql" % "postgresql" % "42.7.4"
 // Unit tests of the cleaning rules
 // https://mvnrepository.com/artifact/org.scalatest/scalatest
 libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % Test
+// The test suites share one Spark session and one test changes its time zone: run them one at a time
+Test / parallelExecution := false
 
 allowUnsafeScalaLibUpgrade := true
