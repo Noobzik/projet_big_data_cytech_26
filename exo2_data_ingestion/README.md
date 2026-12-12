@@ -4,35 +4,69 @@ Lit les fichiers parquet bruts déposés par l'exo 1 dans RustFS (`nyc-raw`), le
 - **branche 1** : écrit un parquet propre dans RustFS, pour le Machine Learning (exo 5) ;
 - **branche 2** : charge les courses dans le Data Warehouse PostgreSQL (tables de l'exo 3).
 
-Pour l'instant, seules les commandes d'exploration (`explore`) et de profilage (`profile`) existent : elles servent à choisir les règles de nettoyage.
+Comme le demande le sujet, c'est **un seul job Spark par mois, avec des branches** :
+
+```
+parquet brut du mois (nyc-raw)
+   │  nettoyage (Cleaner) : rejet des lignes invalides, correction des codes manquants
+   ├──► branche 1 : parquet propre (nyc-clean), pour l'exo 5           [fait]
+   └──► branche 2 : PostgreSQL (fact_trip, agg_trip_daily, etl_load)   [à faire]
+```
 
 ## Prérequis
 
 - Java 17 ou 21, sbt, Docker
 - RustFS lancé et rempli par l'exo 1 (`docker compose up -d` à la racine, puis `sbt "run ingest <année> <mois>"` dans `exo1_data_retrieval/`)
-- Pour travailler sans RustFS : un fichier téléchargé dans `data/raw/` par l'exo 1 (`sbt "run download 2024 3"`)
+- Bucket **`nyc-clean`** créé dans la console RustFS (http://localhost:9001, `rustfsadmin` / `rustfsadmin`), pour la branche 1
+- Pour lire un fichier local plutôt que RustFS : un fichier téléchargé dans `data/raw/` par l'exo 1 (`sbt "run download 2024 3"`)
 
 ## Lancement
 
 Depuis `exo2_data_ingestion/` :
 
 ```
-sbt "run explore"                                   # schéma, nombre de lignes et extrait de nyc-raw/yellow/
-sbt "run explore <chemin>"                          # idem sur un autre chemin (dossier ou fichier parquet)
+sbt "run ingest 2024 3"                             # job mensuel : nettoyage + branche 1 (lit nyc-raw)
+sbt "run ingest 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"    # idem en lisant un fichier local
 sbt "run profile 2024 3"                            # profil qualité du mois 2024-03 dans RustFS
 sbt "run profile 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"   # idem sur un fichier local
+sbt "run explore"                                   # schéma, nombre de lignes et extrait de nyc-raw/yellow/
+sbt "run explore <chemin>"                          # idem sur un autre chemin (dossier ou fichier parquet)
+sbt test                                            # tests unitaires des règles de nettoyage
 ```
 
-Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les guillemets à `sbt.bat`). Le profil d'un mois prend environ 1 minute.
+Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les guillemets à `sbt.bat`). Le profil ou le job d'un mois prend 1 à 2 minutes. L'avertissement Spark sur `winutils.exe` / `HADOOP_HOME` est sans effet.
 
-## Organisation du code (`src/main/scala/fr/cytech/ingestion/`)
+`ingest` peut être relancé pour le même mois : il remplace le dossier du mois dans `nyc-clean`, sans doublons.
+
+## Organisation du code
+
+`src/main/scala/fr/cytech/ingestion/` :
 
 | Fichier | Rôle |
 |---|---|
 | `Main.scala` | point d'entrée, lecture des arguments |
-| `SparkConfig.scala` | session Spark locale configurée pour RustFS (S3) |
+| `SparkConfig.scala` | session Spark locale configurée pour RustFS (S3), noms des buckets et chemins d'un mois |
 | `TlcDictionary.scala` | codes autorisés par le dictionnaire de la TLC (vendeurs, tarifs, paiements, zones). **Doit rester identique aux données de référence de `exo3_sql_olap/insertion.sql`**, sinon l'insertion échoue sur les clés étrangères |
+| `Cleaner.scala` | règles de nettoyage, communes aux deux branches (voir « Règles de nettoyage ») |
+| `Ingestion.scala` | job mensuel : lecture, nettoyage, écriture des branches, résumé des lignes rejetées |
 | `Profiler.scala` | profil qualité d'un mois (lecture seule) |
+
+`src/test/scala/fr/cytech/ingestion/CleanerSpec.scala` : 20 tests unitaires, au moins un par règle de nettoyage, sur de petites tables construites en mémoire (pas besoin de RustFS).
+
+## Sortie de la branche 1 (`nyc-clean`)
+
+Même rangement que les données brutes : `nyc-clean/yellow/year=2024/month=03/` (fichiers `part-*.parquet`). Spark ajoute les colonnes `year` et `month` en lisant tout le dossier `yellow/`.
+
+Les colonnes ont les noms de la table `fact_trip` de l'exo 3 et le même type quel que soit le mois :
+
+| Colonne | Type | Colonne brute |
+|---|---|---|
+| `vendor_id`, `rate_code_id`, `payment_type_id`, `pickup_location_id`, `dropoff_location_id`, `passenger_count` | int | `VendorID`, `RatecodeID`, `payment_type`, `PULocationID`, `DOLocationID`, `passenger_count` |
+| `pickup_datetime`, `dropoff_datetime` | timestamp (sans fuseau horaire) | `tpep_pickup_datetime`, `tpep_dropoff_datetime` |
+| `store_and_fwd_flag` | string | même nom |
+| `trip_distance` et tous les montants (`fare_amount`, ..., `total_amount`, `airport_fee`, `cbd_congestion_fee`) | double | mêmes noms (`Airport_fee` renommé) ; `cbd_congestion_fee` est NULL avant 2025 |
+
+Pour l'exo 5 : `passenger_count` peut être NULL (inconnu), `rate_code_id` vaut 99 quand il est inconnu, et les annulations (montants négatifs) sont présentes. Voir « Règles de nettoyage » pour filtrer le jeu d'entraînement.
 
 ## Le profil qualité (`profile`)
 
@@ -61,7 +95,9 @@ Les seuils (100 miles, 500 $, 24 h, 6 passagers) servent seulement à signaler d
 
 **`total_amount` n'est pas toujours la somme de ses composantes** (30,6 % des courses). Pour le vendeur 1, c'est le cas de 91,7 % des courses, dont 75,5 % parce que le supplément congestion (2,50 $) est **déjà compris dans `extra`** et compté une deuxième fois dans `congestion_surcharge`. Le reste des écarts (vendeur 1 et 11 % des courses du vendeur 2) n'est pas encore expliqué. Conséquences : `total_amount` est la valeur de référence (elle vient du taximètre), il ne faut pas additionner `extra` et `congestion_surcharge` dans le dashboard, et les composantes ne doivent pas servir de variables pour prédire le prix (exo 5).
 
-**Peu de problèmes de dates.** 23 courses hors du mois (19 le 29/02, 2 le 01/04, 2 le 31/12/2002), 637 déposes avant la prise en charge, 1 011 durées nulles, 20 durées de plus de 24 h.
+**Peu de problèmes de dates.** 23 courses hors du mois (19 le 29/02, 2 le 01/04, 2 le 31/12/2002), 117 déposes avant la prise en charge, 1 011 durées nulles, 20 durées de plus de 24 h.
+
+**Piège du fuseau horaire.** Les heures des courses n'ont pas de fuseau horaire (heure locale de New York). Une première version du profil, qui calculait les durées avec `timestampdiff` dans le fuseau de l'ordinateur (Europe/Paris), trouvait 637 déposes avant la prise en charge au lieu de 117 : la nuit du 31 mars 2024, la France passe à l'heure d'été et l'heure 02:00-02:59 n'existe pas, Spark décale donc ces heures d'une heure. Le job fixe maintenant le fuseau de Spark à UTC (pas d'heure d'été) et la règle des 24 h est calculée sans fuseau (`dropoff > pickup + 24 h`) ; un test unitaire vérifie ce cas.
 
 **Distances et montants extrêmes.** 2,4 % de distances nulles, 122 courses de plus de 100 miles (maximum 176 836 miles), 30 prix au-delà de 500 $. La médiane est de 1,75 mile, 12,5 minutes et 20,52 $ au total ; 99 % des courses font moins de 19,9 miles et de 103,36 $.
 
@@ -77,7 +113,7 @@ Le parquet de la branche 1 contient donc des données **valides**, pas des donn�
 | Cas | Proportion (mars 2024) | Exo 2 (les deux branches) | Exo 5 (pistes) |
 |---|---|---|---|
 | Prise en charge hors du mois du fichier | 0,001 % | **rejet** (nécessaire au rechargement idempotent de l'exo 3) | — |
-| Dépose avant la prise en charge | 0,018 % | **rejet** (contrainte `chk_trip_chronology`) | — |
+| Dépose avant la prise en charge | 0,003 % | **rejet** (contrainte `chk_trip_chronology`) | — |
 | Code hors dictionnaire | 0 % | **rejet** (clés étrangères) | — |
 | Durée > 24 h | 0,001 % | **rejet** (taximètre resté allumé) | — |
 | Distance > 500 miles | < 0,001 % | **rejet** (impossible) | — |
@@ -88,7 +124,23 @@ Le parquet de la branche 1 contient donc des données **valides**, pas des donn�
 | Prix > 500 $, distance entre 100 et 500 miles | < 0,01 % | gardés | à tester (par ex. retirer les 0,1 % extrêmes) |
 | Paiements Flex Fare, no charge, dispute (0, 3, 4) | 14,4 % | gardés | entraîner sur carte et espèces (1, 2) seulement, à tester |
 
+## Résultat du nettoyage sur mars 2024
+
+`sbt "run ingest 2024 3"` :
+
+| | Lignes | Part |
+|---|---|---|
+| Lues | 3 582 628 | 100 % |
+| **Valides (écrites dans `nyc-clean`)** | **3 582 373** | 99,993 % |
+| Rejetées | 255 | 0,007 % |
+| dont dépose avant la prise en charge | 117 | 0,003 % |
+| dont distance > 500 miles | 95 | 0,003 % |
+| dont prise en charge hors du mois | 23 | 0,001 % |
+| dont durée > 24 h | 20 | 0,001 % |
+
+Presque tout est gardé : c'est voulu (seules les lignes invalides sont rejetées). Les corrections touchent davantage de lignes : environ 426 000 codes tarifaires manquants (courses Flex Fare) remplacés par 99, et environ 40 000 nombres de passagers (0 ou plus de 6) remplacés par NULL.
+
 ## État
 
-- Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), résultats sur mars 2024, règles de nettoyage
-- À faire : implémenter les règles de nettoyage, branche 1 (parquet propre vers RustFS), branche 2 (chargement PostgreSQL avec la procédure de l'exo 3 : `etl_load`, `delete_month`, `refresh_agg_month`), tests unitaires
+- Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), résultats sur mars 2024, règles de nettoyage implémentées et testées (`Cleaner`, 20 tests), branche 1 (parquet propre vers `nyc-clean`, vérifié sur mars 2024)
+- À faire : branche 2 (chargement PostgreSQL avec la procédure de l'exo 3 : `etl_load`, `delete_month`, `refresh_agg_month`)
