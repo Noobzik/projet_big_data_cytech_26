@@ -191,12 +191,12 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 | D13 | A publication receipt, separate from the validation summary, certifies each cleaned partition | Runs without the flag also write the summary, so only a receipt written after the cleaned files are verified can list them. |
 | D14 | `exo2` loads the warehouse only when `validate` runs with `--load-warehouse` | A run without the flag needs no PostgreSQL service or password and keeps the M3.2 and M3.3 behavior, and both flags combine in one job. |
 | D15 | A load replaces every row of one `source_month` in `fact_trip` and checks their count before the summary is written | `source_month` ties each row to one file and one summary, so a replay removes earlier rows without a trip identifier, and the summary gives readers the row count that the month must hold. |
+| D17 | Marimo notebooks live in `exo4_dashboard/notebooks/`, and they read a cleaned month only through `exo4_dashboard/cleaned_months.py` | The notebooks share the UV project and lockfile of `exo4`, and one tested reader applies the four checks of I9 to every read. |
 
 ## Open Points
 
 These points belong to later tasks and are not resolved here.
 
-- **M5.1** chooses where the Marimo notebooks are stored.
 - **M5.2** selects the dashboard tool.
 - **M6.1** chooses the fare column used as the prediction target and the input features.
 - **M6.3** defines the artifact format. **M6.2** and **M6.3** implement the input tests required for training and inference.
