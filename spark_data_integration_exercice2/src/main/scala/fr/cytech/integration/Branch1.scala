@@ -1,11 +1,11 @@
 package fr.cytech.integration
 
-import org.apache.spark.sql.SparkSession
+import org.apache.spark.sql.{DataFrame, SparkSession}
 import org.apache.spark.sql.functions._
 
 /** Exercice 2 - Branche 1 : validation des données brutes et écriture
   * d'un parquet propre dans RustFS (pour le machine learning).
-  * Usage : sbt "runMain fr.cytech.integration.Branch1 2025-01 2025-02"
+  * Seule : sbt "runMain fr.cytech.integration.Branch1 2025-01"
   */
 object Branch1 {
 
@@ -15,10 +15,11 @@ object Branch1 {
   def main(args: Array[String]): Unit = {
     val months = if (args.nonEmpty) args.toSeq else Seq("2025-01")
     val spark  = SparkSessionFactory.create("NYC Taxi - Exercice 2 - Branche 1")
-    try months.foreach(m => run(spark, m)) finally spark.stop()
+    try months.foreach(m => run(spark, m).unpersist()) finally spark.stop()
   }
 
-  def run(spark: SparkSession, month: String): Unit = {
+  /** Nettoie un mois, écrit le parquet propre et renvoie les données propres (en cache). */
+  def run(spark: SparkSession, month: String): DataFrame = {
     val source = spark.read.parquet(rawPath(month))
     val total  = source.count()
     println(f"\n===== $month : $total%,d lignes brutes")
@@ -36,13 +37,13 @@ object Branch1 {
       println(f"  $name%-28s : $rejected%,12d")
     }
 
-    data.filter(Cleaning.isValid(rules))
-      .write.mode("overwrite")
-      .parquet(cleanPath(month))
-
-    val kept = spark.read.parquet(cleanPath(month)).count()
-    println(f"Lignes conservees : $kept%,d sur $total%,d (${100.0 * kept / total}%.2f %%)")
-    println(s"Ecrit dans : ${cleanPath(month)}")
+    val clean = data.filter(Cleaning.isValid(rules)).cache()
+    clean.write.mode("overwrite").parquet(cleanPath(month))
+    val kept = clean.count()
     data.unpersist()
+
+    println(f"[Branche 1] Lignes conservees : $kept%,d sur $total%,d (${100.0 * kept / total}%.2f %%)")
+    println(s"[Branche 1] Ecrit dans : ${cleanPath(month)}")
+    clean
   }
 }

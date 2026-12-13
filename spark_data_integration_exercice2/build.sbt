@@ -10,6 +10,7 @@ lazy val root = (project in file("."))
     libraryDependencies ++= Seq(
       "org.apache.spark"  %% "spark-sql"  % sparkVersion,
       "org.apache.hadoop" %  "hadoop-aws" % "3.3.4",
+      "org.postgresql"    %  "postgresql" % "42.7.4",
       "org.scalatest"     %% "scalatest"  % "3.2.19" % Test
     ),
     // Spark tourne dans une JVM séparée, avec les options nécessaires pour Java 17
@@ -17,6 +18,7 @@ lazy val root = (project in file("."))
     outputStrategy := Some(StdoutOutput),
     javaOptions ++= Seq(
       "-Xmx2g",
+      "-Duser.timezone=UTC",
       "-XX:+IgnoreUnrecognizedVMOptions",
       "--add-opens=java.base/java.lang=ALL-UNNAMED",
       "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
