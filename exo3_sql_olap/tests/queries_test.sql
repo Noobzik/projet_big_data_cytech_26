@@ -7,9 +7,10 @@
 -- from the fixture. Ratios, means, and percentiles are compared after rounding to 9 decimal
 -- places, which absorbs the rounding error of double precision.
 --
--- The last two phases run every file again: under other session settings and collations,
--- where rows and order must not change, and on an empty fact table, where only the groups
--- that the queries force remain.
+-- The last three phases run every file again: under other session settings and collations,
+-- where rows and order must not change, on an empty fact table, where only the groups that
+-- the queries force remain, and on two card trips whose BQ8 tip rate tells the ratio of the
+-- sums from the mean of the trip rates.
 
 BEGIN;
 
@@ -1441,6 +1442,47 @@ BEGIN
                         AND e.key LIKE '%\_trips')
                 )
         )
+    );
+END;
+$test$;
+
+-- Tip rate of BQ8. Two usable card trips of the same hour and pickup zone have the tip rates
+-- 0.2 and 0, so the ratio of the sums, 2 / 40, differs from the mean of the rates, 0.1. The
+-- search_path is still empty, so dw and the functions of pg_temp are qualified. OVERRIDING USER
+-- VALUE ignores the NULL trip_id of the record.
+INSERT INTO dw.fact_trip OVERRIDING USER VALUE
+SELECT r.*
+FROM base_trip AS b
+CROSS JOIN (VALUES
+    ('{"fare_amount": 10.00, "tip_amount": 2.00}'::jsonb),
+    ('{"fare_amount": 30.00, "tip_amount": 0.00}')
+) AS t (overrides)
+CROSS JOIN LATERAL jsonb_populate_record(NULL::dw.fact_trip, b.fields || t.overrides) AS r;
+
+DO $test$
+BEGIN
+    PERFORM pg_temp.capture('tip_rate');
+    PERFORM pg_temp.assert_same_rows(
+        'bq08: tip_rate is the ratio of the sums, not the mean of the trip rates',
+        $expected$
+        SELECT * FROM (VALUES
+            (1::bigint, 'pickup_hour', 8::smallint, NULL::smallint, NULL::text, 2::bigint,
+                2::bigint, 1::numeric, 0.05::numeric, 0.5::numeric),
+            (2, 'without_pickup_hour', NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL),
+            (3, 'pickup_borough', NULL, 4, 'Manhattan', 2, 2, 1, 0.05, 0.5)
+        ) AS expected (ordinal, grouping, pickup_hour, borough_id, borough_name, card_trips,
+            usable_trips, tip_rate_coverage, tip_rate, tipped_share)
+        $expected$,
+        $actual$
+        SELECT ordinal, row ->> 'grouping', (row ->> 'pickup_hour')::smallint,
+            (row ->> 'borough_id')::smallint, row ->> 'borough_name',
+            (row ->> 'card_trips')::bigint, (row ->> 'usable_trips')::bigint,
+            pg_temp.approx((row ->> 'tip_rate_coverage')::numeric),
+            pg_temp.approx((row ->> 'tip_rate')::numeric),
+            pg_temp.approx((row ->> 'tipped_share')::numeric)
+        FROM query_row
+        WHERE left(query_name, 4) = 'bq08' AND phase = 'tip_rate'
+        $actual$
     );
 END;
 $test$;
