@@ -1,0 +1,71 @@
+"""Calendar features and route estimates."""
+
+import pandas as pd
+import pytest
+
+from taxi_fare import config
+from taxi_fare.features import (CATEGORICAL_FEATURES, NUMERIC_FEATURES, RouteStats,
+                                add_time_features, build_preprocessor)
+
+
+def test_time_features():
+    trips = pd.DataFrame({"pickup_datetime": pd.to_datetime(
+        ["2024-04-10 08:30", "2024-04-13 23:15", "2024-04-14 03:00"])})
+    result = add_time_features(trips)
+    assert result["hour"].tolist() == [8, 23, 3]
+    assert result["day_of_week"].tolist() == [2, 5, 6]
+    assert result["is_weekend"].tolist() == [0, 1, 1]
+    assert result["hour_band"].tolist() == [1, 4, 0]
+
+
+def _route_trips():
+    """Pair 1->2 seen 3 times (distance 2, 4, 6), pair 1->3 seen once."""
+    return pd.DataFrame({
+        "pickup_location_id": [1, 1, 1, 1],
+        "dropoff_location_id": [2, 2, 2, 3],
+        "hour_band": [1, 1, 2, 1],
+        "trip_distance": [2.0, 4.0, 6.0, 30.0],
+        config.DURATION: [10.0, 20.0, 60.0, 50.0],
+    })
+
+
+def test_route_stats_uses_pair_median():
+    stats = RouteStats(min_pair_count=2).fit(_route_trips())
+    query = pd.DataFrame({"pickup_location_id": [1], "dropoff_location_id": [2],
+                          "hour_band": [1]})
+    result = stats.transform(query)
+    assert result["est_distance"].iloc[0] == 4.0
+    assert result["est_duration"].iloc[0] == 15.0  # pair and band 1: median of 10 and 20
+
+
+def test_route_stats_falls_back_for_rare_and_unknown_pairs():
+    stats = RouteStats(min_pair_count=2).fit(_route_trips())
+    query = pd.DataFrame({"pickup_location_id": [1, 99], "dropoff_location_id": [3, 99],
+                          "hour_band": [1, 1]})
+    result = stats.transform(query)
+    # pair 1->3 seen once: pickup zone 1 median; zone 99 unknown: city median
+    assert result["est_distance"].tolist() == [5.0, 5.0]
+    assert result["est_duration"].iloc[0] == 35.0  # pair 1->3 too rare: pickup zone 1 median
+
+
+def test_route_stats_does_not_need_distance_at_prediction():
+    stats = RouteStats(min_pair_count=1).fit(_route_trips())
+    query = pd.DataFrame({"pickup_location_id": [1], "dropoff_location_id": [3],
+                          "hour_band": [1]})
+    assert stats.transform(query)["est_distance"].iloc[0] == 30.0
+
+
+def test_route_stats_actual_distance_option():
+    stats = RouteStats(use_actual_distance=True).fit(_route_trips())
+    assert stats.transform(_route_trips())["est_distance"].tolist() == [2.0, 4.0, 6.0, 30.0]
+
+
+def test_preprocessor_never_uses_tip_or_duration():
+    for column in ("tip_amount", "total_amount", config.DURATION, "trip_distance",
+                   "payment_type_id"):
+        assert column not in NUMERIC_FEATURES + CATEGORICAL_FEATURES
+
+
+def test_unknown_encoding():
+    with pytest.raises(ValueError, match="unknown encoding"):
+        build_preprocessor("nope")
