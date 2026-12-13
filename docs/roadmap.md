@@ -194,9 +194,9 @@ without a date key and 271 flags on 271 trips, as the dimensional model predicts
 tables did not change.
 
 **M4.4 is complete.** The [analytical queries](../exo3_sql_olap/README.md#analytical-queries),
-verified on **11 December 2026**, answer BQ1 to BQ12 with one read-only SQL file each in
+verified on **13 December 2026**, answer BQ1 to BQ12 with one read-only SQL file each in
 `exo3_sql_olap/queries/`, the interface I8 that M5.3 reads. A test run on a disposable
-database passed **163 checks** on the query files, and the full suite **286 checks**. On
+database passed **164 checks** on the query files, and the full suite **287 checks**. On
 `nyc_taxi`, `check_results.sh` ran the twelve files in one `REPEATABLE READ, READ ONLY`
 transaction ended by `ROLLBACK`, and **30 checks** matched the reference values of the load:
 11,458,125 trips with a date key and 68 without, 271 flags, and the `total_amount` sum of each

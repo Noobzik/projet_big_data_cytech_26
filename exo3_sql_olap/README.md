@@ -139,7 +139,10 @@ order.
 - Codes and zones follow the [join policy](../docs/dimensional-model.md#join-policy). A trip
     whose key and `_unrecognized` column are both NULL falls in the group `(missing)`. A trip
     with a value in the `_unrecognized` column falls in the group `(unrecognized)` of that
-    value, and the code column shows `coalesce(<key>, <key>_unrecognized)`.
+    value, and the code column shows `coalesce(<key>, <key>_unrecognized)`. At borough and
+    service-zone level, all unrecognized zones form one group `(unrecognized)` without a source
+    value. A reader that needs one unrecognized total adds the `(unrecognized)` rows, and the
+    groups of a breakdown always add up to all its eligible trips.
 - A file returns the groups that hold trips, and also every member of a fixed set that its
     question names: each day and month of `dw.dim_date` in BQ1, each month in BQ6 and BQ11,
     the 7 x 24 weekday hours in BQ2, and each month of a payment type or vendor in BQ7 and BQ9.
@@ -263,6 +266,17 @@ The script creates a database named `m42_test_<UTC time>_<pid>` and drops it on 
 after a failure or an interruption. It never opens `nyc_taxi`. It exits with a nonzero status
 at the first failed check.
 
+The script fails closed. Before its first `docker` call, it requires each file that it reads to
+be a regular, readable, and nonempty file, and `queries/` to hold exactly 12 files `bq*.sql`.
+It sends every SQL input to `psql` from a file, without a pipe, and first writes the input of
+each test file to a temporary directory, so an input that cannot be built stops the script
+before `psql` starts. It keeps the output of each test file, shows it, and requires its last
+line to be exactly `<file>: <N> checks passed`, with the count that the script sets for that
+file. Otherwise it prints the expected and the received last line and exits with a nonzero
+status, without its final line `all exo3 SQL tests passed`. A test file that is missing or
+empty, or that confirms another count, therefore fails the run. `check_results.sh` follows the
+same rules, and both scripts take these functions from `tests/runner.sh`.
+
 1. It runs `creation.sql` and `insertion.sql` twice and requires identical `pg_dump` output of
     the schema `dw`, structure and rows, after each pass.
 2. `schema_test.sql` compares the catalog with the logical schema: 56 columns with their
@@ -286,7 +300,9 @@ at the first failed check.
     It runs the files again after it changes the collation of the text columns, the
     `search_path`, the time zone, the date style, and the locale settings, and requires the
     same rows in the same order. On an empty fact table, it requires the fixed groups with 0
-    trips and sums of 0.
+    trips and sums of 0. It then inserts two card trips of the same hour and pickup zone, with
+    fares of 10 and 30 and tips of 2 and 0, and requires the BQ8 tip rate 0.05, the ratio of
+    the sums, where the mean of the trip rates would give 0.1.
 6. When the lookup of snapshot `20260919T204934Z` is staged at
     `data/reference/tlc/20260919T204934Z/taxi_zone_lookup.csv`, the script checks its SHA-256,
     loads it, and compares its 265 rows with `dim_zone` and its levels in both directions.
@@ -308,16 +324,19 @@ The same day, both scripts ran twice on `nyc_taxi`, which held no schema `dw` be
 schema and reference data checks then passed on it, and `dw.fact_trip` held no row. The
 password of `.env` also opened a TCP session to the existing PostgreSQL volume.
 
-On **11 December 2026**, with the query files, the script passed with **286 checks**: 4 schema
-checks, 18 reference data checks, 94 constraint checks, 163 query checks, 2 zone lookup checks,
-and 5 replay checks. Ten deliberate defects, each applied alone to a query file and then
-reverted, made the run fail at the expected check: the days of BQ1 counted with `count(*)`, the
-group `(unrecognized)` removed from BQ7, the total of BQ6 rebuilt from its components, the
-total of BQ5 taken from the role rows, May added to the `request_source` months of BQ12, a
-sum of BQ7 replaced by 0 when NULL, card trips of BQ8 with a fare of 0 counted as usable,
-`COLLATE "C"` removed from the flag order of BQ12, the days of BQ2 counted over the whole
-calendar, and every flow of BQ4 marked geographic. The missing collation changed the order only
-under another collation, and the run failed at the check of the changed session.
+On **13 December 2026**, with the query files, the script passed with **287 checks**: 4 schema
+checks, 18 reference data checks, 94 constraint checks, 164 query checks, 2 zone lookup checks,
+and 5 replay checks. Eleven deliberate defects, each applied alone to a query file and then
+reverted, made the run fail at the expected check. Ten of them ran on 11 December 2026, when
+the suite held 286 checks: the days of BQ1 counted with `count(*)`, the group `(unrecognized)`
+removed from BQ7, the total of BQ6 rebuilt from its components, the total of BQ5 taken from the
+role rows, May added to the `request_source` months of BQ12, a sum of BQ7 replaced by 0 when
+NULL, card trips of BQ8 with a fare of 0 counted as usable, `COLLATE "C"` removed from the flag
+order of BQ12, the days of BQ2 counted over the whole calendar, and every flow of BQ4 marked
+geographic. The missing collation changed the order only under another collation, and the run
+failed at the check of the changed session. The eleventh, on 13 December 2026, computed the tip
+rate of BQ8 as the mean of the trip rates. The fixture check of BQ8 still passed, and the run
+failed at the tip rate check, with 0.1 instead of 0.05.
 
 With the `postgres` and `rustfs` services running and the warehouse loaded, from the
 repository root:
@@ -333,7 +352,10 @@ transaction settings, `results_test.sql`, then `ROLLBACK`. `results_test.sql` ap
 [reading rule](#reading-rule) to each month, runs the twelve files through a cursor, and
 compares their rows with the [expected results](#expected-results) and with the summaries. The
 script then reads the summaries again and requires the same bytes. It creates no object and
-exits with a nonzero status when a check fails.
+exits with a nonzero status when a check fails. Before its first `curl` or `docker` call, it
+requires `results_test.sql` and the 12 query files to be regular, readable, and nonempty, and
+it requires the last line of the `psql` output to be exactly
+`results_test.sql: 30 checks passed`.
 
 On **11 December 2026**, `check_results.sh` passed with **30 checks**: 3 checks of the reading
 rule and 27 checks of the results. The summaries of the three months did not change, and the
@@ -342,7 +364,34 @@ run took about 121 seconds. A cursor runs without parallel workers, so each file
 37.1 seconds, with two parallel workers except BQ5. BQ11 is the slowest, because its
 percentiles sort on disk with the default `work_mem` of 4 MB, up to about 950 MB.
 
+On **13 December 2026**, with these rules, `check_results.sh` passed again with **30 checks** in
+about 115 seconds. The confirmation was the last line of the `psql` output, and the summaries
+did not change. With `results_test.sql` emptied, the script stopped at once with
+`<path>/results_test.sql: empty` and status 1.
+
+Without any service, from the repository root:
+
+```bash
+./exo3_sql_olap/tests/runner_test.sh
+```
+
+The script runs each case on a copy of `exo3_sql_olap/` in a temporary directory, removed on
+exit, with stubs of `docker` and `curl` first in `PATH`. The stubs log each call, read their
+whole input, and print the confirmation line that the case sets for the test file they receive.
+For each runner, three cases remove or empty a test file, or make a query file unreadable or
+remove it, and must fail before any `docker` or `curl` call. Two cases give no confirmation or
+a count one below the expected one, and must fail at the confirmation. One case gives the
+expected confirmations and must pass, which shows that each failure comes from the rule under
+test. Every failure case requires a nonzero status, the expected message on standard error,
+and no final success line. The script prints one line per case and ends with
+`runner_test.sh: 12 cases passed`.
+
+On **13 December 2026**, `runner_test.sh` passed its 12 cases. Run against the scripts of commit
+`ccc7d03`, its first case failed: without `queries_test.sql`, `run_tests.sh` printed
+`all exo3 SQL tests passed` and exited with status 0.
+
 On 8 December 2026, the verified platform was macOS 27.2.1 ARM64 with Docker Engine 29.4.3,
 Docker Compose 5.1.3, and PostgreSQL 18.7 from the `postgres:18-alpine` image, with its `psql`
 and `pg_dump`. On 11 December 2026, it was the same, except for Docker Engine 29.10.1 and
-Docker Compose 5.8.1. Other PostgreSQL versions and other clients were not tested.
+Docker Compose 5.8.1, and on 13 December 2026 it was the same as on 11 December. Other
+PostgreSQL versions and other clients were not tested.
