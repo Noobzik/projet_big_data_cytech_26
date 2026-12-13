@@ -1,0 +1,28 @@
+# Données (trop lourdes pour GitHub)
+data/*/*
+!data/*/.gitkeep
+*.parquet
+
+# Secrets
+.env
+
+# Scala / sbt / IntelliJ
+target/
+project/target/
+project/project/
+.bsp/
+.idea/
+*.iml
+.metals/
+.bloop/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Modèles entraînés
+*.pkl
+*.joblib
