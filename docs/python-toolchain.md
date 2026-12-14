@@ -2,7 +2,8 @@
 
 The dashboard and prediction exercises are independent, non-packaged UV
 projects. Each has its own `pyproject.toml`, `.python-version`, `uv.lock`, and
-local `.venv`. Runtime dependencies are empty until feature development begins.
+local `.venv`. The dashboard project declares PyArrow, psycopg, and Streamlit as
+runtime dependencies. The prediction project has none yet.
 
 ## Shared Versions
 
@@ -154,6 +155,8 @@ and Linux were not executed here. Fresh environments reused UV's download cache.
 - Notebook failures: run the export command in a terminal and inspect cell errors.
     Imports for future notebook features must be declared in the dashboard project.
 
-This setup verifies development tools. Warehouse and RustFS access, dashboard
-features, training, inference, packaging, and CI belong to later work. Training
-and inference remain Python scripts. No application API is introduced here.
+This setup verifies development tools. The
+[dashboard guide](../exo4_dashboard/README.md) describes the RustFS and
+warehouse access. Training, inference, packaging, and CI belong to later work.
+Training and inference remain Python scripts. No application API is introduced
+here.
