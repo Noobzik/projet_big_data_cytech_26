@@ -1,0 +1,19 @@
+[project]
+name = "exo4-dashboard"
+version = "0.1.0"
+description = "Exercise 4 - Dashboard + EDA (Marimo) on the PostgreSQL Data Warehouse"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas>=2.2",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",   # PostgreSQL driver
+    "python-dotenv>=1.0",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "plotly>=5.22",
+    "streamlit>=1.36",
+    "marimo>=0.9",            # EDA notebooks: Marimo, not Jupyter (template rule)
+]
+
+[tool.uv]
+package = false
