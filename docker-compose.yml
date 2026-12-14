@@ -55,6 +55,7 @@ services:
       # creation.sql then insertion.sql run automatically on the FIRST start only
       - ./spark_data_integration_exercice3/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
       - ./spark_data_integration_exercice3/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+      - ./references:/references:ro
     restart: unless-stopped
 
   # Optional DB web UI -> http://localhost:5050
