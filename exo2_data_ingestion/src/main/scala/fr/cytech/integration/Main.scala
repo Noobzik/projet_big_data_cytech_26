@@ -1,33 +1,52 @@
 package fr.cytech.integration
 
-import org.apache.spark.sql.SparkSession
+import org.apache.spark.storage.StorageLevel
 
-/** Exercise 2 - Cleaning + multi-branch ingestion (single Spark job).
+import scala.util.Using
+
+/** Exercise 2: one Spark job, two branches.
   *
-  *   Parquet (RustFS nyc-raw)
-  *     |-> Branch 1: validate against the TLC data dictionary -> clean parquet in RustFS (nyc-clean), for ML
-  *     |-> Branch 2: in-memory transformations -> PostgreSQL DWH (snowflake tables from exercise 3)
+  *   raw parquet (RustFS) -> validation -> branch 1: clean parquet (RustFS), for the ML team
+  *                                      -> branch 2: fact_trip (PostgreSQL), for the dashboard
   */
 object Main {
 
+  val Usage = """Usage: sbt "run <yyyy-MM>..."      Example: sbt "run 2026-01 2026-02""""
+
   def main(args: Array[String]): Unit = {
-    val spark = SparkSession.builder()
-      .appName("ex2-clean-and-ingest")
-      .master("local[*]")
-      .config("spark.hadoop.fs.s3a.endpoint", sys.env.getOrElse("S3_ENDPOINT", "http://localhost:9000"))
-      .config("spark.hadoop.fs.s3a.access.key", sys.env.getOrElse("S3_ACCESS_KEY", "rustfsadmin"))
-      .config("spark.hadoop.fs.s3a.secret.key", sys.env.getOrElse("S3_SECRET_KEY", "rustfsadmin"))
-      .config("spark.hadoop.fs.s3a.path.style.access", "true")
-      .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
-      .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
-      .getOrCreate()
+    val invalid = args.filter(Month.parse(_).isEmpty)
 
-    val jdbcUrl = s"jdbc:postgresql://${sys.env.getOrElse("POSTGRES_HOST", "localhost")}:" +
-      s"${sys.env.getOrElse("POSTGRES_PORT", "5432")}/${sys.env.getOrElse("POSTGRES_DB", "nyc_dwh")}"
+    if (args.isEmpty || invalid.nonEmpty) {
+      val reason = if (args.isEmpty) "missing month" else s"invalid month ${invalid.mkString(", ")}"
+      System.err.println(s"Error: $reason\n\n$Usage")
+      sys.exit(1)
+    }
 
-    println(s"Spark ${spark.version} is up, DWH = $jdbcUrl")
-    // TODO: branch 1 + branch 2
+    Using.resource(DataLake.connect()) { lake =>
+      args.distinct.flatMap(Month.parse).foreach(month => ingest(lake, month))
+    }
+  }
 
-    spark.stop()
+  private def ingest(lake: DataLake, month: Month): Unit = {
+    println(s"\n=== $month")
+
+    val raw   = lake.readRaw(month)
+    val trips = Validation.clean(raw, month).persist(StorageLevel.MEMORY_AND_DISK)
+
+    val rawCount   = raw.count()
+    val cleanCount = trips.count()
+
+    Validation.report(raw, month).filter(_._2 > 0).foreach { case (rule, broken) =>
+      println(f"[rule]     $rule%-26s $broken%,10d rows dropped")
+    }
+    println(f"[validate] $rawCount%,d raw -> $cleanCount%,d valid (${100.0 * cleanCount / rawCount}%.1f%%)")
+
+    lake.writeClean(trips, month)
+    println(s"[branch 1] clean parquet -> ${lake.cleanPath}/year=${month.year}/month=${month.month}")
+
+    Warehouse.load(trips, month)
+    println(f"[branch 2] $cleanCount%,d trips -> PostgreSQL fact_trip")
+
+    trips.unpersist()
   }
 }
