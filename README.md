@@ -1,6 +1,6 @@
 # Projet Big Data — CY Tech 2026 · NYC Yellow Taxi
 
-*Data Engineering pour l'Intelligence Artificielle* (R. Sheikh). Brief: [`references/Projet-BD.pdf`](references/Projet-BD.pdf) · Template: [Noobzik/projet_big_data_cytech_26](https://github.com/Noobzik/projet_big_data_cytech_26)
+*Data Engineering pour l'Intelligence Artificielle* (R. Sheikh). Brief: [`docs/references/Projet-BD.pdf`](docs/references/Projet-BD.pdf) · Template: [Noobzik/projet_big_data_cytech_26](https://github.com/Noobzik/projet_big_data_cytech_26)
 🇬🇧 Code and docs in English · 🇫🇷 [Résumé en français](#-résumé-en-français)
 
 ## Modalités de rendu / Submission
@@ -19,20 +19,19 @@
 ## Structure
 
 ```
-├── .github/pull_request_template.md
-├── docker-compose.yml            RustFS (+ Spark cluster, Postgres, pgAdmin)
-├── spark-defaults.conf           S3A settings for the Spark cluster
+├── .github/                      PR template (from the course template)
+├── data/raw/                     downloaded parquet files (git-ignored)
+├── docs/                         final report
+│   ├── figures/                  dashboard screenshots
+│   └── references/               brief, TLC data dictionary, taxi zone lookup
 ├── exo1_data_retrieval/          Ex1 · Scala/Spark · NYC TLC → data/raw → RustFS
 ├── exo2_data_ingestion/          Ex2 · Scala/Spark · branch 1 → RustFS, branch 2 → Postgres
 ├── exo3_sql_olap/                Ex3 · creation.sql, insertion.sql (snowflake schema)
-├── exo4_dashboard/               Ex4 · uv project · dashboard + Marimo EDA
+├── exo4_dashboard/               Ex4 · uv project · dashboard + notebooks/ (Marimo EDA)
 ├── exo5_ml_prediction_service/   Ex5 · uv project · train / predict / tests
 ├── exo6_orchestration/           Ex6 (optional) · Airflow or Argo
-├── data/{raw,interim,processed,external}   local data (git-ignored)
-├── notebooks/                    Marimo notebooks: 1.0-<initials>-<description>.py
-├── references/                   brief, TLC data dictionary, taxi zone lookup
-├── reports/figures/              dashboard screenshots
-└── docs/                         final report
+├── docker-compose.yml            RustFS + Postgres (+ Spark cluster, pgAdmin)
+└── spark-defaults.conf           S3A settings for the Spark cluster
 ```
 
 ## Exercises
@@ -102,7 +101,6 @@ Spark 4.x needs Java 17+, and the brief allows only 8/11/17, so **use 17** (not 
 
 ```bash
 git clone https://github.com/damonwatts11/big-data.git && cd big-data
-cp .env.example .env
 docker compose up -d                       # RustFS + Postgres, creates buckets nyc-raw / nyc-clean
 docker compose --profile cluster up -d     # + Spark master/workers from the template (optional)
 ```
@@ -139,7 +137,7 @@ uv run pytest                   # see each folder's README for commands
 
 - Code, identifiers and commits in **English**; the report may be in French.
 - One branch per exercise, merged to `main` via pull request.
-- Never commit data (`*.parquet`) or `.env`.
+- Never commit data (`*.parquet`) or secrets.
 
 ---
 
