@@ -14,8 +14,6 @@ lazy val root = (project in file("."))
       "org.apache.spark" %% "spark-sql"  % sparkVersion % "provided",
       // S3A connector to talk to RustFS
       "org.apache.hadoop" % "hadoop-aws" % hadoopVersion,
-      // JDBC driver for the PostgreSQL Data Warehouse
-      "org.postgresql" % "postgresql" % "42.7.4",
       "org.scalatest" %% "scalatest" % "3.2.19" % Test
     ),
     // "provided" deps must still be on the classpath for sbt run
