@@ -1,33 +1,94 @@
-# Local Big Data infrastructure / Infrastructure Big Data locale
-#   docker compose up -d      -> start everything
-#   docker compose down       -> stop (data is kept in the named volumes)
-#   docker compose down -v    -> stop AND wipe all data
+# Same layout as the course template (Noobzik/projet_big_data_cytech_26) + our additions below.
+#   docker compose up -d                      -> RustFS + PostgreSQL
+#   docker compose --profile cluster up -d    -> + Spark master and 2 workers (as in the template)
+#   docker compose --profile tools up -d      -> + pgAdmin
+#   docker compose down [-v]                  -> stop [and wipe all data]
 
 services:
-  # Data Lake (S3-compatible object storage, replaces MinIO)
+
+  # ---------- From the template ----------
+
   rustfs:
     image: rustfs/rustfs:latest
-    container_name: bd-rustfs
+    container_name: rustfs
+    hostname: rustfs
     ports:
-      - "9000:9000"   # S3 API  -> used by Spark / Python
-      - "9001:9001"   # Web console -> http://localhost:9001
+        - "9000:9000"  # S3 API
+        - "9001:9001"  # Web console -> http://localhost:9001/rustfs/console/
     environment:
-      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
-      RUSTFS_CONSOLE_ENABLE: "true"
+        - RUSTFS_ADDRESS=0.0.0.0:9000
+        - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
+        - RUSTFS_CONSOLE_ENABLE=true
+        - RUSTFS_ACCESS_KEY=rustfsadmin
+        - RUSTFS_SECRET_KEY=rustfsadmin
+        - RUSTFS_VOLUMES=/data
     volumes:
-      - rustfs_data:/data
-    restart: unless-stopped
+        - rustfs-data:/data
+    networks:
+        - spark-net
+
+  spark-master:
+    image: apache/spark:4.2.0
+    container_name: spark-master
+    hostname: spark-master
+    profiles: ["cluster"]
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command: ["org.apache.spark.deploy.master.Master"]
+    networks:
+      - spark-net
+
+  spark-worker-1:
+    image: apache/spark:4.2.0
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    profiles: ["cluster"]
+    depends_on:
+      - spark-master
+    ports:
+      - "8081:8081"
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command: ["org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    networks:
+      - spark-net
+
+  spark-worker-2:
+    image: apache/spark:4.2.0
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    profiles: ["cluster"]
+    depends_on:
+      - spark-master
+    ports:
+      - "8082:8081"
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command: ["org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    networks:
+      - spark-net
+
+  # ---------- Our additions ----------
 
   # Creates the buckets once RustFS is up (one-shot container)
   rustfs-init:
     image: amazon/aws-cli:latest
-    container_name: bd-rustfs-init
+    container_name: rustfs-init
     depends_on:
       - rustfs
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: >
       sh -c "
@@ -39,11 +100,14 @@ services:
       echo 'buckets ready'
       "
     restart: "no"
+    networks:
+      - spark-net
 
-  # Data Warehouse
+  # Data Warehouse (exo2 branch 2 / exo3 / exo4)
   postgres:
     image: postgres:16
-    container_name: bd-postgres
+    container_name: postgres
+    hostname: postgres
     ports:
       - "5432:5432"
     environment:
@@ -51,17 +115,20 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-nyc_dwh}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - pg-data:/var/lib/postgresql/data
       # creation.sql then insertion.sql run automatically on the FIRST start only
-      - ./spark_data_integration_exercice3/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
-      - ./spark_data_integration_exercice3/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
       - ./references:/references:ro
     restart: unless-stopped
+    networks:
+      - spark-net
 
   # Optional DB web UI -> http://localhost:5050
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: bd-pgadmin
+    container_name: pgadmin
+    profiles: ["tools"]
     ports:
       - "5050:80"
     environment:
@@ -69,8 +136,13 @@ services:
       PGADMIN_DEFAULT_PASSWORD: admin
     depends_on:
       - postgres
-    profiles: ["tools"]   # only started with: docker compose --profile tools up -d
+    networks:
+      - spark-net
+
+networks:
+  spark-net:
+    driver: bridge
 
 volumes:
-  rustfs_data:
-  pg_data:
+  rustfs-data:
+  pg-data:

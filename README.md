@@ -1,148 +1,157 @@
-# Big Data - NYC Yellow Taxi pipeline
+# Projet Big Data — CY Tech 2026 · NYC Yellow Taxi
 
-CY Tech - *Data Engineering pour l'Intelligence Artificielle* (R. Sheikh). Full brief: [`references/Projet-BD.pdf`](references/Projet-BD.pdf).
-🇫🇷 Version française plus bas → [Résumé en français](#-résumé-en-français)
+*Data Engineering pour l'Intelligence Artificielle* (R. Sheikh). Brief: [`references/Projet-BD.pdf`](references/Projet-BD.pdf) · Template: [Noobzik/projet_big_data_cytech_26](https://github.com/Noobzik/projet_big_data_cytech_26)
+🇬🇧 Code and docs in English · 🇫🇷 [Résumé en français](#-résumé-en-français)
 
-## Project summary
+## Modalités de rendu / Submission
 
-Build a mini "CAC 40-style" Big Data architecture on the [NYC TLC yellow taxi trip data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (monthly parquet files):
+1. Pull Request vers la branche `main` (fill in [`.github/pull_request_template.md`](.github/pull_request_template.md))
+2. Report + zipped source code uploaded to **Teams**
 
-```
-NYC TLC website ──(Ex1)──> RustFS data lake (S3)  bucket nyc-raw / nyc_raw/
-                                 │
-                         Single Spark job (Ex2)
-                    ┌────────────┴─────────────┐
-           Branch 1: validated parquet   Branch 2: transformations
-           -> RustFS nyc-clean (ML)      -> PostgreSQL DWH (snowflake schema, Ex3)
-                    │                          │
-          Ex5: ML model (Python)       Ex4: Dashboard (Power BI / Tableau / Streamlit)
-```
+**Date limite : lundi 21 décembre 2026 à 6h00m00s** — −5 points per started hour late.
 
-| # | Exercise | Where | Tech |
-|---|----------|-------|------|
-| 1 | Download a monthly parquet → `data/raw` → upload to RustFS (`nyc_raw/`) → then download straight into RustFS | `spark_data_integration/` | Scala + Spark |
-| 2 | **Branch 1**: validate data against the TLC data dictionary → clean parquet in RustFS. **Branch 2**: transform in memory → load into Postgres | `spark_data_integration_exercice2/` | Scala + Spark + JDBC |
-| 3 | OLAP model (star / **snowflake** / constellation, justify the choice). `creation.sql` (tables + constraints) and `insertion.sql` (reference data). **Do this before Ex2 branch 2.** | `spark_data_integration_exercice3/` | SQL (PostgreSQL) |
-| 4 | Dashboard connected to the DWH; optional EDA notebooks / Streamlit | `dataviz_exercice4/`, `notebooks/` | Power BI / Tableau / Streamlit |
-| 5 | Predict the amount paid. **Python scripts, not notebooks.** Target RMSE < 10. NumpyDoc docstrings (`pyment`), PEP 8 (`flake8`), unit tests on input data (train + inference). Optional Streamlit front-end | `machine-learning_exercice5/` | scikit-learn |
-| 6 *(optional)* | Orchestrate the integration jobs (Airflow or Argo Workflows); bonus: DataHub lineage | `orchestration_exercice6/` | - |
+## Template rules
 
-**Deliverables**: GitHub link + a short written report (in `docs/` and by email) describing everything done for the 5 exercises, with dashboard screenshots.
-⚠️ Deadline at **06:00**, **−5 points per started hour** late.
+- Python (exo4, exo5) **must be a uv project** → each has its own `pyproject.toml` + `uv.lock`.
+- Exploratory notebooks with **Marimo, not Jupyter**.
+- exo5: training and inference as **Python scripts**, NumpyDoc (`pyment`), PEP 8 (`flake8`), unit tests on input data.
 
-## Repository layout
+## Structure
 
 ```
-├── docker-compose.yml                  RustFS + PostgreSQL (+ optional pgAdmin)
-├── .env.example                        credentials / endpoints (copy to .env)
-├── pyproject.toml                      Python deps (Ex4, Ex5)
+├── .github/pull_request_template.md
+├── docker-compose.yml            RustFS (+ Spark cluster, Postgres, pgAdmin)
+├── spark-defaults.conf           S3A settings for the Spark cluster
+├── exo1_data_retrieval/          Ex1 · Scala/Spark · NYC TLC → data/raw → RustFS
+├── exo2_data_ingestion/          Ex2 · Scala/Spark · branch 1 → RustFS, branch 2 → Postgres
+├── exo3_sql_olap/                Ex3 · creation.sql, insertion.sql (snowflake schema)
+├── exo4_dashboard/               Ex4 · uv project · dashboard + Marimo EDA
+├── exo5_ml_prediction_service/   Ex5 · uv project · train / predict / tests
+├── exo6_orchestration/           Ex6 (optional) · Airflow or Argo
 ├── data/{raw,interim,processed,external}   local data (git-ignored)
-├── notebooks/                          EDA, named 1.0-<initials>-<description>.ipynb
-├── references/                         brief, TLC data dictionary...
-├── reports/figures/                    dashboard screenshots, plots
-├── docs/                               final report
-├── spark_data_integration/             Ex1 (sbt project)
-├── spark_data_integration_exercice2/   Ex2 (sbt project)
-├── spark_data_integration_exercice3/   Ex3 creation.sql, insertion.sql
-├── dataviz_exercice4/
-├── machine-learning_exercice5/         src/ (train.py, predict.py), tests/, models/
-└── orchestration_exercice6/
+├── notebooks/                    Marimo notebooks: 1.0-<initials>-<description>.py
+├── references/                   brief, TLC data dictionary, taxi zone lookup
+├── reports/figures/              dashboard screenshots
+└── docs/                         final report
 ```
+
+## Exercises
+
+```
+NYC TLC ──(exo1)──> RustFS  s3a://nyc-raw/nyc_raw/
+                        │
+                 one Spark job (exo2)
+             ┌──────────┴──────────┐
+   branch 1: validated parquet   branch 2: in-memory transforms
+   → s3a://nyc-clean (ML)        → PostgreSQL DWH (snowflake, exo3)
+             │                          │
+   exo5: fare prediction        exo4: dashboard
+```
+
+| Exo | Goal | Tech |
+|-----|------|------|
+| 1 | Download a monthly parquet → `data/raw` → upload to RustFS `nyc_raw/` → then download straight into RustFS | Scala + Spark |
+| 2 | **Branch 1**: validate against the TLC data dictionary → clean parquet in RustFS. **Branch 2**: transform → load Postgres. *Do exo3 first.* | Scala + Spark + JDBC |
+| 3 | OLAP model (star / snowflake / constellation, justify in the report): `creation.sql` + `insertion.sql` | SQL (PostgreSQL) |
+| 4 | Dashboard connected to the DWH (Power BI / Tableau / Streamlit) | uv · Marimo · Streamlit |
+| 5 | Predict the amount paid, RMSE < 10 | uv · scikit-learn |
+| 6 *(opt.)* | Orchestrate the integration jobs; bonus DataHub lineage | Airflow / Argo |
+
+## Code minimal Spark ↔ RustFS
+
+```scala
+import org.apache.spark.sql.{SparkSession, DataFrame}
+
+object SparkApp extends App {
+  val spark = SparkSession.builder()
+    .appName("SparkApp")
+    .master("local")
+    .config("fs.s3a.access.key", "rustfsadmin")
+    .config("fs.s3a.secret.key", "rustfsadmin")
+    .config("fs.s3a.endpoint", "http://localhost:9000/") // A changer lors du déploiement
+    .config("fs.s3a.path.style.access", "true")
+    .config("fs.s3a.connection.ssl.enable", "false")
+    .config("fs.s3a.attempts.maximum", "1")
+    .config("fs.s3a.connection.establish.timeout", "6000")
+    .config("fs.s3a.connection.timeout", "5000")
+    .getOrCreate()
+  spark.sparkContext.setLogLevel("WARN")
+}
+```
+
+S3 bucket names can't contain `_`, so the brief's `nyc_raw` "folder" is the prefix `s3a://nyc-raw/nyc_raw/`.
 
 ## Setup
 
-### 1. Software to install
+### 1. Install
 
-| Tool | Version | Why | Install (Windows: `winget`, macOS: `brew`) |
-|------|---------|-----|------|
-| Git | any | | `winget install Git.Git` / `brew install git` |
-| Docker Desktop | recent | runs RustFS + Postgres | `winget install Docker.DockerDesktop` / `brew install --cask docker` |
-| **JDK 17** (LTS) | **17** | Spark 4.x needs Java 17+. The brief says 8/11/17 work for Spark < 4, the course uses Spark 4.2 → **17 is the only version that fits both**. Don't use 21+. | `winget install EclipseAdoptium.Temurin.17.JDK` / `brew install --cask temurin@17` |
-| sbt | 1.10+ | builds/runs the Scala projects | `winget install sbt.sbt` / `brew install sbt` |
-| IntelliJ IDEA + Scala plugin | any | recommended Scala IDE | Community edition is fine |
-| Python | **3.12** (3.11 OK) | Ex4, Ex5 | python.org or `winget install Python.Python.3.12` |
-| uv *(optional)* | any | faster venv/installs | `winget install astral-sh.uv` / `brew install uv` |
-| Power BI Desktop (Windows) or Tableau | | Ex4 dashboard | Microsoft Store / tableau.com (student licence) |
+| Tool | Version | Windows (`winget install …`) | macOS (`brew install …`) |
+|------|---------|------------------------------|--------------------------|
+| Git | any | `Git.Git` | `git` |
+| Docker Desktop | recent | `Docker.DockerDesktop` (+ `wsl --install` as admin, reboot) | `--cask docker` |
+| **JDK 17** | **17** | `EclipseAdoptium.Temurin.17.JDK` | `--cask temurin@17` |
+| sbt | 1.10+ | `sbt.sbt` | `sbt` |
+| uv | any | `astral-sh.uv` | `uv` |
+| IntelliJ IDEA + Scala plugin | any | `JetBrains.IntelliJIDEA.Community` | `--cask intellij-idea-ce` |
 
-Check: `java -version` (must say 17), `sbt --version`, `docker --version`, `python --version`.
+Spark 4.x needs Java 17+, and the brief allows only 8/11/17, so **use 17** (not 21+). uv installs Python 3.12 by itself.
 
-> **Windows only - Hadoop native binaries.** Spark on Windows needs `winutils.exe` + `hadoop.dll` for the Hadoop 3.4 line (e.g. from the `cdarlint/winutils` or `kontext-tech/winutils` GitHub repos). Put them in `C:\hadoop\bin`, then set `HADOOP_HOME=C:\hadoop` and add `%HADOOP_HOME%\bin` to `PATH`. Without this, writing files locally fails.
+> **Windows only:** Spark needs `winutils.exe` + `hadoop.dll` (Hadoop 3.4, e.g. from `kontext-tech/winutils`) in `C:\hadoop\bin`, with `HADOOP_HOME=C:\hadoop` and `%HADOOP_HOME%\bin` in `PATH`.
 
-### 2. Clone and configure
+### 2. Start the infrastructure
 
 ```bash
-git clone https://github.com/damonwatts11/big-data.git
-cd big-data
-cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-```
-
-### 3. Start the infrastructure
-
-```bash
-docker compose up -d                      # RustFS + Postgres, creates buckets nyc-raw / nyc-clean
-docker compose --profile tools up -d      # + pgAdmin (optional)
+git clone https://github.com/damonwatts11/big-data.git && cd big-data
+cp .env.example .env
+docker compose up -d                       # RustFS + Postgres, creates buckets nyc-raw / nyc-clean
+docker compose --profile cluster up -d     # + Spark master/workers from the template (optional)
 ```
 
 | Service | URL | Credentials |
 |---------|-----|-------------|
-| RustFS console | http://localhost:9001 | `rustfsadmin` / `rustfsadmin` |
+| RustFS console | http://localhost:9001/rustfs/console/ | `rustfsadmin` / `rustfsadmin` |
 | RustFS S3 API | http://localhost:9000 | same |
 | PostgreSQL | `localhost:5432`, db `nyc_dwh` | `postgres` / `postgres` |
-| pgAdmin | http://localhost:5050 | `admin@example.com` / `admin` |
+| Spark master UI *(cluster)* | http://localhost:8080 | — |
+| pgAdmin *(tools)* | http://localhost:5050 | `admin@example.com` / `admin` |
 
-S3 bucket names can't contain `_`, so the brief's `nyc_raw` "folder" is the prefix `s3a://nyc-raw/nyc_raw/`.
+`creation.sql` / `insertion.sql` only run on Postgres' first start. To re-run them: `docker compose down -v && docker compose up -d` (⚠️ also wipes RustFS).
 
-**Reset the database** (e.g. after editing `creation.sql`/`insertion.sql`, which only run on the first start): `docker compose down -v && docker compose up -d` (⚠️ also wipes RustFS data).
-
-### 4. Python environment
-
-```bash
-# with uv
-uv venv --python 3.12 .venv
-uv pip install -e ".[dev]"
-
-# or with plain pip
-python -m venv .venv
-# activate: Windows  .venv\Scripts\activate   |  macOS/Linux  source .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-Quality checks for Ex5: `pytest`, `flake8 machine-learning_exercice5`, `pyment -o numpydoc -w <file.py>`.
-
-### 5. Run the Spark jobs
+### 3. Scala (exo1, exo2)
 
 ```bash
-cd spark_data_integration          # or spark_data_integration_exercice2
-sbt run                            # first run downloads Spark (~few hundred MB)
+cd exo1_data_retrieval        # or exo2_data_ingestion
+sbt run
 sbt test
 ```
 
-`build.sbt` already sets `fork := true`, the Java 17 `--add-exports/--add-opens` flags and puts `provided` deps on the run classpath. **In IntelliJ** (as the brief explains), in the Run Configuration:
-1. *Modify options → Add VM options* → `--add-exports java.base/sun.nio.ch=ALL-UNNAMED`
-2. *Modify options →* tick **Add dependencies with "provided" scope to classpath**
-3. *Project Structure → SDK* → JDK **17**.
+`build.sbt` already sets `fork := true`, the Java 17 `--add-exports/--add-opens` flags and the `provided` classpath. **In IntelliJ**: Run Configuration → *Modify options* → *Add VM options* `--add-exports java.base/sun.nio.ch=ALL-UNNAMED` and tick *Add dependencies with "provided" scope to classpath*; SDK = JDK 17.
 
-Spark reads the RustFS / Postgres settings from environment variables (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `POSTGRES_HOST`, ...); the defaults already match `docker-compose.yml`.
+### 4. Python (exo4, exo5)
 
-### Team conventions
+```bash
+cd exo5_ml_prediction_service   # or exo4_dashboard
+uv sync                         # creates .venv from pyproject.toml + uv.lock
+uv run pytest                   # see each folder's README for commands
+```
 
-- Code, identifiers and commit messages in **English**; the final report may be in French (the class language).
-- One branch per exercise/feature, merge to `main` via pull request.
-- Never commit data files (`*.parquet`) or `.env`.
+## Team conventions
+
+- Code, identifiers and commits in **English**; the report may be in French.
+- One branch per exercise, merged to `main` via pull request.
+- Never commit data (`*.parquet`) or `.env`.
 
 ---
 
 ## 🇫🇷 Résumé en français
 
-**Objectif** : déployer une mini-architecture Big Data sur les données des taxis jaunes de New York (fichiers parquet mensuels).
+Déployer une mini-architecture Big Data sur les données des taxis jaunes de New York :
 
-1. **Ex1 - Collecte** : télécharger un parquet → `data/raw` → l'uploader dans RustFS (`nyc_raw/`), puis le télécharger directement dans RustFS (Scala/Spark).
-2. **Ex2 - Nettoyage et ingestion multi-branche** (un seul job Spark) : **branche 1** = validation selon le dictionnaire de données TLC → parquet propre dans RustFS (pour le ML) ; **branche 2** = transformations en mémoire → Data Warehouse PostgreSQL. *Faire l'Ex3 avant la branche 2.*
-3. **Ex3 - Data Warehouse** : modèle OLAP (étoile / flocon / constellation, choix à justifier) en SQL : `creation.sql` (tables + contraintes) et `insertion.sql` (données de référence).
-4. **Ex4 - Dataviz** : tableau de bord (Power BI / Tableau / Streamlit) connecté à la base ; EDA éventuelle dans `notebooks/`.
-5. **Ex5 - ML** : prédire le montant payé à partir du parquet RustFS, **en scripts Python (pas de notebook)**, RMSE < 10, docstrings NumpyDoc (`pyment`), PEP 8 (`flake8`), tests unitaires sur les données d'entrée (entraînement et inférence). Front Streamlit en option.
-6. **Ex6 (option)** : orchestration (Airflow ou Argo Workflows), bonus DataHub.
+1. **exo1** : télécharger un parquet → `data/raw` → RustFS (`nyc_raw/`), puis téléchargement direct dans RustFS (Scala/Spark).
+2. **exo2** : un seul job Spark : **branche 1** = validation selon le dictionnaire TLC → parquet propre dans RustFS ; **branche 2** = transformations → Data Warehouse PostgreSQL. *Faire l'exo3 avant.*
+3. **exo3** : modèle OLAP en flocon : `creation.sql` + `insertion.sql`.
+4. **exo4** : tableau de bord connecté à la base ; EDA sous **Marimo** (pas Jupyter).
+5. **exo5** : prédire le montant payé (RMSE < 10), **scripts Python** sous **uv**, NumpyDoc, flake8, tests unitaires.
+6. **exo6 (option)** : orchestration Airflow / Argo, bonus DataHub.
 
-**Rendu** : lien GitHub + mini-rapport (dans `docs/` et par mail) avec captures du dashboard. Rendu à **6h00**, **−5 points par heure de retard entamée**.
-
-**Installation** : voir la section *Setup* ci-dessus (JDK 17, sbt, Docker Desktop, Python 3.12, puis `docker compose up -d`, `pip install -e ".[dev]"`, `sbt run`). Sous Windows, installer `winutils.exe` / `hadoop.dll` et définir `HADOOP_HOME`.
+**Rendu** : Pull Request vers `main` + rapport et code zippé sur Teams, **lundi 21 décembre 2026 à 6h00**, −5 points par heure de retard entamée.

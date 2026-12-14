@@ -1,5 +1,6 @@
 // Spark 4.x => Scala 2.13 + Java 17 (JDK 17 LTS is the safe choice; do NOT use 8/11 with Spark 4)
-ThisBuild / scalaVersion := "2.13.16"
+ThisBuild / version := "0.1.0-SNAPSHOT"
+ThisBuild / scalaVersion := "2.13.17"
 ThisBuild / organization := "fr.cytech"
 
 val sparkVersion  = "4.2.0"   // version used in the course (CM3)
@@ -7,7 +8,7 @@ val hadoopVersion = "3.4.1"   // must match the hadoop-client jars shipped with 
 
 lazy val root = (project in file("."))
   .settings(
-    name := "spark-data-integration-ex1",
+    name := "exo2_data_ingestion",
     libraryDependencies ++= Seq(
       "org.apache.spark" %% "spark-core" % sparkVersion % "provided",
       "org.apache.spark" %% "spark-sql"  % sparkVersion % "provided",
