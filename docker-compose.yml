@@ -119,7 +119,7 @@ services:
       # creation.sql then insertion.sql run automatically on the FIRST start only
       - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
       - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
-      - ./references:/references:ro
+      - ./docs/references:/references:ro
     restart: unless-stopped
     networks:
       - spark-net
