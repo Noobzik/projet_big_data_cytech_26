@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 13 December 2026, M4.4, M5.2, and M6.1 are ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.3, and M5.1. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 14 December 2026, M4.4 and M6.1 are ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.3, M5.1, and M5.2. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,14 +14,15 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **13 December 2026**, **M1, M2, and tasks M3.1 to M3.3, M4.1 to M4.3, and M5.1 are complete**. M2 covers
+As of **14 December 2026**, **M1, M2, and tasks M3.1 to M3.3, M4.1 to M4.3, M5.1, and M5.2 are complete**. M2 covers
 source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
 M4.1 defines the business questions and the dimensional model of the warehouse, M4.2
 creates its tables and reference data in PostgreSQL, and M4.3 loads the accepted rows into
-its fact table. M5.1 selects the dashboard indicators from the cleaned Parquet.
-**M4.4, M5.2, and M6.1 are ready to start** because their prerequisites are complete.
+its fact table. M5.1 selects the dashboard indicators from the cleaned Parquet, and M5.2
+connects the dashboard to the warehouse with certified, read-only reads.
+**M4.4 and M6.1 are ready to start** because their prerequisites are complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -204,12 +205,17 @@ tables did not change.
 
 **M5.1 is complete**. It explores the cleaned Parquet of M3.3 in a Marimo notebook, after the
 [four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month), and selects the
-[dashboard indicators](dashboard-indicators.md) for the business questions of M4.1. M5.3 waits
-for M5.2 and M4.4.
+[dashboard indicators](dashboard-indicators.md) for the business questions of M4.1.
 
-**M5.2 is ready to start**. It reads `dw` with the connection settings of the
-[architecture](architecture.md#configuration), and uses a month only when the
-[warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load) holds.
+**M5.2 is complete.** The [warehouse access](../exo4_dashboard/README.md#warehouse-access), verified
+on **14 December 2026**, connects a Streamlit page to `dw` with psycopg 3, through the
+[warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load). Each read opens one
+read-only session, certifies every month of `TAXI_MONTHS` with the first statement of one
+`REPEATABLE READ, READ ONLY` transaction, runs the query files in the same snapshot, and requires
+the same validation summaries afterwards. On `nyc_taxi`, it certified **4,090,836**, **3,837,248**,
+and **3,530,109** trips, none without a date key, in about 1.4 seconds, and refused a `DELETE`.
+Through the same access, the M4.4 files `bq01` and `bq12` returned 11,458,125 trips with a date
+key and 68 without, and 271 flagged trips. M5.3 waits for M4.4.
 
 ### M6. Fare Prediction — Exercise 5
 
