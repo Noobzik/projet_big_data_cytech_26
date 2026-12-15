@@ -40,7 +40,7 @@ def get_connection() -> psycopg.Connection[Any]:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def read_query(query: str, params: tuple[Any, ...] = ()) -> pd.DataFrame:
-    """Return a query result while keeping dashboard reads cacheable and bounded."""
+    """Return a cacheable, bounded query result."""
     with get_connection().cursor() as cursor:
         cursor.execute(query, params)
         rows = cursor.fetchall()
@@ -48,13 +48,16 @@ def read_query(query: str, params: tuple[Any, ...] = ()) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
-def query_or_error(query: str, params: tuple[Any, ...] = ()) -> pd.DataFrame | None:
+def query_or_error(
+    query: str, params: tuple[Any, ...] = ()
+) -> pd.DataFrame | None:
     try:
         return read_query(query, params)
     except psycopg.Error as exc:
         st.error(
             "The warehouse could not answer this view. "
-            "Check that PostgreSQL is running and the dashboard role is configured."
+            "Check that PostgreSQL is running and the dashboard role is "
+            "configured."
         )
         st.caption(f"Database error: {exc.__class__.__name__}")
         return None
@@ -99,8 +102,12 @@ st.markdown(
     .stApp { background: #f3f0e9; color: var(--ink); }
     [data-testid="stSidebar"] { background: var(--navy); border-right: 0; }
     [data-testid="stSidebar"] * { color: #edf4f5 !important; }
-    [data-testid="stSidebar"] svg { color: #b5d7dc !important; fill: currentColor; }
-    [data-testid="stSidebar"] > div:first-child { padding: 2.4rem 1.25rem 1.4rem; }
+    [data-testid="stSidebar"] svg {
+        color: #b5d7dc !important; fill: currentColor;
+    }
+    [data-testid="stSidebar"] > div:first-child {
+        padding: 2.4rem 1.25rem 1.4rem;
+    }
     [data-testid="stSidebar"] .stRadio > label {
         color: #9bb3c1 !important; text-transform: uppercase;
         letter-spacing: .12em; font-size: .68rem; font-weight: 700;
@@ -113,7 +120,8 @@ st.markdown(
     [data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:hover {
         background: var(--navy-soft);
     }
-    [data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:has(input:checked) {
+    [data-testid="stSidebar"] .stRadio div[role="radiogroup"]
+    label:has(input:checked) {
         background: #28506a;
     }
     [data-testid="stSidebar"] hr { border-color: #2c4559; }
@@ -121,7 +129,9 @@ st.markdown(
     h1 { font-size: 3rem; line-height: .98; margin: 0; }
     h2 { font-size: 1.22rem; margin-top: 1.8rem; margin-bottom: .7rem; }
     h3 { font-size: 1rem; }
-    [data-testid="stMainBlockContainer"] { max-width: 1440px; padding-top: 3rem; }
+    [data-testid="stMainBlockContainer"] {
+        max-width: 1440px; padding-top: 3rem;
+    }
     [data-testid="stMetric"] {
         background: var(--surface); border: 1px solid var(--line);
         border-radius: 16px; padding: 1.15rem 1.2rem;
@@ -146,7 +156,8 @@ st.markdown(
     }
     .dashboard-kicker {
         color: var(--coral); font-size: .72rem; font-weight: 800;
-        letter-spacing: .16em; text-transform: uppercase; margin-bottom: .75rem;
+        letter-spacing: .16em; text-transform: uppercase;
+        margin-bottom: .75rem;
     }
     .dashboard-context {
         color: var(--muted); font-size: .8rem; text-align: right;
@@ -165,7 +176,8 @@ st.markdown(
     }
     .section-label {
         color: var(--coral); font-size: .68rem; font-weight: 800;
-        letter-spacing: .14em; text-transform: uppercase; margin: 1.8rem 0 .2rem;
+        letter-spacing: .14em; text-transform: uppercase;
+        margin: 1.8rem 0 .2rem;
     }
     .empty-state {
         display: flex; gap: 1rem; align-items: flex-start;
@@ -179,7 +191,9 @@ st.markdown(
         box-shadow: 0 0 0 6px var(--coral-soft);
     }
     .empty-state strong { color: var(--ink); font-size: 1rem; }
-    .empty-state p { color: var(--muted); margin: .35rem 0 0; line-height: 1.5; }
+    .empty-state p {
+        color: var(--muted); margin: .35rem 0 0; line-height: 1.5;
+    }
     [data-testid="stDataFrame"] {
         border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
     }
@@ -194,7 +208,8 @@ st.markdown(
     }
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
-            scroll-behavior: auto !important; transition-duration: .01ms !important;
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
             animation-duration: .01ms !important;
             animation-iteration-count: 1 !important;
         }
@@ -215,7 +230,13 @@ st.markdown(
 
 with st.sidebar:
     st.markdown("# NYC\n## TAXI OBSERVATORY")
-    st.markdown('<div style="color:#9bb3c1 !important;font-size:.78rem;line-height:1.5;margin:.7rem 0 1.8rem;">A living view of the city’s movement, revenue, and data health.</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div style="color:#9bb3c1 !important;font-size:.78rem;'
+        'line-height:1.5;margin:.7rem 0 1.8rem;">'
+        'A living view of the city’s movement, revenue, and data health.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     view = st.radio(
         "Navigate",
         ["Overview", "Urban toll", "Data quality"],
@@ -237,7 +258,8 @@ st.markdown(
 
 if view == "Overview":
     st.markdown(
-        '<p class="dashboard-note">A concise view of trip volume, revenue, and '
+        '<p class="dashboard-note">A concise view of trip volume, revenue, '
+        'and '
         'demand rhythm across the loaded NYC taxi period.</p>',
         unsafe_allow_html=True,
     )
@@ -258,16 +280,23 @@ if view == "Overview":
           ON p.payment_type_key = f.payment_type_key
         """
     )
-    if metrics is not None and not metrics.empty and int(metrics.iloc[0]["trips"]) > 0:
+    if (
+        metrics is not None
+        and not metrics.empty
+        and int(metrics.iloc[0]["trips"]) > 0
+    ):
         row = metrics.iloc[0]
         first, second, third, fourth, fifth = st.columns(5)
         first.metric("Trips", format_number(row["trips"]))
         second.metric("Gross total", format_currency(row["revenue"]))
         third.metric("Average total", format_currency(row["average_total"]))
         fourth.metric(
-            "Average distance", f"{format_number(row['average_distance'], 1)} mi"
+            "Average distance",
+            f"{format_number(row['average_distance'], 1)} mi",
         )
-        fifth.metric("Card tip rate", f"{100 * float(row['card_tip_rate'] or 0):.1f}%")
+        fifth.metric(
+            "Card tip rate", f"{100 * float(row['card_tip_rate'] or 0):.1f}%"
+        )
 
         monthly = query_or_error(
             """
@@ -306,7 +335,10 @@ if view == "Overview":
                 )
                 st.subheader("Monthly activity")
                 chart = px.area(
-                    monthly, x="month", y="trips", color_discrete_sequence=[TEAL]
+                    monthly,
+                    x="month",
+                    y="trips",
+                    color_discrete_sequence=[TEAL],
                 )
                 chart.update_layout(
                     margin=dict(l=0, r=0, t=10, b=0),
@@ -319,7 +351,9 @@ if view == "Overview":
                     hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                 )
                 st.plotly_chart(
-                    chart, use_container_width=True, config={"displayModeBar": False}
+                    chart,
+                    use_container_width=True,
+                    config={"displayModeBar": False},
                 )
             with right:
                 st.markdown(
@@ -342,7 +376,9 @@ if view == "Overview":
                         plot_bgcolor="rgba(0,0,0,0)",
                         xaxis_title="Trips",
                         yaxis_title=None,
-                        font=dict(family="Inter, Arial, sans-serif", color=MUTED),
+                        font=dict(
+                            family="Inter, Arial, sans-serif", color=MUTED
+                        ),
                         hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                     )
                     st.plotly_chart(
@@ -370,7 +406,9 @@ if view == "Overview":
                     hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
                 )
                 st.plotly_chart(
-                    chart, use_container_width=True, config={"displayModeBar": False}
+                    chart,
+                    use_container_width=True,
+                    config={"displayModeBar": False},
                 )
     elif metrics is not None:
         render_empty_state(
@@ -381,14 +419,16 @@ if view == "Overview":
 
 elif view == "Urban toll":
     st.markdown(
-        '<p class="dashboard-note">Track the CBD congestion charge as a measurable '
+        '<p class="dashboard-note">Track the CBD congestion charge as a '
+        'measurable '
         'business signal, not as a decorative KPI.</p>',
         unsafe_allow_html=True,
     )
     toll = query_or_error(
         """
         SELECT CASE
-                   WHEN pickup_date < DATE '2025-01-05' THEN 'Before 2025-01-05'
+                   WHEN pickup_date < DATE '2025-01-05'
+                       THEN 'Before 2025-01-05'
                    ELSE 'From 2025-01-05'
                END AS period,
                COUNT(*) AS trips,
@@ -412,9 +452,12 @@ elif view == "Urban toll":
             f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%",
         )
         fourth.metric(
-            "Average speed", f"{format_number(toll['average_speed'].mean(), 1)} mph"
+            "Average speed",
+            f"{format_number(toll['average_speed'].mean(), 1)} mph",
         )
-        chart = px.bar(toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL])
+        chart = px.bar(
+            toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL]
+        )
         chart.update_layout(
             margin=dict(l=0, r=0, t=20, b=0),
             height=350,
@@ -432,19 +475,22 @@ elif view == "Urban toll":
     elif toll is not None:
         render_empty_state(
             "No toll observations yet.",
-            "This view becomes active when fact_trip contains validated CBD fee "
+            "This view becomes active when fact_trip contains validated "
+            "CBD fee "
             "fields.",
         )
 
 else:
     st.markdown(
-        '<p class="dashboard-note">A control-room view for ingestion status and '
+        '<p class="dashboard-note">A control-room view for ingestion status '
+        'and '
         'data-quality measurements recorded by the pipeline.</p>',
         unsafe_allow_html=True,
     )
     ingestion = query_or_error(
         """
-        SELECT source_month, status, rows_read, rows_valid, rows_rejected, ingested_at
+        SELECT source_month, status, rows_read, rows_valid,
+               rows_rejected, ingested_at
         FROM ops.ingestion_log
         ORDER BY source_month DESC
         LIMIT 12
@@ -463,7 +509,9 @@ else:
         first, second, third = st.columns(3)
         first.metric("Latest month", str(latest["source_month"]))
         second.metric("Latest status", str(latest["status"]).upper())
-        third.metric("Rows rejected", format_number(ingestion["rows_rejected"].sum()))
+        third.metric(
+            "Rows rejected", format_number(ingestion["rows_rejected"].sum())
+        )
         st.subheader("Recent ingestion runs")
         st.dataframe(ingestion, use_container_width=True, hide_index=True)
         if quality is not None and not quality.empty:
@@ -472,6 +520,7 @@ else:
     elif ingestion is not None:
         render_empty_state(
             "No ingestion runs recorded.",
-            "The quality panel will populate after the ingestion pipeline writes "
+            "The quality panel will populate after the ingestion pipeline "
+            "writes "
             "to ops.ingestion_log.",
         )

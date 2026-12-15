@@ -12,3 +12,9 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "flake8>=7.5.0",
+    "pytest>=9.2.0",
+]
