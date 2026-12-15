@@ -37,7 +37,7 @@ Attention : ne pas utiliser `docker compose down -v` pour repartir de zéro, cel
 | Table | Rôle | Lignes |
 |---|---|---|
 | `fact_trip` | faits détaillés, une ligne par course | ~3,5 M par mois |
-| `agg_trip_daily` | faits agrégés par jour, lus par le dashboard | ~100 k par mois (estimation) |
+| `agg_trip_daily` | faits agrégés par jour, lus par le dashboard | ~53 k par mois (56 452 en mars 2024) |
 | `dim_vendor`, `dim_rate_code`, `dim_payment_type` | libellés des codes de la TLC | 4, 7, 7 |
 | `dim_location` → `dim_borough` | zones de taxi et leur arrondissement | 265, 8 |
 | `dim_date` | calendrier (clé `YYYYMMDD`) | 4018 |
@@ -49,7 +49,7 @@ Attention : ne pas utiliser `docker compose down -v` pour repartir de zéro, cel
 
 **Flocon, uniquement sur les zones.** Une zone (265) appartient à un arrondissement (Manhattan, Brooklyn, Queens, Bronx, Staten Island, plus EWR = aéroport de Newark, Unknown, N/A). Mettre le nom de l'arrondissement dans `dim_location` le répéterait des dizaines de fois : on le sépare dans `dim_borough` (forme normalisée). Les autres dimensions n'ont pas de hiérarchie et restent à plat, comme dans une étoile : les requêtes du dashboard font 1 ou 2 jointures.
 
-**Constellation : une deuxième table de faits, `agg_trip_daily`.** Avec au moins deux ans de données (~85 M de courses), chaque graphique du dashboard referait un `COUNT` / `SUM` sur des dizaines de millions de lignes, et Streamlit relance tout son script à chaque clic. `agg_trip_daily` contient les mêmes faits déjà agrégés par jour (~30 fois moins de lignes) et partage les dimensions de `fact_trip`. Elle ne contient que des **mesures additives** (comptes et sommes) : on peut la ré-agréger à n'importe quel niveau (mois, arrondissement, ...) avec `SUM()`, et les moyennes se calculent au moment de la requête (`SUM(tip_amount_sum) / SUM(trip_count)`). La zone de dépose n'y est pas (265 x 265 combinaisons) : les analyses origine-destination utilisent `fact_trip`.
+**Constellation : une deuxième table de faits, `agg_trip_daily`.** Avec au moins deux ans de données (~85 M de courses), chaque graphique du dashboard referait un `COUNT` / `SUM` sur des dizaines de millions de lignes, et Streamlit relance tout son script à chaque clic. `agg_trip_daily` contient les mêmes faits déjà agrégés par jour (63 fois moins de lignes, mesuré de février à avril 2024) et partage les dimensions de `fact_trip`. Elle ne contient que des **mesures additives** (comptes et sommes) : on peut la ré-agréger à n'importe quel niveau (mois, arrondissement, ...) avec `SUM()`, et les moyennes se calculent au moment de la requête (`SUM(tip_amount_sum) / SUM(trip_count)`). La zone de dépose n'y est pas (265 x 265 combinaisons) : les analyses origine-destination utilisent `fact_trip`.
 
 **Annulations dans l'agrégat.** Dans les données brutes, une course remboursée ou contestée apparaît deux fois : la course, puis une ligne de montants négatifs qui l'annule (en mars 2024, 88 % des lignes à `total_amount` négatif ont cette « jumelle » positive, voir le README de l'exo 2). `fact_trip` garde les deux lignes, comme la source. Dans `agg_trip_daily` :
 - les sommes de montants portent sur toutes les lignes : elles donnent le chiffre d'affaires **net** (une course et son annulation s'annulent) ;
@@ -68,7 +68,7 @@ Attention : ne pas utiliser `docker compose down -v` pour repartir de zéro, cel
 |---|---|
 | `dim_date` (année, mois, jour de la semaine, week-end, ...) | calculée une fois dans `insertion.sql`, filtres et libellés directs pour le dashboard |
 | `fact_trip.pickup_date_id` | clé de jointure vers `dim_date`, utilisée aussi pour supprimer un mois |
-| `agg_trip_daily` | ~30 fois moins de lignes à lire, recalculée par une seule fonction après chaque chargement |
+| `agg_trip_daily` | 63 fois moins de lignes à lire, recalculée par une seule fonction après chaque chargement |
 
 Non stockés car le gain est nul : la durée de la course (`dropoff_datetime - pickup_datetime`, calculée à la volée) et un indicateur « aéroport » (déjà donné par `service_zone IN ('Airports', 'EWR')`). `total_amount` n'est pas une valeur dérivée : il vient du taximètre et ne correspond pas toujours à la somme des autres montants.
 
