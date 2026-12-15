@@ -456,8 +456,8 @@
       "y": 721,
       "width": 376.32,
       "height": 80,
-      "text": "81 cases with a recorded fake connection\nLocal summaries, no network\nStatement order, checks, names, and schema\nPassword absent from every error",
-      "originalText": "81 cases with a recorded fake connection\nLocal summaries, no network\nStatement order, checks, names, and schema\nPassword absent from every error",
+      "text": "82 cases with a recorded fake connection\nLocal summaries, no network\nStatement order, checks, names, and schema\nPassword absent from every error",
+      "originalText": "82 cases with a recorded fake connection\nLocal summaries, no network\nStatement order, checks, names, and schema\nPassword absent from every error",
       "fontSize": 16,
       "fontFamily": 5,
       "strokeColor": "#1e1e1e",
@@ -466,7 +466,9 @@
       "groupIds": [
         "g-unit-tests"
       ],
-      "textAlign": "left"
+      "textAlign": "left",
+      "version": null,
+      "updated": 1797354000000
     },
     {
       "type": "rectangle",
@@ -520,8 +522,8 @@
       "y": 721,
       "width": 385.28,
       "height": 80,
-      "text": "Marker live, excluded by default\nCounts of nyc_taxi, 0 missing required keys\nIsolation and read-only session settings\nRefuses a DELETE and two statements",
-      "originalText": "Marker live, excluded by default\nCounts of nyc_taxi, 0 missing required keys\nIsolation and read-only session settings\nRefuses a DELETE and two statements",
+      "text": "Marker live, excluded by default\nCounts of nyc_taxi, 0 missing required keys\nTwelve M4.4 files, isolation and read-only\nRefuses a DELETE and two statements",
+      "originalText": "Marker live, excluded by default\nCounts of nyc_taxi, 0 missing required keys\nTwelve M4.4 files, isolation and read-only\nRefuses a DELETE and two statements",
       "fontSize": 16,
       "fontFamily": 5,
       "strokeColor": "#1e1e1e",
@@ -530,7 +532,9 @@
       "groupIds": [
         "g-live-tests"
       ],
-      "textAlign": "left"
+      "textAlign": "left",
+      "version": null,
+      "updated": 1797354000000
     },
     {
       "type": "rectangle",
@@ -648,8 +652,8 @@
       "y": 721,
       "width": 340.48,
       "height": 60,
-      "text": "Calls read with the query files\nCharts and filters of K01 to K22\ncompletedAt of each month as cache key",
-      "originalText": "Calls read with the query files\nCharts and filters of K01 to K22\ncompletedAt of each month as cache key",
+      "text": "Calls read with the query files\nCharts and filters of K01 to K22\ncompletedAt as proposed cache key",
+      "originalText": "Calls read with the query files\nCharts and filters of K01 to K22\ncompletedAt as proposed cache key",
       "fontSize": 16,
       "fontFamily": 5,
       "strokeColor": "#1e1e1e",
@@ -658,7 +662,9 @@
       "groupIds": [
         "g-dashboard"
       ],
-      "textAlign": "left"
+      "textAlign": "left",
+      "version": null,
+      "updated": 1797354000000
     },
     {
       "type": "arrow",
