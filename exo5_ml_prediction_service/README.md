@@ -53,8 +53,16 @@ uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --port 5000
 
 ## API de devis (FastAPI)
 
-L'API sert le modèle écrit par `train.py` (`artifacts/model.joblib`, ou le
-fichier donné par la variable `TAXI_FARE_MODEL`) :
+L'API charge le modèle au démarrage, dans cet ordre :
+
+1. la variable `TAXI_FARE_MODEL` si elle est définie : version du registre
+   (`models:/taxi-fare/3`), run MLflow (`runs:/<id>/model`) ou fichier
+   `.joblib` ;
+2. sinon la dernière version du **registre MLflow**
+   (`models:/taxi-fare/latest`, dans `MLFLOW_TRACKING_URI` ou `mlruns/`) ;
+3. sinon, si le registre est vide ou injoignable, `artifacts/model.joblib`.
+
+`GET /health` indique la source utilisée (champ `source`).
 
 ```powershell
 uv run uvicorn taxi_fare.api:app --port 8000

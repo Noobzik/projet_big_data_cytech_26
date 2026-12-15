@@ -32,6 +32,8 @@ DEFAULT_TRACKING_URI = (
     "sqlite:///" + (PROJECT_ROOT / "mlruns" / "mlflow.db").as_posix()
 )
 
+REGISTRY_URI = f"models:/{REGISTERED_MODEL}/latest"
+
 _SQLITE = "sqlite:///"
 
 
@@ -174,6 +176,65 @@ def log_training_run(
             skops_trusted_types=_skops_types(model),
         )
         return run.info.run_id
+
+
+def store_exists(uri: str | None = None) -> bool:
+    """Indique si le stockage MLflow existe déjà.
+
+    Une base SQLite absente n'est pas créée : on renvoie ``False``. Pour
+    un serveur, on suppose qu'il existe (une erreur de connexion sera
+    levée au chargement).
+
+    Parameters
+    ----------
+    uri : str, optional
+        Adresse du stockage (voir :func:`tracking_uri`).
+
+    Returns
+    -------
+    bool
+        ``True`` si on peut y chercher un modèle.
+    """
+    uri = tracking_uri(uri)
+    if uri.startswith(_SQLITE):
+        return Path(uri[len(_SQLITE):]).is_file()
+    return True
+
+
+def load_registered_bundle(model_uri: str = REGISTRY_URI,
+                           uri: str | None = None) -> dict:
+    """Charge un modèle depuis MLflow, au format de ``model.joblib``.
+
+    Parameters
+    ----------
+    model_uri : str, default ``models:/taxi-fare/latest``
+        Modèle à charger : version du registre (``models:/taxi-fare/3``,
+        ``models:/taxi-fare/latest``) ou run (``runs:/<id>/model``).
+    uri : str, optional
+        Adresse du stockage MLflow (voir :func:`tracking_uri`).
+
+    Returns
+    -------
+    dict
+        ``{"model": estimateur, "metadata": dict}`` : les métadonnées
+        sont le ``metrics.json`` du run, complété par ``model_uri`` et
+        ``mlflow_run_id``.
+
+    Raises
+    ------
+    mlflow.exceptions.MlflowException
+        Si le modèle n'existe pas dans le stockage.
+    """
+    import mlflow
+    import mlflow.sklearn
+
+    mlflow.set_tracking_uri(tracking_uri(uri))
+    info = mlflow.models.get_model_info(model_uri)
+    model = mlflow.sklearn.load_model(model_uri)
+    metadata = mlflow.artifacts.load_dict(
+        f"runs:/{info.run_id}/metrics.json")
+    metadata.update(model_uri=model_uri, mlflow_run_id=info.run_id)
+    return {"model": model, "metadata": metadata}
 
 
 def _skops_types(model) -> list[str]:

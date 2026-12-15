@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from taxi_fare import train
+from taxi_fare import api, train
 from taxi_fare.api import MAX_BATCH, create_app
 
 COURSE = {
@@ -98,6 +98,58 @@ def test_batch_vide_ou_trop_grand(client):
     assert client.post("/predict/batch", json=[]).status_code == 422
     trop = [COURSE] * (MAX_BATCH + 1)
     assert client.post("/predict/batch", json=trop).status_code == 422
+
+
+@pytest.fixture
+def registre(local_clean, tmp_path, monkeypatch):
+    """Ridge entraînée et enregistrée dans un registre MLflow temporaire.
+
+    Renvoie le dossier ``artifacts`` écrit par le même entraînement.
+    """
+    uri = "sqlite:///" + (tmp_path / "mlruns" / "mlflow.db").as_posix()
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
+    monkeypatch.delenv(api.MODEL_ENV, raising=False)
+    out = tmp_path / "artifacts"
+    assert train.main([
+        "--model", "ridge", "--train-months", "2024-12",
+        "--test-months", "2025-01", "--fraction", "1",
+        "--source", str(local_clean), "--output", str(out),
+    ]) == 0
+    return out
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("source", [None, "models:/taxi-fare/1"])
+def test_modele_lu_dans_le_registre(registre, source):
+    with TestClient(create_app(source)) as test_client:
+        health = test_client.get("/health").json()
+        prix = test_client.post("/predict", json=COURSE).json()
+    assert health["source"] == (source or "models:/taxi-fare/latest")
+    assert health["modele"] == "ridge"
+    with TestClient(create_app(registre / train.MODEL_FILE)) as fichier:
+        assert fichier.get("/health").json()["source"].endswith(
+            train.MODEL_FILE)
+        assert fichier.post("/predict", json=COURSE).json() == prix
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_registre_vide_repli_sur_le_fichier(registre, tmp_path,
+                                            monkeypatch):
+    vide = "sqlite:///" + (tmp_path / "vide.db").as_posix()
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", vide)
+    monkeypatch.setattr(api, "DEFAULT_OUTPUT", registre)
+    with TestClient(create_app()) as test_client:
+        health = test_client.get("/health").json()
+    assert health["source"] == str(registre / train.MODEL_FILE)
+    assert not (tmp_path / "vide.db").exists()  # base non créée
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_version_absente_503(registre):
+    with TestClient(create_app("models:/taxi-fare/99")) as test_client:
+        response = test_client.get("/health")
+    assert response.status_code == 503
+    assert "indisponible" in response.json()["detail"]
 
 
 def test_sans_modele_503(tmp_path):
