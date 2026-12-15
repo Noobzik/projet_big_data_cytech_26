@@ -4,19 +4,29 @@ Interface I7 of the architecture lets a reader query a month only when three
 checks pass. Its ``summary.json`` exists, and the reader keeps it. In one
 ``REPEATABLE READ, READ ONLY`` transaction, a first query finds
 ``rows.accepted`` rows of the month in ``dw.fact_trip``, none of them
-without the key of a date that ``dw.dim_date`` holds, and the queries of the
-month run next in the same transaction. After the transaction, the summary is
-read again and must hold the same bytes, ``completedAt`` included.
+missing a required date key, and the queries of the month run next in the
+same transaction. A trip requires a date key when ``dw.dim_date`` holds its
+pickup date. A trip whose pickup date is outside the calendar has no date key
+and is not counted. After the transaction, the summary is read again and must
+hold the same bytes, ``completedAt`` included.
 
 ``read`` applies the rule to every month of ``TAXI_MONTHS`` at once,
 because the analytical queries of ``exo3_sql_olap/queries/`` read every row
 of the fact table. The fact table must hold exactly the configured months.
-Each read opens one short connection whose session is read-only, runs the
-check first, then the requested query files, ends the transaction with
-``ROLLBACK``, and discards every result when a check fails. A missing
-summary or query file raises ``FileNotFoundError``, a failed check raises
-``ValueError``, and the database raises ``psycopg.Error``. No message
-holds the password.
+The query files name the schema ``dw``, so ``read`` refuses them for another
+schema. Each read opens one short connection whose session is read-only, runs
+the check first, then the requested query files, ends the transaction with
+``ROLLBACK``, and discards every result when a check fails.
+
+The query files are trusted inputs of the repository. PostgreSQL refuses a
+file of several statements and every write. The check of the command tag runs
+after PostgreSQL has executed the statement, so it rejects the result of a
+statement other than ``SELECT`` but does not prevent its execution.
+
+A missing summary or query file raises ``FileNotFoundError``, another
+failure of the data lake raises ``OSError``, a failed check raises
+``ValueError``, and the database raises ``psycopg.Error``. No message of
+this module holds the password.
 """
 
 from contextlib import closing
@@ -36,6 +46,7 @@ QUERY_DIRECTORY = (Path(__file__).resolve().parent.parent
 QUERY_NAME = re.compile(r"bq[0-9]{2}(_[a-z0-9]+)+\.sql")
 PORT = re.compile(r"[1-9][0-9]{0,4}")
 DEFAULT_MONTHS = "2026-05,2026-06,2026-07"
+QUERY_SCHEMA = "dw"
 APPLICATION_NAME = "nyc-taxi-dashboard"
 CONNECT_TIMEOUT = 10
 READ_ONLY_SESSION = "-c default_transaction_read_only=on"
@@ -64,7 +75,7 @@ class Warehouse:
     password : str
         PostgreSQL password, left out of the representation.
     schema : str
-        Schema of the warehouse tables.
+        Schema of the warehouse tables. The query files require ``dw``.
     months : tuple of str
         Months written ``YYYY-MM`` that the fact table must hold.
     filesystem : pyarrow.fs.FileSystem
@@ -97,7 +108,9 @@ class CertifiedMonth:
     trips : int
         Rows of the month in the fact table.
     trips_without_date_key : int
-        Rows of the month without the key of a date that the calendar holds.
+        Rows of the month missing a required date key: the calendar holds
+        their pickup date, and their ``pickup_date_key`` is NULL. A trip
+        whose pickup date is outside the calendar is not counted.
     completed_at : str
         ``completedAt`` of the validation summary.
     """
@@ -206,7 +219,8 @@ def read(warehouse, queries=(), directory=QUERY_DIRECTORY):
         Settings returned by ``from_environment``.
     queries : iterable of str, optional
         Names of the query files to run, each written ``bqNN_<topic>.sql``.
-        Only the months are certified when omitted.
+        They are trusted files of the repository, written for the schema
+        ``dw``. Only the months are certified when omitted.
     directory : path-like, optional
         Directory of the query files. Defaults to ``exo3_sql_olap/queries/``
         of the repository, whatever the working directory.
@@ -220,16 +234,23 @@ def read(warehouse, queries=(), directory=QUERY_DIRECTORY):
     ------
     FileNotFoundError
         If a validation summary or a query file does not exist.
+    OSError
+        If PyArrow cannot read a validation summary, for example when the
+        endpoint is unreachable or refuses the credentials. Its message can
+        name the endpoint, the bucket, and the key.
     ValueError
-        If a query name is invalid or repeated, if a summary is incomplete or
+        If a query name is invalid or repeated, if query files are requested
+        while the schema is not ``dw``, if a summary is incomplete or
         describes another month, if the fact table holds a month that
         ``TAXI_MONTHS`` does not list, if a month has no rows, other rows
-        than its accepted rows, or rows without their date key, if a query
-        file is not one ``SELECT`` statement, or if a summary changed
-        during the read.
+        than its accepted rows, or rows missing a required date key, if a
+        query file ran a statement other than one ``SELECT``, which
+        PostgreSQL has already executed, or if a summary changed during the
+        read.
     psycopg.Error
-        If the connection or a statement fails, including any write, which
-        the read-only transaction refuses.
+        If the connection or a statement fails. PostgreSQL refuses a query
+        file of several statements and every write, which the read-only
+        transaction forbids.
     """
     queries = tuple(queries)
     for name in queries:
@@ -238,6 +259,10 @@ def read(warehouse, queries=(), directory=QUERY_DIRECTORY):
                 f"a query file is named bqNN_<topic>.sql, not {name!r}")
     if len(set(queries)) != len(queries):
         raise ValueError("a query file is requested twice")
+    if queries and warehouse.schema != QUERY_SCHEMA:
+        raise ValueError(
+            f"the query files name the schema {QUERY_SCHEMA}, so they run "
+            f"only when PG_SCHEMA is {QUERY_SCHEMA}")
     texts = {name: (Path(directory) / name).read_text(encoding="utf-8")
              for name in queries}
     stored = {month: _summary_bytes(warehouse, month)

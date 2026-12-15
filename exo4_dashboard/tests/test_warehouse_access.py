@@ -200,6 +200,31 @@ def test_schema_is_quoted_as_an_identifier(warehouse, database):
     assert 'FROM "dw""; DROP".dim_date' in statement
 
 
+@pytest.mark.parametrize("schema", ["mart", "DW", "public"])
+def test_queries_need_the_dw_schema(warehouse, queries, database, schema):
+    settings = {field.name: getattr(warehouse, field.name)
+                for field in dataclasses.fields(warehouse)}
+    other = warehouse_access.Warehouse(**{**settings, "schema": schema})
+    with pytest.raises(ValueError, match="run only when PG_SCHEMA is dw"):
+        warehouse_access.read(other, [QUERY], queries)
+    assert database.connects == []
+
+
+def test_queries_need_the_dw_schema_of_the_environment(lake, queries,
+                                                       database):
+    warehouse = dataclasses.replace(
+        warehouse_access.from_environment(
+            {**ENVIRONMENT, "PG_SCHEMA": "mart"}),
+        filesystem=pafs.SubTreeFileSystem(str(lake), pafs.LocalFileSystem()))
+    with pytest.raises(ValueError, match="run only when PG_SCHEMA is dw"):
+        warehouse_access.read(warehouse, [QUERY], queries)
+    assert database.connects == []
+    database.certification = warehouse_access.CERTIFICATION.format(
+        schema=sql.Identifier("mart")).as_string(None)
+    assert warehouse_access.read(warehouse).results == {}
+    assert len(database.connects) == 1
+
+
 def test_results_keep_exact_types(warehouse, queries, database):
     reading = warehouse_access.read(warehouse, [QUERY], queries)
     result = reading.results[QUERY]
@@ -433,7 +458,7 @@ def test_password_is_absent_from_the_representation(warehouse):
 
 @pytest.mark.parametrize("case", [
     "count", "duplicate", "stale", "extra", "absent", "summary", "port",
-    "months", "select", "changed",
+    "months", "select", "changed", "schema",
 ])
 def test_password_is_absent_from_every_error(warehouse, lake, queries,
                                              database, case):
@@ -449,6 +474,9 @@ def test_password_is_absent_from_every_error(warehouse, lake, queries,
         environment = {**ENVIRONMENT, "TAXI_MONTHS": PASSWORD}
     elif case == "select":
         database.answers[QUERY_TEXT] = (None, [], "COMMIT")
+    elif case == "schema":
+        arguments = (dataclasses.replace(warehouse, schema=PASSWORD),
+                     [QUERY], queries)
     elif case == "changed":
         database.before_answer = lambda q: q == QUERY_TEXT and rewrite(
             lake, "2026-06", lambda d: d.update(completedAt="later"))
