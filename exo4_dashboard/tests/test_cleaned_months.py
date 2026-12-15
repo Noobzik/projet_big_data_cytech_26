@@ -9,8 +9,8 @@ import pyarrow.parquet as pq
 import pytest
 
 import cleaned_months
+from conftest import BUCKET, publish
 
-BUCKET = "nyc-taxi"
 MONTH = "2026-06"
 PREFIX = cleaned_months.PARTITION_PREFIX.format(month=MONTH)
 SUMMARY = cleaned_months.SUMMARY_KEY
@@ -26,35 +26,6 @@ PARTS = (
         "fare_amount": pa.array([Decimal("31.10")], AMOUNT),
     }),
 )
-
-
-def publish(root, month):
-    """Write the parts of a month, then its summary and its receipt."""
-    prefix = cleaned_months.PARTITION_PREFIX.format(month=month)
-    objects = []
-    for index, part in enumerate(PARTS):
-        key = f"{prefix}part-{index:05d}.parquet"
-        path = root / BUCKET / key
-        path.parent.mkdir(parents=True, exist_ok=True)
-        pq.write_table(part, path)
-        objects.append({"key": key, "bytes": path.stat().st_size})
-    rows = sum(part.num_rows for part in PARTS)
-    inputs = {
-        "contractVersion": 1,
-        "source": {"sha256": "a" * 64},
-        "reference": {"lookupSha256": "b" * 64},
-    }
-    summary = {"formatVersion": 1, "sourceMonth": month, **inputs,
-               "rows": {"read": rows, "accepted": rows, "rejected": 0}}
-    receipt = {"formatVersion": 1, "sourceMonth": month, **inputs,
-               "rows": {"accepted": rows},
-               "cleaned": {"partitionKey": prefix, "rows": rows,
-                           "objects": objects},
-               "completedAt": "2026-12-10T16:31:06Z"}
-    for template, document in ((RECEIPT, receipt), (SUMMARY, summary)):
-        path = root / BUCKET / template.format(month=month)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(document))
 
 
 def rewrite(root, template, change):
@@ -74,7 +45,7 @@ def objects(root):
 @pytest.fixture
 def lake(tmp_path):
     """Publish one certified month in a local bucket."""
-    publish(tmp_path, MONTH)
+    publish(tmp_path, MONTH, PARTS)
     return tmp_path, pafs.SubTreeFileSystem(str(tmp_path),
                                             pafs.LocalFileSystem())
 
@@ -209,14 +180,99 @@ def test_markers_of_another_month(lake, template, change):
 
 @pytest.mark.parametrize("change", [
     lambda d: d.pop("reference"),
-    lambda d: d["cleaned"].pop("objects"),
-    lambda d: d["cleaned"].update(objects=None),
-], ids=["reference", "objects", "null-objects"])
+    lambda d: d["cleaned"].pop("rows"),
+], ids=["reference", "rows"])
 def test_incomplete_receipt(lake, change):
     root, filesystem = lake
     rewrite(root, RECEIPT, change)
     with pytest.raises(ValueError, match="incomplete"):
         cleaned_months.read_month(MONTH, filesystem, BUCKET)
+
+
+@pytest.mark.parametrize("stored", [False, True],
+                         ids=["empty-partition", "files-stored"])
+def test_receipt_lists_no_file(lake, stored):
+    root, filesystem = lake
+    if not stored:
+        for listed in objects(root):
+            (root / BUCKET / listed["key"]).unlink()
+    rewrite(root, RECEIPT, lambda d: d["cleaned"].update(objects=[], rows=0))
+    rewrite(root, SUMMARY, lambda d: d["rows"].update(accepted=0))
+    with pytest.raises(ValueError, match=f"receipt of {MONTH} lists no file"):
+        cleaned_months.certified(MONTH, filesystem, BUCKET)
+    with pytest.raises(ValueError, match=f"receipt of {MONTH} lists no file"):
+        cleaned_months.read_month(MONTH, filesystem, BUCKET)
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d["cleaned"].pop("objects"),
+    lambda d: d["cleaned"].update(objects=None),
+    lambda d: d["cleaned"].update(objects={}),
+    lambda d: d["cleaned"].update(objects=PREFIX),
+    lambda d: d["cleaned"].update(objects=2),
+], ids=["missing", "null", "object", "string", "number"])
+def test_objects_not_a_list(lake, change):
+    root, filesystem = lake
+    rewrite(root, RECEIPT, change)
+    with pytest.raises(ValueError, match=f"receipt of {MONTH} lists no file"):
+        cleaned_months.read_month(MONTH, filesystem, BUCKET)
+
+
+@pytest.mark.parametrize("change", [
+    lambda o: o["key"],
+    lambda o: [o["key"], o["bytes"]],
+    lambda o: None,
+    lambda o: {"bytes": o["bytes"]},
+    lambda o: {**o, "key": None},
+    lambda o: {**o, "key": 1},
+    lambda o: {"key": o["key"]},
+    lambda o: {**o, "bytes": str(o["bytes"])},
+    lambda o: {**o, "bytes": float(o["bytes"])},
+    lambda o: {**o, "bytes": True},
+    lambda o: {**o, "bytes": 0},
+    lambda o: {**o, "bytes": -o["bytes"]},
+], ids=["string-entry", "list-entry", "null-entry", "key-missing",
+        "key-null", "key-number", "bytes-missing", "bytes-string",
+        "bytes-float", "bytes-bool", "bytes-zero", "bytes-negative"])
+def test_malformed_entry(lake, change):
+    root, filesystem = lake
+
+    def replace_first(receipt):
+        listed = receipt["cleaned"]["objects"]
+        listed[0] = change(listed[0])
+
+    rewrite(root, RECEIPT, replace_first)
+    with pytest.raises(ValueError,
+                       match=f"receipt of {MONTH} lists a file without"):
+        cleaned_months.read_month(MONTH, filesystem, BUCKET)
+
+
+@pytest.mark.parametrize("rows, accepted", [
+    ("3", "3"), (3.0, 3.0), (True, True), (None, None), (-1, -1),
+    ("3", 3), (3, -3),
+], ids=["string", "float", "bool", "null", "negative", "receipt-only",
+        "summary-only"])
+def test_row_counts_not_integers(lake, rows, accepted):
+    root, filesystem = lake
+    rewrite(root, RECEIPT, lambda d: d["cleaned"].update(rows=rows))
+    rewrite(root, SUMMARY, lambda d: d["rows"].update(accepted=accepted))
+    with pytest.raises(ValueError,
+                       match=f"row counts of {MONTH} are not integers"):
+        cleaned_months.read_month(MONTH, filesystem, BUCKET)
+
+
+def test_month_without_rows(tmp_path):
+    publish(tmp_path, MONTH, (PARTS[0].slice(0, 0),))
+    filesystem = pafs.SubTreeFileSystem(str(tmp_path), pafs.LocalFileSystem())
+    receipt = cleaned_months.certified(MONTH, filesystem, BUCKET)
+    assert receipt["cleaned"]["rows"] == 0
+    assert receipt["cleaned"]["objects"] == objects(tmp_path)
+    assert len(objects(tmp_path)) == 1
+    table = cleaned_months.read_month(
+        MONTH, filesystem, BUCKET, columns=["fare_amount", "source_month"])
+    assert table.num_rows == 0
+    assert table.column_names == ["fare_amount", "source_month"]
+    assert table.schema.field("fare_amount").type == AMOUNT
 
 
 def test_receipt_replaced_between_the_checks(lake, monkeypatch):
