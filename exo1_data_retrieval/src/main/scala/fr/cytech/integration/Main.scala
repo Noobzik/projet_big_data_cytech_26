@@ -1,12 +1,13 @@
 package fr.cytech.integration
 
-import java.io.{FileNotFoundException, InputStream}
+import java.io.{FileNotFoundException, IOException, InputStream}
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.file.{Files, Path => JPath, Paths, StandardCopyOption}
 import java.time.{Duration, YearMonth}
 
 import scala.util.Try
+import scala.util.control.NonFatal
 
 import org.apache.hadoop.fs.{FileSystem, Path}
 import org.apache.hadoop.io.IOUtils
@@ -55,15 +56,24 @@ object Main {
     case "direct" => withSpark(config)(spark => downloadToLake(spark, month, config))
   }
 
-  /** Question 1 : téléchargement du parquet du mois dans data/raw. */
+  /** Suffixe du fichier temporaire : le fichier du mois n'apparaît sous son vrai nom qu'une fois complet. */
+  val PartSuffix = ".part"
+
+  /** Question 1 : téléchargement du parquet du mois dans data/raw, via un fichier .part supprimé en cas d'échec. */
   def downloadToLocal(month: YearMonth, config: Config): JPath = {
     val target = Paths.get(config.rawDir, Sources.fileName(month)).toAbsolutePath.normalize()
     Files.createDirectories(target.getParent)
-    val tmp = target.resolveSibling(target.getFileName.toString + ".part")
-    val in = openRemote(month)
-    try Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING)
-    finally in.close()
-    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+    val tmp = target.resolveSibling(target.getFileName.toString + PartSuffix)
+    try {
+      val in = openRemote(month)
+      try Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING)
+      finally in.close()
+      Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+    } catch {
+      case NonFatal(e) =>
+        Try(Files.deleteIfExists(tmp)).failed.foreach(e.addSuppressed)
+        throw e
+    }
     println(s"Téléchargé : $target (${Files.size(target) / 1024 / 1024} Mo)")
     target
   }
@@ -83,10 +93,30 @@ object Main {
   def downloadToLake(spark: SparkSession, month: YearMonth, config: Config): Unit = {
     val target = new Path(Sources.rawPath(config.bucket, month))
     val fs: FileSystem = target.getFileSystem(spark.sparkContext.hadoopConfiguration)
-    val in = openRemote(month)
-    val out = fs.create(target, true)
-    IOUtils.copyBytes(in, out, 4 * 1024 * 1024, true) // ferme les deux flux
-    println(s"Écrit directement : ${Sources.url(month)} -> $target (${fs.getFileStatus(target).getLen / 1024 / 1024} Mo)")
+    val size = writeAtomically(fs, target, openRemote(month))
+    println(s"Écrit directement : ${Sources.url(month)} -> $target (${size / 1024 / 1024} Mo)")
+  }
+
+  /**
+   * Écrit le flux dans <target>.part, puis le renomme en target. Le rename de Hadoop n'écrase pas une
+   * destination existante : l'ancien fichier est supprimé juste avant, une fois le .part complet.
+   * En cas d'erreur, le .part est supprimé et un fichier existant reste intact. Le flux est toujours fermé.
+   */
+  def writeAtomically(fs: FileSystem, target: Path, in: InputStream): Long = {
+    val tmp = new Path(target.getParent, target.getName + PartSuffix)
+    try {
+      try IOUtils.copyBytes(in, fs.create(tmp, true), 4 * 1024 * 1024, true)
+      finally in.close()
+      if (fs.exists(target) && !fs.delete(target, false))
+        throw new IOException(s"Impossible de remplacer $target")
+      if (!fs.rename(tmp, target))
+        throw new IOException(s"Impossible de renommer $tmp en $target")
+      fs.getFileStatus(target).getLen
+    } catch {
+      case NonFatal(e) =>
+        Try(fs.delete(tmp, false)).failed.foreach(e.addSuppressed)
+        throw e
+    }
   }
 
   /** Ouvre le flux du fichier distant ; un mois non publié renvoie 403 ou 404 chez la TLC. */
