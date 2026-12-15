@@ -4,6 +4,7 @@ import java.io.FileNotFoundException
 import java.time.{Instant, YearMonth}
 
 import scala.util.Try
+import scala.util.control.NonFatal
 
 import org.apache.hadoop.fs.Path
 import org.apache.logging.log4j.{Level, LogManager}
@@ -18,7 +19,8 @@ final case class IngestionReport(month: YearMonth, read: Long, valid: Long, reje
 /**
  * Exo 2 : un seul job Spark, une seule lecture du mois brut.
  *   - Branche 1 : validation selon le contrat -> nyc_clean/ (lignes valides) et quarantine/ (lignes rejetées)
- *   - Branche 2 : destinations supplémentaires des lignes valides (ValidatedSink), à brancher dans sinks
+ *   - Branche 2 : lignes valides -> fact_trip du data warehouse PostgreSQL (WarehouseWriter, un ValidatedSink),
+ *     avec le suivi du mois dans ops.ingestion_log et ops.dq_metrics
  *
  * Usage : run <AAAA-MM>, par exemple : run 2025-01
  */
@@ -32,8 +34,9 @@ object Main {
     val result = for {
       month <- parseArgs(args)
       config <- Config.fromEnv()
+      warehouse <- WarehouseConfig.fromEnv()
       contract <- Contract.load()
-      _ <- Try(withSpark(config)(spark => runMonth(spark, month, config, contract))).toEither.left.map { e =>
+      _ <- Try(withSpark(config)(spark => runMonth(spark, month, config, warehouse, contract))).toEither.left.map { e =>
         log.error("Échec du job", e)
         s"Échec : ${Option(e.getMessage).getOrElse(e.getClass.getName)}"
       }
@@ -50,17 +53,29 @@ object Main {
     case _ => Left(Usage)
   }
 
-  /** Destinations des lignes valides en plus de nyc_clean. Branche 2 (P1) : ajouter ici le WarehouseWriter. */
-  private def sinks(config: Config): Seq[ValidatedSink] = Seq.empty
-
-  private def runMonth(spark: SparkSession, month: YearMonth, config: Config, contract: Contract): Unit = {
-    val report = ingest(
-      spark, contract, month,
-      source = Lake.rawPath(config.bucket, month),
-      cleanRoot = Lake.cleanPath(config.bucket),
-      quarantineRoot = Lake.quarantinePath(config.bucket),
-      sinks = sinks(config)
-    )
+  private def runMonth(
+      spark: SparkSession,
+      month: YearMonth,
+      config: Config,
+      warehouseConfig: WarehouseConfig,
+      contract: Contract
+  ): Unit = {
+    val warehouse = new WarehouseWriter(spark, warehouseConfig)
+    val report =
+      try ingest(
+        spark, contract, month,
+        source = Lake.rawPath(config.bucket, month),
+        cleanRoot = Lake.cleanPath(config.bucket),
+        quarantineRoot = Lake.quarantinePath(config.bucket),
+        sinks = Seq(warehouse)
+      )
+      catch {
+        case NonFatal(e) =>
+          // Best effort : si PostgreSQL est lui-même la cause de l'échec, on garde l'erreur d'origine.
+          Try(warehouse.recordFailure(month)).failed.foreach(f => log.warn(s"ops.ingestion_log non mis à jour : ${f.getMessage}"))
+          throw e
+      }
+    warehouse.recordSuccess(report)
     logReport(report)
   }
 
