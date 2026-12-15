@@ -88,6 +88,20 @@ class RemoteSpec extends AnyFunSuite with BeforeAndAfterAll {
     } finally silent.close()
   }
 
+  test("un mois non publié est signalé et les mois suivants sont quand même traités") {
+    val months = Seq(YearMonth.of(2025, 1), YearMonth.of(2025, 2), YearMonth.of(2030, 1), YearMonth.of(2025, 3))
+    val report = Main.processAll(months) { month =>
+      val in = Main.openRemote(Sources.url(month, baseUrl), shortTimeouts)
+      try in.readAllBytes()
+      finally in.close()
+    }
+    assert(report.succeeded == Seq(YearMonth.of(2025, 1), YearMonth.of(2025, 3)))
+    assert(report.failed.map(_._1) == Seq(YearMonth.of(2025, 2), YearMonth.of(2030, 1)))
+    assert(report.failed.head._2.contains("HTTP 404"))
+    assert(report.failed(1)._2.contains("HTTP 403"))
+    assert(report.exitCode == Main.ExitMonthFailed)
+  }
+
   test("une connexion bloquée en plein téléchargement finit en erreur sans laisser de .part") {
     val dir: JPath = Files.createTempDirectory("exo1-remote")
     try {

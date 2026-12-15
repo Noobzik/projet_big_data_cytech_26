@@ -20,41 +20,130 @@ object HttpTimeouts {
   val Default: HttpTimeouts = HttpTimeouts(Duration.ofSeconds(30), Duration.ofSeconds(60))
 }
 
+sealed abstract class Mode(val name: String)
+
+object Mode {
+  case object Local extends Mode("local")
+  case object Upload extends Mode("upload")
+  case object Direct extends Mode("direct")
+
+  val All: Seq[Mode] = Seq(Local, Upload, Direct)
+
+  def parse(text: String): Either[String, Mode] =
+    All.find(_.name == text).toRight(s"Mode inconnu « $text » : attendu ${All.map(_.name).mkString(", ")}")
+}
+
+/** Ce que demande la ligne de commande : un mode et les mois à traiter, dans l'ordre. */
+final case class Request(mode: Mode, months: Seq[YearMonth])
+
+/** Bilan d'une exécution : un mois en échec n'empêche pas de traiter les suivants. */
+final case class Report(succeeded: Seq[YearMonth], failed: Seq[(YearMonth, String)]) {
+
+  def exitCode: Int = if (failed.isEmpty) Main.ExitOk else Main.ExitMonthFailed
+
+  def summary: String = {
+    val lines = Seq(s"Bilan : ${succeeded.size} mois réussi(s), ${failed.size} échoué(s)") ++
+      Option.when(succeeded.nonEmpty)(s"  réussis : ${succeeded.mkString(", ")}") ++
+      failed.map { case (month, reason) => s"  échec $month : $reason" }
+    lines.mkString("\n")
+  }
+}
+
 /**
  * Exo 1 : collecte des fichiers mensuels des taxis jaunes vers le Data Lake RustFS.
  *
- * Usage : run <local|upload|direct> <AAAA-MM>
+ * Usage : run <local|upload|direct> AAAA-MM, ou run <local|upload|direct> --from AAAA-MM --to AAAA-MM
  *   - local  : télécharge le mois dans data/raw (question 1)
  *   - upload : envoie le fichier de data/raw vers s3a://<bucket>/nyc_raw/ (question 2)
  *   - direct : télécharge directement vers RustFS, sans passer par le disque (question 3)
+ *
+ * Codes de sortie : 0 si tous les mois ont réussi, 1 si au moins un mois a échoué,
+ * 2 pour une erreur d'usage ou de configuration (arguments, .env, démarrage de Spark).
  */
 object Main {
 
-  private val Usage = "Usage : run <local|upload|direct> <AAAA-MM>, par exemple : run direct 2025-01"
+  val ExitOk = 0
+  val ExitMonthFailed = 1
+  val ExitUsage = 2
+
+  val Usage: String =
+    """Usage : run <local|upload|direct> AAAA-MM
+      |        run <local|upload|direct> --from AAAA-MM --to AAAA-MM   (bornes incluses)
+      |Exemples : run direct 2025-01 ; run direct --from 2024-10 --to 2025-03""".stripMargin
 
   def main(args: Array[String]): Unit = {
-    val result = for {
-      parsed <- parseArgs(args)
-      config <- Config.fromEnv()
-      _ <- Try(run(parsed._1, parsed._2, config)).toEither.left.map(e => s"Échec : ${e.getMessage}")
-    } yield ()
+    val code = execute(args)
+    if (code != ExitOk) sys.exit(code)
+  }
 
-    result.left.foreach { error =>
-      System.err.println(error)
-      sys.exit(1)
+  /** Lance la demande et renvoie le code de sortie ; les erreurs d'usage et de configuration arrêtent tout avant le premier mois. */
+  def execute(args: Array[String], env: Map[String, String] = sys.env): Int = {
+    val setup = for {
+      request <- parseArgs(args)
+      config <- Config.fromEnv(env)
+    } yield (request, config)
+
+    setup match {
+      case Left(error) =>
+        System.err.println(error)
+        ExitUsage
+      case Right((request, config)) =>
+        Try(run(request, config)).fold(
+          e => {
+            System.err.println(s"Échec au démarrage : ${Option(e.getMessage).getOrElse(e.getClass.getName)}")
+            ExitUsage
+          },
+          report => {
+            println(report.summary)
+            report.exitCode
+          }
+        )
     }
   }
 
-  def parseArgs(args: Array[String]): Either[String, (String, YearMonth)] = args.toList match {
-    case mode :: month :: Nil if Set("local", "upload", "direct").contains(mode) =>
-      Sources.parseMonth(month).map(m => (mode, m))
-    case _ => Left(Usage)
+  def parseArgs(args: Array[String]): Either[String, Request] = {
+    val request = args.toList match {
+      case mode :: rest => Mode.parse(mode).flatMap(m => parseMonths(rest).map(Request(m, _)))
+      case Nil => Left("Aucun argument")
+    }
+    request.left.map(error => s"$error\n$Usage")
   }
 
-  private def run(mode: String, month: YearMonth, config: Config): Unit = mode match {
-    case "local" => downloadToLocal(month, config)
-    case "upload" => withSpark(config)(spark => uploadLocal(spark, month, config))
-    case "direct" => withSpark(config)(spark => downloadToLake(spark, month, config))
+  private def parseMonths(args: List[String]): Either[String, Seq[YearMonth]] = args match {
+    case month :: Nil if !month.startsWith("--") =>
+      Sources.parseMonth(month).map(Seq(_))
+    case flag1 :: value1 :: flag2 :: value2 :: Nil if Set(flag1, flag2) == Set("--from", "--to") =>
+      val values = Map(flag1 -> value1, flag2 -> value2)
+      for {
+        from <- Sources.parseMonth(values("--from"))
+        to <- Sources.parseMonth(values("--to"))
+        months <- Sources.monthRange(from, to)
+      } yield months
+    case _ =>
+      Left("Arguments invalides : attendu un mois AAAA-MM, ou --from AAAA-MM --to AAAA-MM")
+  }
+
+  /** Traite chaque mois l'un après l'autre ; une erreur sur un mois est signalée tout de suite, puis on passe au suivant. */
+  def processAll(months: Seq[YearMonth])(one: YearMonth => Unit): Report = {
+    val outcomes = months.map { month =>
+      try {
+        one(month)
+        Right(month)
+      } catch {
+        case NonFatal(e) =>
+          val reason = Option(e.getMessage).getOrElse(e.getClass.getName)
+          System.err.println(s"Échec pour $month : $reason")
+          Left(month -> reason)
+      }
+    }
+    Report(outcomes.collect { case Right(month) => month }, outcomes.collect { case Left(failure) => failure })
+  }
+
+  /** Une seule session Spark pour toute la plage ; le mode local n'en a pas besoin. */
+  private def run(request: Request, config: Config): Report = request.mode match {
+    case Mode.Local => processAll(request.months)(month => downloadToLocal(month, config))
+    case Mode.Upload => withSpark(config)(spark => processAll(request.months)(month => uploadLocal(spark, month, config)))
+    case Mode.Direct => withSpark(config)(spark => processAll(request.months)(month => downloadToLake(spark, month, config)))
   }
 
   /** Suffixe du fichier temporaire : le fichier du mois n'apparaît sous son vrai nom qu'une fois complet. */
