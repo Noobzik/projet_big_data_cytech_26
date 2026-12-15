@@ -33,6 +33,55 @@ uv run python predict.py --input demandes.csv --output devis.csv
 `train.py` écrit `artifacts/model.joblib` et `artifacts/metrics.json`
 (non versionnés). Options : `uv run python train.py --help`.
 
+## Suivi des entraînements (MLflow)
+
+Chaque `train.py` crée un *run* dans l'expérience MLflow `taxi-fare` :
+paramètres (modèle, hyperparamètres, mois, échantillon), métriques du
+modèle et de la baseline sur le mois de test, modèle scikit-learn avec sa
+signature, et une nouvelle version du modèle enregistré `taxi-fare`.
+
+Par défaut, tout est stocké en local dans `mlruns/` (non versionné).
+Pour consulter les runs dans le navigateur (http://localhost:5000) :
+
+```powershell
+uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --port 5000
+```
+
+- `--no-mlflow` : entraîner sans enregistrer de run ;
+- `--mlflow-uri` ou la variable `MLFLOW_TRACKING_URI` : utiliser un autre
+  stockage, par exemple un serveur MLflow (`http://localhost:5000`).
+
+## API de devis (FastAPI)
+
+L'API sert le modèle écrit par `train.py` (`artifacts/model.joblib`, ou le
+fichier donné par la variable `TAXI_FARE_MODEL`) :
+
+```powershell
+uv run uvicorn taxi_fare.api:app --port 8000
+```
+
+| Route | Rôle |
+|---|---|
+| `GET /health` | état du service, modèle chargé, mois d'entraînement, RMSE de test |
+| `POST /predict` | prix estimé d'une course |
+| `POST /predict/batch` | prix estimés de 1 à 1000 courses, dans l'ordre |
+| `GET /docs` | documentation interactive (on peut y tester les routes) |
+
+Exemple de demande (seuls les quatre premiers champs sont obligatoires ;
+par défaut : 1 passager, code tarifaire 1, vendeur 2, pas de Flex Fare) :
+
+```powershell
+$course = @{ pickup_datetime = "2025-03-14T18:30:00"; pu_location_id = 161
+             do_location_id = 132; trip_distance = 17.5; ratecode_id = 2 }
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict `
+  -ContentType "application/json" -Body ($course | ConvertTo-Json)
+# prix_estime : 85.32  devise : USD  modele : hgb
+```
+
+Une demande invalide (zone hors 1–265, distance nulle, code inconnu…)
+reçoit une erreur 422 qui nomme le champ en cause. Sans modèle entraîné,
+le service répond 503.
+
 Colonnes d'un fichier de demandes : `pickup_datetime`, `pu_location_id`,
 `do_location_id`, `trip_distance`, `passenger_count` (vide si inconnu),
 `ratecode_id`, `vendor_id`, `flex_fare` (true/false). Elles sont validées
@@ -62,6 +111,8 @@ Détails : `notebooks/2.0-hj-modeles.py` et
 | `evaluation.py` | découpage temporel, métriques |
 | `models.py` | modèles candidats (ridge, gradient boosting) |
 | `train.py`, `predict.py` | entraînement et devis en ligne de commande |
+| `tracking.py` | enregistrement des runs et du modèle dans MLflow |
+| `api.py` | API web de devis (FastAPI) |
 
 ## Qualité
 

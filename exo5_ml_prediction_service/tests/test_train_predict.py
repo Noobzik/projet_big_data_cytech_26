@@ -15,7 +15,7 @@ def trained(local_clean, tmp_path):
     code = train.main([
         "--model", "ridge", "--train-months", "2024-12",
         "--test-months", "2025-01", "--fraction", "1",
-        "--source", str(local_clean), "--output", str(out),
+        "--source", str(local_clean), "--output", str(out), "--no-mlflow",
     ])
     assert code == 0
     return out
