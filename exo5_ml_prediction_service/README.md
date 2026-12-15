@@ -9,7 +9,8 @@ Ni la durée, ni l'heure de dépose, ni aucun montant ne sont utilisés.
 
 ## Prérequis
 
-- `uv` et Python 3.11 ; `uv sync` installe les dépendances ;
+- `uv` et Python 3.11 (3.11.1 ou plus récent) ; `uv sync` installe les
+  dépendances ;
 - la stack Docker démarrée (`docker compose up -d` à la racine du dépôt) et
   `nyc_clean` rempli par les exos 1 et 2 ;
 - le fichier `.env` à la racine du dépôt (copie de `.env.example`) pour
@@ -163,3 +164,8 @@ uv run flake8 src tests train.py predict.py drift.py
 
 pandas est fixé en version 2 (`pandas>=2.2,<3`) : Evidently 0.7.23, la
 dernière version, ne fonctionne pas encore avec pandas 3.
+
+Python 3.11.0 est exclu (`requires-python = ">=3.11.1"`) : un bug de typage de
+cette version, corrigé en 3.11.1, fait échouer l'import d'Evidently
+(`KeyError: ~TResult`). Si seul Python 3.11.0 est installé, `uv sync`
+télécharge une version 3.11 plus récente.

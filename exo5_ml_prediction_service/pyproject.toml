@@ -5,7 +5,7 @@ description = "Exo 5 : prédiction du prix d'une course de taxi jaune (NYC)"
 authors = [
     { name = "jawhrz" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.11.1"
 dependencies = [
     "evidently>=0.7.23",
     "fastapi>=0.168.0",
