@@ -20,6 +20,14 @@ sbt "run ingest 2024 1"     # étape 3 : site TLC -> RustFS, sans passer par le 
 
 Les arguments sont l'année et le mois.
 
+## Tests
+
+```
+sbt test
+```
+
+Les tests unitaires ne demandent ni Internet ni RustFS. Ils vérifient le nom et l'adresse des fichiers, le refus des mois invalides, le chemin dans `nyc-raw` (lu par l'exo 2), le téléchargement (avec un petit serveur web local) et le refus d'envoyer un fichier absent. L'envoi vers RustFS n'est pas couvert : `upload` et `ingest` relisent le fichier envoyé et affichent son nombre de lignes.
+
 ## Organisation dans RustFS
 
 Chaque fichier est rangé par année et par mois dans le bucket `nyc-raw` :
@@ -32,5 +40,4 @@ Ce chemin est le point d'entrée de l'exo 2. Les dossiers `year=` et `month=` pe
 
 ## État
 
-- Fait : étapes 1, 2 et 3
-- À faire : tests unitaires
+- Fait : étapes 1, 2 et 3, tests unitaires
