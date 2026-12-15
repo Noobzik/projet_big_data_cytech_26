@@ -1,0 +1,2 @@
+# Modèles entraînés et métriques : régénérés par « uv run python train.py »
+artifacts/

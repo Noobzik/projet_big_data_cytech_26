@@ -1,0 +1,34 @@
+[project]
+name = "taxi-fare"
+version = "0.1.0"
+description = "Exo 5 : prédiction du prix d'une course de taxi jaune (NYC)"
+authors = [
+    { name = "jawhrz" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "joblib>=1.6.0",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "pandera>=0.36.0",
+    "pyarrow>=26.0.1",
+    "python-dotenv>=1.2.4",
+    "scikit-learn>=1.9.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "altair>=6.3.0",
+    "flake8>=7.5.0",
+    "marimo>=0.26.1",
+    "pyment>=0.3.3",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
