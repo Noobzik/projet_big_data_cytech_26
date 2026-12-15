@@ -395,6 +395,20 @@ def test_default_query_directory(tmp_path, monkeypatch):
         module.parents[1] / "exo3_sql_olap" / "queries")
 
 
+def test_the_m44_query_files_run_from_the_default_directory(
+        warehouse, database):
+    names = sorted(path.name for path in
+                   warehouse_access.QUERY_DIRECTORY.glob("*.sql"))
+    assert [name[:4] for name in names] == [
+        f"bq{number:02d}" for number in range(1, 13)]
+    texts = [(warehouse_access.QUERY_DIRECTORY / name).read_text(
+        encoding="utf-8") for name in names]
+    for text in texts:
+        database.answers[text] = (("grouping",), [], "SELECT 0")
+    assert list(warehouse_access.read(warehouse, names).results) == names
+    assert [s[0] for s in database.statements[2:-1]] == texts
+
+
 def test_settings_defaults(monkeypatch):
     for name in ("PG_HOST", "PG_PORT", "PG_DATABASE", "PG_USER",
                  "PG_SCHEMA", "TAXI_MONTHS", "S3_BUCKET"):
