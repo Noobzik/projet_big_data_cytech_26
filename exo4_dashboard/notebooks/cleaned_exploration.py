@@ -104,6 +104,12 @@ def _(Decimal, datetime, mo, pa, pc, timedelta):
         return {row["values"]: row["counts"]
                 for row in pc.value_counts(values).to_pylist()}
 
+    def expect(name, expected, measured):
+        """Raise ValueError when the measured value is not the expected one."""
+        if measured != expected:
+            raise ValueError(
+                f"{name}: expected {expected}, measured {measured}")
+
     def fraction(part, whole):
         """Divide two counts, None when the whole is zero."""
         return part / whole if whole else None
@@ -151,6 +157,7 @@ def _(Decimal, datetime, mo, pa, pc, timedelta):
         ZERO,
         between,
         count,
+        expect,
         fraction,
         label,
         month_bounds,
@@ -160,7 +167,7 @@ def _(Decimal, datetime, mo, pa, pc, timedelta):
 
 
 @app.cell
-def _(MONTHS, cleaned_months, mo, pa, table):
+def _(MONTHS, cleaned_months, mo, table):
     filesystem, bucket = cleaned_months.from_environment()
     receipts = {month: cleaned_months.certified(month, filesystem, bucket)
                 for month in MONTHS}
@@ -172,16 +179,6 @@ def _(MONTHS, cleaned_months, mo, pa, table):
                 month]:
             raise ValueError(f"{month} changed after its first certification")
         return rows
-
-    def per_file(columns, measure):
-        """Apply a measure to each certified month, one month at a time."""
-        return {month: measure(month, read_file(month, columns))
-                for month in MONTHS}
-
-    def read(columns):
-        """Read columns of the three certified months as one table."""
-        return pa.concat_tables(
-            [read_file(month, columns) for month in MONTHS])
 
     mo.vstack([
         mo.md("""
@@ -199,7 +196,7 @@ def _(MONTHS, cleaned_months, mo, pa, table):
               receipt["completedAt"])
              for month, receipt in receipts.items()]),
     ])
-    return per_file, read, receipts
+    return read_file, receipts
 
 
 @app.cell
@@ -215,8 +212,9 @@ def _(
     count,
     mo,
     month_bounds,
+    pa,
     pc,
-    per_file,
+    read_file,
     receipts,
     table,
 ):
@@ -269,12 +267,12 @@ def _(
             "by_pickup_month": by_pickup_month,
         }
 
-    measured = per_file(
-        ["tpep_pickup_datetime", "passenger_count", "trip_distance",
-         "RatecodeID", "store_and_fwd_flag", "PULocationID", "payment_type",
-         "total_amount", "congestion_surcharge", "airport_fee",
-         "quality_flags"],
-        _measure)
+    _columns = ["tpep_pickup_datetime", "passenger_count", "trip_distance",
+                "RatecodeID", "store_and_fwd_flag", "PULocationID",
+                "payment_type", "total_amount", "congestion_surcharge",
+                "airport_fee", "quality_flags"]
+    measured = {month: _measure(month, read_file(month, _columns))
+                for month in MONTHS}
 
     def _files(values, total=True):
         result = dict(zip(MONTHS, values))
@@ -388,11 +386,23 @@ def _(
         return rows, differences
 
     _rows, _differences = _evaluate(_checks)
-    assert not _differences, "; ".join(_differences)
+    if _differences:
+        raise ValueError("the reconciliation differs from the recorded "
+                         "values: " + "; ".join(_differences))
     trips_by_file = {month: measured[month]["rows"] for month in MONTHS}
     all_trips = sum(trips_by_file.values())
     flag_totals = sum((measured[month]["flags"] for month in MONTHS),
                       Counter())
+
+    def per_file(columns, measure):
+        """Apply a measure to each certified month, one month at a time."""
+        return {month: measure(month, read_file(month, columns))
+                for month in MONTHS}
+
+    def read(columns):
+        """Read columns of the three certified months as one table."""
+        return pa.concat_tables(
+            [read_file(month, columns) for month in MONTHS])
     mo.vstack([
         mo.md(f"""
         ## Reconciliation
@@ -405,7 +415,7 @@ def _(
         """),
         table(["Measure", "Source", *MONTHS, "Total", "Result"], _rows),
     ])
-    return all_trips, flag_totals, measured, trips_by_file
+    return all_trips, flag_totals, measured, per_file, read, trips_by_file
 
 
 @app.cell
@@ -415,6 +425,7 @@ def _(
     MONTHS,
     all_trips,
     between,
+    expect,
     measured,
     mo,
     pa,
@@ -447,11 +458,15 @@ def _(
                     for name, dates in _ranges.items()}
     _busiest = max(_days.items(), key=lambda item: (item[1], item[0]))
     _quietest = min(_days.items(), key=lambda item: (item[1], item[0]))
-    assert sum(_days.values()) + _without == all_trips
-    assert _without == sum(measured[m]["outside_calendar"] for m in MONTHS)
-    assert _range_trips == {"Before 2026": 4, "April 2026": 26,
-                            "August 2026": 38}
-    assert sum(len(dates) for dates in _ranges.values()) == len(_outside)
+    expect("BQ1 trips with and without a date key", all_trips,
+           sum(_days.values()) + _without)
+    expect("BQ1 trips without a date key",
+           sum(measured[m]["outside_calendar"] for m in MONTHS), _without)
+    expect("BQ1 pickups outside the calendar",
+           {"Before 2026": 4, "April 2026": 26, "August 2026": 38},
+           _range_trips)
+    expect("BQ1 dates outside the calendar", len(_outside),
+           sum(len(dates) for dates in _ranges.values()))
     bq01 = {"days": _days, "months": _months, "without_date_key": _without,
             "busiest": _busiest, "quietest": _quietest}
     mo.vstack([
@@ -495,6 +510,7 @@ def _(
     all_trips,
     bq01,
     between,
+    expect,
     mo,
     pa,
     pc,
@@ -519,8 +535,10 @@ def _(
     _rate = {key: trips / days for key, (trips, days) in _cells.items()}
     _high = max(_rate, key=_rate.get)
     _low = min(_rate, key=_rate.get)
-    assert len(_trips) == 168 and min(_trips.values()) > 0
-    assert sum(_trips.values()) == all_trips - bq01["without_date_key"]
+    expect("BQ2 weekday hours with trips", 168,
+           sum(1 for n in _trips.values() if n > 0))
+    expect("BQ2 trips with a date key", all_trips - bq01["without_date_key"],
+           sum(_trips.values()))
     bq02 = {"cells": _cells, "days": dict(_days), "high": _high, "low": _low}
     mo.vstack([
         mo.md("""
@@ -552,8 +570,8 @@ def _(
 
 
 @app.cell
-def _(NON_GEOGRAPHIC, all_trips, flag_totals, measured, mo, read, table,
-      value_counts, MONTHS):
+def _(NON_GEOGRAPHIC, all_trips, expect, flag_totals, measured, mo, read,
+      table, value_counts, MONTHS):
     def _profile():
         zones = read(["PULocationID", "DOLocationID"])
         return {role: value_counts(zones[column])
@@ -588,12 +606,18 @@ def _(NON_GEOGRAPHIC, all_trips, flag_totals, measured, mo, read, table,
                 ((z, n) for z, n in _counts.items()
                  if z is not None and z not in NON_GEOGRAPHIC),
                 key=lambda item: (-item[1], item[0]))[:5])))
-        assert sum(_counts.values()) == all_trips
-        assert min(z for z in _counts if z is not None) >= 1
-        assert max(z for z in _counts if z is not None) <= 265
-    assert _apart[0][1] == sum(measured[m]["pickup_264"] for m in MONTHS)
-    assert _apart[0][2] == sum(measured[m]["pickup_265"] for m in MONTHS)
-    assert all(row[3] == 0 and row[4] == 0 for row in _apart)
+        expect(f"BQ3 {_role} trips", all_trips, sum(_counts.values()))
+        expect(f"BQ3 {_role} zone keys below 1", [],
+               sorted(z for z in _counts if z is not None and z < 1))
+        expect(f"BQ3 {_role} zone keys above 265", [],
+               sorted(z for z in _counts if z is not None and z > 265))
+    expect("BQ3 pickups in zone 264",
+           sum(measured[m]["pickup_264"] for m in MONTHS), _apart[0][1])
+    expect("BQ3 pickups in zone 265",
+           sum(measured[m]["pickup_265"] for m in MONTHS), _apart[0][2])
+    expect("BQ3 missing and unrecognized zone keys",
+           {"Pickup": (0, 0), "Drop-off": (0, 0)},
+           {row[0]: (row[3], row[4]) for row in _apart})
     bq03 = {role: counts for role, counts in _roles.items()}
     mo.vstack([
         mo.md("""
@@ -626,7 +650,7 @@ def _(NON_GEOGRAPHIC, all_trips, flag_totals, measured, mo, read, table,
 
 
 @app.cell
-def _(NON_GEOGRAPHIC, all_trips, mo, pa, pc, read, table):
+def _(NON_GEOGRAPHIC, all_trips, expect, mo, pa, pc, read, table):
     def _profile():
         trips = read(["PULocationID", "DOLocationID", "trip_distance"])
         trips = trips.append_column("above", pc.cast(
@@ -646,10 +670,12 @@ def _(NON_GEOGRAPHIC, all_trips, mo, pa, pc, read, table):
     _trips = [row["count_all"] for row in _flows]
     _apart = [row for row in _flows if not _geographic(row)]
     _top = [row for row in _flows if _geographic(row)][:10]
-    assert all(row["PULocationID"] is not None
-               and row["DOLocationID"] is not None for row in _flows)
-    assert sum(_trips) == all_trips
-    assert sum(row["above_sum"] for row in _flows) == 192
+    expect("BQ4 flows without a zone key", 0,
+           sum(1 for row in _flows if row["PULocationID"] is None
+               or row["DOLocationID"] is None))
+    expect("BQ4 trips", all_trips, sum(_trips))
+    expect("BQ4 distances above the review marker", 192,
+           sum(row["above_sum"] for row in _flows))
     bq04 = {"flows": _flows}
     mo.vstack([
         mo.md("""
@@ -690,8 +716,8 @@ def _(NON_GEOGRAPHIC, all_trips, mo, pa, pc, read, table):
 
 
 @app.cell
-def _(AIRPORTS, RATE_CODES, ZERO, label, mo, pa, pc, per_file, table,
-      value_counts):
+def _(AIRPORTS, RATE_CODES, ZERO, expect, label, mo, pa, pc, per_file,
+      table, value_counts):
     def _airport_trips(month, rows):
         zones = pa.array(list(AIRPORTS), pa.int32())
         return rows.filter(pc.or_(
@@ -722,9 +748,11 @@ def _(AIRPORTS, RATE_CODES, ZERO, label, mo, pa, pc, per_file, table,
         pc.is_in(_trips["PULocationID"], value_set=_zones),
         pc.is_in(_trips["DOLocationID"], value_set=_zones))).num_rows
     _role_trips = sum(row["trips"] for row in _roles.values())
-    assert _total["trips"] == 945_874
-    assert _both == 40_943
-    assert _role_trips == 986_817 == _total["trips"] + _both
+    expect("BQ5 eligible trips", 945_874, _total["trips"])
+    expect("BQ5 trips with an airport at both ends", 40_943, _both)
+    expect("BQ5 role rows", 986_817, _role_trips)
+    expect("BQ5 role rows against eligible trips and both ends",
+           _total["trips"] + _both, _role_trips)
     _codes = sorted({code for row in _roles.values()
                      for code in row["rate_codes"]},
                     key=lambda code: (code is None, code))
@@ -776,6 +804,7 @@ def _(
     ZERO,
     all_trips,
     count,
+    expect,
     measured,
     mo,
     pc,
@@ -815,15 +844,20 @@ def _(
     _differs = {month: _files[month]["differs"] for month in MONTHS}
     _incomplete = {name for name, row in _amounts.items()
                    if row["values"] < all_trips}
-    assert _amounts["total_amount"]["sum"] == sum(
-        measured[month]["total_amount"] for month in MONTHS)
-    assert _incomplete == {"congestion_surcharge", "airport_fee"}
-    assert all(_amounts[name]["values"] == all_trips - _flex
-               for name in _incomplete)
-    assert _differs == {"2026-05": 551_811, "2026-06": 508_817,
-                        "2026-07": 507_150}
-    assert max(max(abs(row["min"]), abs(row["max"]))
-               for row in _amounts.values()) == Decimal("7053.50")
+    expect("BQ6 total_amount sum, USD",
+           sum(measured[month]["total_amount"] for month in MONTHS),
+           _amounts["total_amount"]["sum"])
+    expect("BQ6 incomplete amounts", {"congestion_surcharge", "airport_fee"},
+           _incomplete)
+    expect("BQ6 values of the incomplete amounts",
+           {name: all_trips - _flex for name in _incomplete},
+           {name: _amounts[name]["values"] for name in _incomplete})
+    expect("BQ6 trips whose components differ from total_amount",
+           {"2026-05": 551_811, "2026-06": 508_817, "2026-07": 507_150},
+           _differs)
+    expect("BQ6 largest absolute amount, USD", Decimal("7053.50"),
+           max(max(abs(row["min"]), abs(row["max"]))
+               for row in _amounts.values()))
     bq06 = {"amounts": _amounts, "differs": _differs}
     mo.vstack([
         mo.md("""
@@ -868,6 +902,7 @@ def _(
     PAYMENT_TYPES,
     all_trips,
     between,
+    expect,
     label,
     measured,
     mo,
@@ -907,11 +942,13 @@ def _(
         month: {code: n / sum(counts.values()) for code, n in counts.items()}
         for month, counts in _months.items()}
     _flex = sum(measured[month]["flex"] for month in MONTHS)
-    assert sum(row[0] for row in _codes.values()) == all_trips
-    assert sum(row[1] for row in _codes.values()) == sum(
-        measured[month]["total_amount"] for month in MONTHS)
-    assert _codes[0][0] == _flex and _codes[5][0] == 2
-    assert 6 not in _codes and None not in _codes
+    expect("BQ7 trips", all_trips, sum(row[0] for row in _codes.values()))
+    expect("BQ7 total_amount sum, USD",
+           sum(measured[month]["total_amount"] for month in MONTHS),
+           sum(row[1] for row in _codes.values()))
+    expect("BQ7 trips of payment_type 0 and 5", (_flex, 2),
+           tuple(_codes.get(code, (0,))[0] for code in (0, 5)))
+    expect("BQ7 payment_type 6 or missing", set(), {6, None} & set(_codes))
     bq07 = {"codes": _codes, "months": _months}
     mo.vstack([
         mo.md("""
@@ -944,7 +981,7 @@ def _(
 
 
 @app.cell
-def _(Decimal, MONTHS, ZERO, bq07, count, mo, pc, per_file, table,
+def _(Decimal, MONTHS, ZERO, bq07, count, expect, mo, pc, per_file, table,
       value_counts):
     def _measure(month, rows):
         card = rows.filter(pc.equal(rows["payment_type"], 1))
@@ -973,9 +1010,11 @@ def _(Decimal, MONTHS, ZERO, bq07, count, mo, pc, per_file, table,
                           for key in ("card_hours", "usable_hours"))
               for hour in range(24)}
     _rate = Decimal(_sum["tip"]) / Decimal(_sum["fare"])
-    assert _sum["card"] == bq07["codes"][1][0]
-    assert sum(card for card, _ in _hours.values()) == _sum["card"]
-    assert sum(usable for _, usable in _hours.values()) == _sum["usable"]
+    expect("BQ8 card trips", bq07["codes"][1][0], _sum["card"])
+    expect("BQ8 card trips over the hours", _sum["card"],
+           sum(card for card, _ in _hours.values()))
+    expect("BQ8 usable trips over the hours", _sum["usable"],
+           sum(usable for _, usable in _hours.values()))
     bq08 = {"totals": _sum, "hours": _hours}
     mo.vstack([
         mo.md("""
@@ -1013,6 +1052,7 @@ def _(
     VENDORS,
     all_trips,
     between,
+    expect,
     label,
     mo,
     month_bounds,
@@ -1053,10 +1093,12 @@ def _(
             _buffered[_key] = _buffered.get(_key, 0) + _row["count_all"]
     _order = sorted(_vendors, key=lambda code: (code is None, code))
     _flags = ("Y", "N", None)
-    assert set(_flags) >= {flag for _, flag in _buffered}
-    assert sum(row[0] for row in _vendors.values()) == all_trips
-    assert sum(row[4] for row in _vendors.values()) == 271
-    assert None not in _vendors
+    expect("BQ9 store_and_fwd_flag values other than Y, N, and NULL", set(),
+           {flag for _, flag in _buffered} - set(_flags))
+    expect("BQ9 trips", all_trips, sum(row[0] for row in _vendors.values()))
+    expect("BQ9 flagged trips", 271,
+           sum(row[4] for row in _vendors.values()))
+    expect("BQ9 trips without a VendorID", 0, _vendors.get(None, (0,))[0])
     bq09 = {"vendors": _vendors, "buffered": _buffered,
             "months": {month: {code: sum(_files[file][3][month].get(code, 0)
                                          for file in MONTHS)
@@ -1095,8 +1137,8 @@ def _(
 
 
 @app.cell
-def _(Decimal, MONTHS, RATE_CODES, all_trips, label, mo, pa, pc, per_file,
-      table):
+def _(Decimal, MONTHS, RATE_CODES, all_trips, expect, label, mo, pa, pc,
+      per_file, table):
     def _measure(month, rows):
         rows = rows.append_column("above", pc.cast(
             pc.greater(rows["trip_distance"], 1000), pa.int64()))
@@ -1117,11 +1159,14 @@ def _(Decimal, MONTHS, RATE_CODES, all_trips, label, mo, pa, pc, per_file,
                 old + _row[key] for old, key in zip(_old, _keys))
             _by_file[(_month, _row["RatecodeID"])] = _row["count_all"]
     _order = sorted(_codes, key=lambda code: (code is None, code))
-    assert sum(row[0] for row in _codes.values()) == all_trips
-    assert [_by_file[(month, 99)] for month in MONTHS] == [
-        140_897, 1_090, 53_756]
-    assert _codes[None][0] == 2_938_598
-    assert sum(row[5] for row in _codes.values()) == 192
+    expect("BQ10 trips", all_trips, sum(row[0] for row in _codes.values()))
+    expect("BQ10 trips of RatecodeID 99 by source_month",
+           [140_897, 1_090, 53_756],
+           [_by_file.get((month, 99), 0) for month in MONTHS])
+    expect("BQ10 trips without a RatecodeID", 2_938_598,
+           _codes.get(None, (0,))[0])
+    expect("BQ10 distances above the review marker", 192,
+           sum(row[5] for row in _codes.values()))
     bq10 = {"codes": _codes}
     mo.vstack([
         mo.md("""
@@ -1155,6 +1200,7 @@ def _(
     MONTHS,
     between,
     count,
+    expect,
     fraction,
     mo,
     month_bounds,
@@ -1214,15 +1260,21 @@ def _(
     _fare_per_mile_trips = sum(
         per_file(["trip_distance", "fare_amount"], _fare_per_mile).values())
     _all = _groups["All trips"]
-    assert _all["trip_distance"]["zeros"] == 369_459
-    assert _all["trip_duration_seconds"]["zeros"] == 144_184
-    assert _all["trip_duration_seconds"]["nulls"] == 2
-    assert _all["passenger_count"]["zeros"] == 31_551
-    assert _all["passenger_count"]["nulls"] == 2_938_598
-    assert _all["above"] == 192
-    assert round(_all["speed"]["mean"], 2) == 17.87
-    assert round(_all["speed"]["median"], 2) == 9.00
-    assert _fare_per_mile_trips == _all["trips"] - 369_459
+    expect("BQ11 trip_distance = 0", 369_459, _all["trip_distance"]["zeros"])
+    expect("BQ11 trip_duration_seconds = 0", 144_184,
+           _all["trip_duration_seconds"]["zeros"])
+    expect("BQ11 NULL trip_duration_seconds", 2,
+           _all["trip_duration_seconds"]["nulls"])
+    expect("BQ11 passenger_count = 0", 31_551,
+           _all["passenger_count"]["zeros"])
+    expect("BQ11 NULL passenger_count", 2_938_598,
+           _all["passenger_count"]["nulls"])
+    expect("BQ11 distances above the review marker", 192, _all["above"])
+    expect("BQ11 mean speed, mph", 17.87, round(_all["speed"]["mean"], 2))
+    expect("BQ11 median speed, mph", 9.00,
+           round(_all["speed"]["median"], 2))
+    expect("BQ11 trips for fare per mile", _all["trips"] - 369_459,
+           _fare_per_mile_trips)
     bq11 = {"groups": _groups, "fare_per_mile_trips": _fare_per_mile_trips}
     mo.vstack([
         mo.md("""
@@ -1272,6 +1324,7 @@ def _(
     MONTHS,
     NULLABLE,
     PAYMENT_TYPES,
+    expect,
     flag_totals,
     label,
     measured,
@@ -1313,19 +1366,27 @@ def _(
         for _name in NULLABLE:
             _share = _values[_key][_name] / _trips[_key]
             if _name in FLEX_FARE_NULLS:
-                assert _share == (0 if _key[1] == 0 else 1)
+                expect(f"BQ12 coverage of {_name}, {_key[0]}, payment_type "
+                       f"{_key[1]}", 0 if _key[1] == 0 else 1, _share)
             elif _name not in _incomplete:
-                assert _share == 1
-    assert sum(_trips[key] - _values[key]["trip_duration_seconds"]
-               for key in _order) == flag_totals["dropoff_before_pickup"]
-    assert {month: sum(n for key, n in _trips.items() if key[0] == month)
-            for month in MONTHS} == trips_by_file
-    assert [_codes[month][0].get(None, 0) for month in MONTHS] == [
-        4_090_836, 2_824_068, 2_560_692]
-    assert [_codes[month][1] for month in ("2026-06", "2026-07")] == [320, 310]
-    assert set(_codes["2026-06"][0]) == {None, "A", "CC", "EH0004", "HV0003"}
-    assert set(_codes["2026-07"][0]) == set(_codes["2026-06"][0]) | {
-        "EH0010"}
+                expect(f"BQ12 coverage of {_name}, {_key[0]}, payment_type "
+                       f"{_key[1]}", 1, _share)
+    expect("BQ12 NULL trip_duration_seconds",
+           flag_totals["dropoff_before_pickup"],
+           sum(_trips[key] - _values[key]["trip_duration_seconds"]
+               for key in _order))
+    expect("BQ12 trips by source_month", trips_by_file,
+           {month: sum(n for key, n in _trips.items() if key[0] == month)
+            for month in MONTHS})
+    expect("BQ12 NULL request_source by source_month",
+           [4_090_836, 2_824_068, 2_560_692],
+           [_codes[month][0].get(None, 0) for month in MONTHS])
+    expect("BQ12 Flex Fare trips without request_source, 2026-06 and 2026-07",
+           [320, 310], [_codes[month][1] for month in ("2026-06", "2026-07")])
+    expect("BQ12 request_source values of 2026-06",
+           {None, "A", "CC", "EH0004", "HV0003"}, set(_codes["2026-06"][0]))
+    expect("BQ12 request_source values of 2026-07",
+           set(_codes["2026-06"][0]) | {"EH0010"}, set(_codes["2026-07"][0]))
     _flag_names = sorted({flag for month in MONTHS
                           for flag in measured[month]["flags"]})
     bq12 = {"trips": _trips, "values": _values,

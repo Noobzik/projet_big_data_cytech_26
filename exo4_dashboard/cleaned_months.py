@@ -10,9 +10,13 @@ with the same keys and sizes.
 
 The functions follow the reference reader of the validation guide. Marker keys
 and the partition prefix come from the requested month, never from the
-receipt. A read opens exactly the files that the receipt lists, never the
-partition directory, and runs the checks again afterwards. A missing marker
-raises ``FileNotFoundError``. Every other failure raises ``ValueError``.
+receipt. The receipt lists at least one file, each with a string key and a
+size in bytes above 0, and ``rows.accepted`` and ``cleaned.rows`` are
+integers of at least 0. A month without rows stays usable: its receipt lists
+one Parquet file with the schema and no row, and both counts are 0. A read
+opens exactly the files that the receipt lists, never the partition
+directory, and runs the checks again afterwards. A missing marker raises
+``FileNotFoundError``. Every other failure raises ``ValueError``.
 """
 
 import json
@@ -93,8 +97,9 @@ def certified(month, filesystem, bucket):
         If the summary or the receipt of the month does not exist.
     ValueError
         If the month is not written ``YYYY-MM``, if the markers describe
-        another month or partition, if the receipt lists a file twice, or if
-        another check fails.
+        another month or partition, if the receipt lists no file, a file
+        without a string key and a size above 0, or a file twice, if a row
+        count is not an integer of at least 0, or if another check fails.
     """
     _require_month(month)
     summary = _marker(filesystem, bucket, SUMMARY_KEY.format(month=month))
@@ -106,18 +111,18 @@ def certified(month, filesystem, bucket):
                 or receipt["cleaned"]["partitionKey"] != prefix):
             raise ValueError(
                 f"the markers of {month} describe another month or partition")
-        objects = receipt["cleaned"]["objects"]
-        keys = [o["key"] for o in objects]
-        if len(set(keys)) != len(keys):
-            raise ValueError(f"the receipt of {month} lists a file twice")
-        listed = {f"{bucket}/{o['key']}": o["bytes"] for o in objects}
+        listed = _listed(receipt["cleaned"], bucket, month)
+        accepted = summary["rows"]["accepted"]
+        rows = receipt["cleaned"]["rows"]
+        if not _count(accepted) or not _count(rows):
+            raise ValueError(
+                f"the row counts of {month} are not integers of at least 0")
         selector = pafs.FileSelector(
             f"{bucket}/{prefix}", allow_not_found=True, recursive=True)
         stored = {i.path: i.size
                   for i in filesystem.get_file_info(selector)
                   if i.type == pafs.FileType.File}
-        if (_inputs(summary) != _inputs(receipt)
-                or summary["rows"]["accepted"] != receipt["cleaned"]["rows"]
+        if (_inputs(summary) != _inputs(receipt) or accepted != rows
                 or stored != listed):
             raise ValueError(f"{month} is not usable")
     except (KeyError, TypeError) as error:
@@ -144,7 +149,8 @@ def read_month(month, filesystem, bucket, columns=None):
     Returns
     -------
     pyarrow.Table
-        Rows of the listed files, with the requested columns.
+        Rows of the listed files, with the requested columns. A month
+        without rows returns a table with these columns and no row.
 
     Raises
     ------
@@ -173,6 +179,28 @@ def _require_month(month):
 def _marker(filesystem, bucket, key):
     with filesystem.open_input_stream(f"{bucket}/{key}") as stream:
         return json.loads(stream.read())
+
+
+def _listed(cleaned, bucket, month):
+    objects = cleaned.get("objects")
+    if not isinstance(objects, list) or not objects:
+        raise ValueError(f"the receipt of {month} lists no file")
+    for entry in objects:
+        if (not isinstance(entry, dict)
+                or not isinstance(entry.get("key"), str)
+                or not _count(entry.get("bytes")) or entry["bytes"] == 0):
+            raise ValueError(
+                f"the receipt of {month} lists a file without a string key "
+                "and a size above 0")
+    keys = [entry["key"] for entry in objects]
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"the receipt of {month} lists a file twice")
+    return {f"{bucket}/{entry['key']}": entry["bytes"] for entry in objects}
+
+
+def _count(value):
+    return (isinstance(value, int) and not isinstance(value, bool)
+            and value >= 0)
 
 
 def _inputs(document):

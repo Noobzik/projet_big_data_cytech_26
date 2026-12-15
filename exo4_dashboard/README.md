@@ -30,7 +30,11 @@ metadata. Use Marimo for future exploratory notebooks, in `notebooks/`.
 [architecture](../docs/architecture.md#interfaces) and never writes.
 `certified(month, filesystem, bucket)` applies the
 [four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month)
-to a month written `YYYY-MM` and returns its publication receipt.
+to a month written `YYYY-MM` and returns its publication receipt. The receipt
+must list at least one file, each with a string `key` and a `bytes` size above 0,
+and `rows.accepted` and `cleaned.rows` must be integers of at least 0. A month
+without rows stays usable: its receipt lists one Parquet file with the schema and no
+row, and `read_month` returns the requested columns without a row.
 `read_month(month, filesystem, bucket, columns=None)` reads only the files that
 the receipt lists, adds `source_month` from the partition path, applies the
 checks again, and requires the same receipt. A missing marker raises
@@ -53,11 +57,21 @@ uv run --locked marimo export html notebooks/cleaned_exploration.py -o build/cle
 ```
 
 The notebook certifies the three months, reconciles their rows with recorded
-values, and profiles the business questions BQ1 to BQ12. A failed check or a
-different value stops it, and the export then fails. The
+values, and profiles the business questions BQ1 to BQ12. A failed read stops it
+with the exception of the reader. A reconciliation difference raises one
+`ValueError` that lists every difference, and no profile runs. A profile value
+that differs from its reference value raises `ValueError`. The export then ends
+with exit status 1. The
 [dashboard indicator catalog](../docs/dashboard-indicators.md) records the
 indicators that it selects and their reference values. Exported HTML stays in
 `build/`, which Git ignores.
+
+On 15 December 2026, `pytest` passed 68 tests on local files: 63 of the reader,
+3 of the notebook, and 2 of the toolchain. The export ended with exit status 0
+after 16.14 seconds, with a maximum resident set size of 1.55 GB, and with exit
+status 1 when `S3_BUCKET` named a missing bucket. The
+[verification](../docs/dashboard-indicators.md#verification) of the catalog
+records the versions and the reconciliation.
 
 ## Warehouse Access
 
@@ -113,10 +127,11 @@ between Streamlit sessions or cached.
 A query file is requested by its name, `bqNN_<topic>.sql` with lowercase
 letters, digits, and underscores, and is read from `exo3_sql_olap/queries/` at
 the repository root, whatever the working directory. Another name, a path, or a
-repeated name raises `ValueError` before any connection, and tests pass another
-`directory`. The M4.4 files name the schema `dw` in their text, so a read
-that requests query files while `PG_SCHEMA` is not `dw` also raises
-`ValueError` before any connection, whether the `Warehouse` comes from
+repeated name raises `ValueError` before any connection. Tests pass another
+`directory`, except one that runs the twelve M4.4 files of the default directory
+on the recorded fake connection. The M4.4 files name the schema `dw` in their
+text, so a read that requests query files while `PG_SCHEMA` is not `dw` also
+raises `ValueError` before any connection, whether the `Warehouse` comes from
 `from_environment()` or is built directly. A read without query files
 certifies the months of `PG_SCHEMA`, which it quotes as an identifier.
 
@@ -200,7 +215,13 @@ uv run --locked pytest -m live
 
 They read `nyc_taxi` and RustFS through the access, and fail when a setting or
 a service is missing. They check the trips of the three months, that no trip
-misses a required date key, the isolation level, the read-only transaction and
-session, and the application name, and that a `DELETE`, two statements, a
-`COMMIT`, and a file without statement are refused. The `DELETE` has the
-condition `false`, so it would remove no row even without the read-only guard.
+misses a required date key, that the twelve M4.4 files of the default directory
+run in one certified snapshot with the totals of `bq01` and `bq12`, the
+isolation level, the read-only transaction and session, and the application
+name, and that a `DELETE`, two statements, a `COMMIT`, and a file without
+statement are refused. The `DELETE` has the condition `false`, so it would
+remove no row even without the read-only guard.
+
+On 15 December 2026, `uv run --locked pytest` passed 158 tests and deselected
+the 8 live tests, which then passed with `-m live`. The read of the twelve M4.4
+files took about 64 seconds.
