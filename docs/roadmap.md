@@ -213,9 +213,10 @@ on **14 December 2026**, connects a Streamlit page to `dw` with psycopg 3, throu
 read-only session, certifies every month of `TAXI_MONTHS` with the first statement of one
 `REPEATABLE READ, READ ONLY` transaction, runs the query files in the same snapshot, and requires
 the same validation summaries afterwards. On `nyc_taxi`, it certified **4,090,836**, **3,837,248**,
-and **3,530,109** trips, none without a date key, in about 1.4 seconds, and refused a `DELETE`.
-Through the same access, the M4.4 files `bq01` and `bq12` returned 11,458,125 trips with a date
-key and 68 without, and 271 flagged trips. M5.3 waits for M4.4.
+and **3,530,109** trips, none missing a required date key, in about 1.4 seconds, and refused a
+`DELETE`. Through the same access, the M4.4 files `bq01` and `bq12` returned 11,458,125 trips
+with a date key and 68 without, whose pickup date is outside the calendar, and 271 flagged trips.
+M5.3 waits for M4.4.
 
 ### M6. Fare Prediction — Exercise 5
 

@@ -61,7 +61,7 @@ indicators that it selects and their reference values. Exported HTML stays in
 
 ## Warehouse Access
 
-[![M5.2 workflow. The environment gives the PG settings, PG_SCHEMA dw, the three TAXI_MONTHS, and the S3 settings through cleaned_months, with PG_PASSWORD required and never shown. warehouse_access.py reads the validation summaries of each month, then, in one short read-only session, runs BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY, certifies the trips and missing date keys of every source_month of dw.fact_trip with its first statement, runs each M4.4 query file, bq01 to bq12, as one prepared SELECT, ends with ROLLBACK, and requires the same summary bytes. dashboard.py shows the certified months or st.error alone, and the M5.3 dashboard reuses the Reading. Offline tests use a recorded fake connection, and live tests run on nyc_taxi.](../docs/diagrams/m5-2-dashboard-connection.svg)](../docs/diagrams/m5-2-dashboard-connection.svg)
+[![M5.2 workflow. The environment gives the PG settings, PG_SCHEMA dw, the three TAXI_MONTHS, and the S3 settings through cleaned_months, with PG_PASSWORD required and never shown. warehouse_access.py refuses query files unless PG_SCHEMA is dw, reads the validation summaries of each month, then, in one short read-only session, runs BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY, certifies the trips and missing required date keys of every source_month of dw.fact_trip with its first statement, prepares each trusted M4.4 query file, bq01 to bq12, as one statement, where PostgreSQL refuses several statements and every write and the reader rejects a result other than SELECT after it ran, ends with ROLLBACK, and requires the same summary bytes. dashboard.py shows the certified months, or st.error without the details of a database or storage error, and the M5.3 dashboard reuses the Reading. Offline tests use a recorded fake connection, and live tests run on nyc_taxi.](../docs/diagrams/m5-2-dashboard-connection.svg)](../docs/diagrams/m5-2-dashboard-connection.svg)
 
 [Editable Excalidraw source](../docs/diagrams/m5-2-dashboard-connection.excalidraw).
 
@@ -88,21 +88,24 @@ read every row of `dw.fact_trip`:
     `default_transaction_read_only=on`, then runs
     `BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY`.
 3. Its first statement counts, for each `source_month` of `dw.fact_trip`, the
-    trips and the trips without the key of a date that `dw.dim_date` holds,
-    with the predicate of the load check. PostgreSQL takes the snapshot of the
-    transaction at this statement.
+    trips and the trips missing a required date key, whose pickup date
+    `dw.dim_date` holds but whose `pickup_date_key` is NULL, with the
+    predicate of the load check. A trip whose pickup date is outside the
+    calendar has no date key and is not counted. PostgreSQL takes the snapshot
+    of the transaction at this statement.
 4. The months of the table must be exactly the months of `TAXI_MONTHS`. Each
     month must hold the `rows.accepted` trips of its summary, none of them
-    without its date key.
+    missing a required date key.
 5. The requested query files run in the same transaction, which then ends with
     `ROLLBACK`.
 6. The summaries are read again and must hold the same bytes, `completedAt`
     included. Otherwise every result is discarded.
 
 The result is a `Reading`. Its `months` hold one `CertifiedMonth` per month,
-with `accepted`, `trips`, `trips_without_date_key`, and `completed_at`, the
-`completedAt` of the summary. Its `results` map each query file to a
-`QueryResult` with the column names and the rows that psycopg returns:
+with `accepted`, `trips`, `trips_without_date_key`, the trips missing a
+required date key, and `completed_at`, the `completedAt` of the summary. Its
+`results` map each query file to a `QueryResult` with the column names and the
+rows that psycopg returns:
 `numeric` values stay `decimal.Decimal` and dates stay `datetime.date`, without
 rounding. Each read opens and closes its own connection. No connection is shared
 between Streamlit sessions or cached.
@@ -111,27 +114,46 @@ A query file is requested by its name, `bqNN_<topic>.sql` with lowercase
 letters, digits, and underscores, and is read from `exo3_sql_olap/queries/` at
 the repository root, whatever the working directory. Another name, a path, or a
 repeated name raises `ValueError` before any connection, and tests pass another
-`directory`. Without parameters, psycopg 3 sends a text that holds several
-statements as one query and runs all of them, so each file runs as a prepared
-statement, which PostgreSQL refuses to create from more than one statement.
-Its command tag must also be `SELECT`, so a file that holds `COMMIT`, another
-command, or no statement fails. The transaction and the session refuse every
-write. The M4.4 files name the schema `dw` in their text, so they do not
-support another `PG_SCHEMA`. The certification quotes `PG_SCHEMA` as an
-identifier.
+`directory`. The M4.4 files name the schema `dw` in their text, so a read
+that requests query files while `PG_SCHEMA` is not `dw` also raises
+`ValueError` before any connection, whether the `Warehouse` comes from
+`from_environment()` or is built directly. A read without query files
+certifies the months of `PG_SCHEMA`, which it quotes as an identifier.
 
-A missing summary or query file raises `FileNotFoundError`, and the database
-raises `psycopg.Error`, such as `psycopg.errors.ReadOnlySqlTransaction` for a
-write. Every other failure raises `ValueError`, with one message per cause:
+The query files are trusted inputs: the reviewed files of M4.4 in the
+repository. The read guards against a mistake in them, not against hostile
+SQL, with two kinds of checks:
+
+- PostgreSQL refuses some statements before or while it runs them. Without
+    parameters, psycopg 3 sends a text that holds several statements as one
+    query and runs all of them, so each file runs as a prepared statement, and
+    PostgreSQL refuses to prepare more than one statement. The transaction and
+    the session are read-only, so PostgreSQL refuses every write, such as an
+    `INSERT`, a `DELETE`, or a `CREATE`, also from a function that a
+    `SELECT` calls, and raises `psycopg.errors.ReadOnlySqlTransaction`.
+- The reader checks each result after PostgreSQL has executed the statement:
+    the statement must return columns with the command tag `SELECT`. A
+    `COMMIT`, a `SET`, an `EXPLAIN`, or a file without statement fails this
+    check, but PostgreSQL has already executed it, and a `COMMIT` has already
+    ended the transaction. The reader then raises `ValueError`, runs no other
+    statement, discards every result, and closes the connection.
+
+A missing summary or query file raises `FileNotFoundError`. Another failure of
+the data lake, such as an unreachable endpoint or refused credentials, raises
+the `OSError` of PyArrow, whose message can name the endpoint, the bucket, and
+the key. The database raises `psycopg.Error`, such as
+`psycopg.errors.ReadOnlySqlTransaction` for a write. Every other failure raises
+`ValueError`, with one message per cause:
 
 | Cause | Remedy in the message |
 |---|---|
 | `dw.fact_trip` holds rows of a month that `TAXI_MONTHS` does not list | List every loaded month in `TAXI_MONTHS` |
 | `dw.fact_trip` holds no row of a configured month | Replay the month with `--load-warehouse` |
 | The rows of a month differ from `rows.accepted` of its summary | Replay the month with `--load-warehouse` |
-| Rows of a month lack the key of a date that `dw.dim_date` holds | Replay the month with `--load-warehouse` |
+| Rows of a month miss a required date key: `dw.dim_date` holds their pickup date | Replay the month with `--load-warehouse` |
 | A summary is incomplete or describes another month | None |
-| A query file is not one `SELECT` statement | None |
+| Query files are requested while `PG_SCHEMA` is not `dw` | Run them with `PG_SCHEMA` `dw` |
+| A query file ran a statement other than one `SELECT`, which PostgreSQL has already executed | None |
 | A summary changed during the read | None, and the results are discarded |
 
 ## Running the Dashboard
@@ -152,9 +174,14 @@ Streamlit sends usage statistics when a browser opens the page, unless the
 command adds `--browser.gatherUsageStats false`.
 
 The page, at <http://localhost:8501>, shows for each month `rows.accepted` of
-its summary, its trips in the warehouse, its trips without their date key, the
-completion time of its summary, and its status, once every month is certified.
-Otherwise it shows only the cause of the failure. It runs the certification and
+its summary, its trips in the warehouse, its trips missing a required date key,
+the completion time of its summary, and its status, once every month is
+certified. A note below the table says that a trip whose pickup date is outside
+the calendar has no date key and is not counted. Otherwise the page shows only
+the cause of the failure: the message of a failed check or setting, or, for a
+database or storage error, its class and the settings to check, because the
+messages of psycopg and PyArrow can name the host, the user, the endpoint, the
+bucket, or a key. It runs the certification and
 no query file. Streamlit runs the page again at each interaction and reload, and
 each run reads the three summaries twice and counts the rows of `dw.fact_trip`
 once, which took about 1.4 seconds on the measured machine.
@@ -172,8 +199,8 @@ uv run --locked pytest -m live
 ```
 
 They read `nyc_taxi` and RustFS through the access, and fail when a setting or
-a service is missing. They check the trips of the three months, the absence of
-trips without their date key, the isolation level, the read-only transaction and
+a service is missing. They check the trips of the three months, that no trip
+misses a required date key, the isolation level, the read-only transaction and
 session, and the application name, and that a `DELETE`, two statements, a
 `COMMIT`, and a file without statement are refused. The `DELETE` has the
 condition `false`, so it would remove no row even without the read-only guard.
