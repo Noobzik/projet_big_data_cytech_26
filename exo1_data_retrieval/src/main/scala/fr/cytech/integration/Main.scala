@@ -1,8 +1,7 @@
 package fr.cytech.integration
 
 import java.io.{FileNotFoundException, IOException, InputStream}
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
+import java.net.{HttpURLConnection, URI}
 import java.nio.file.{Files, Path => JPath, Paths, StandardCopyOption}
 import java.time.{Duration, YearMonth}
 
@@ -13,6 +12,13 @@ import org.apache.hadoop.fs.{FileSystem, Path}
 import org.apache.hadoop.io.IOUtils
 import org.apache.spark.SparkConf
 import org.apache.spark.sql.SparkSession
+
+/** Timeouts HTTP : connexion, puis chaque lecture du flux. */
+final case class HttpTimeouts(connect: Duration, read: Duration)
+
+object HttpTimeouts {
+  val Default: HttpTimeouts = HttpTimeouts(Duration.ofSeconds(30), Duration.ofSeconds(60))
+}
 
 /**
  * Exo 1 : collecte des fichiers mensuels des taxis jaunes vers le Data Lake RustFS.
@@ -25,11 +31,6 @@ import org.apache.spark.sql.SparkSession
 object Main {
 
   private val Usage = "Usage : run <local|upload|direct> <AAAA-MM>, par exemple : run direct 2025-01"
-
-  private val http: HttpClient = HttpClient.newBuilder()
-    .followRedirects(HttpClient.Redirect.NORMAL)
-    .connectTimeout(Duration.ofSeconds(30))
-    .build()
 
   def main(args: Array[String]): Unit = {
     val result = for {
@@ -65,7 +66,7 @@ object Main {
     Files.createDirectories(target.getParent)
     val tmp = target.resolveSibling(target.getFileName.toString + PartSuffix)
     try {
-      val in = openRemote(month)
+      val in = openRemote(Sources.url(month))
       try Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING)
       finally in.close()
       Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
@@ -93,7 +94,7 @@ object Main {
   def downloadToLake(spark: SparkSession, month: YearMonth, config: Config): Unit = {
     val target = new Path(Sources.rawPath(config.bucket, month))
     val fs: FileSystem = target.getFileSystem(spark.sparkContext.hadoopConfiguration)
-    val size = writeAtomically(fs, target, openRemote(month))
+    val size = writeAtomically(fs, target, openRemote(Sources.url(month)))
     println(s"Écrit directement : ${Sources.url(month)} -> $target (${size / 1024 / 1024} Mo)")
   }
 
@@ -119,20 +120,34 @@ object Main {
     }
   }
 
-  /** Ouvre le flux du fichier distant ; un mois non publié renvoie 403 ou 404 chez la TLC. */
-  private def openRemote(month: YearMonth): InputStream = {
-    val request = HttpRequest.newBuilder(URI.create(Sources.url(month)))
-      .header("User-Agent", "cytech-bigdata-student/1.0")
-      .GET()
-      .build()
-    val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
-    response.statusCode() match {
-      case 200 => response.body()
-      case code =>
-        response.body().close()
-        throw new FileNotFoundException(
-          s"Fichier indisponible pour $month (HTTP $code) : ${Sources.url(month)}. Le mois n'est peut-être pas encore publié.")
+  /**
+   * Ouvre le flux du fichier distant. Le timeout de lecture vaut pour chaque lecture, y compris en plein
+   * téléchargement : une connexion bloquée finit en erreur. Un mois non publié renvoie 403 chez la TLC.
+   */
+  private[integration] def openRemote(url: String, timeouts: HttpTimeouts = HttpTimeouts.Default): InputStream = {
+    val connection = URI.create(url).toURL.openConnection().asInstanceOf[HttpURLConnection]
+    connection.setConnectTimeout(timeouts.connect.toMillis.toInt)
+    connection.setReadTimeout(timeouts.read.toMillis.toInt)
+    connection.setInstanceFollowRedirects(true)
+    connection.setRequestProperty("User-Agent", "cytech-bigdata-student/1.0")
+    val code =
+      try connection.getResponseCode
+      catch {
+        case NonFatal(e) =>
+          connection.disconnect()
+          throw e
+      }
+    if (code == HttpURLConnection.HTTP_OK) connection.getInputStream
+    else {
+      Option(connection.getErrorStream).foreach(_.close())
+      connection.disconnect()
+      throw new FileNotFoundException(s"$url : ${describeStatus(code)}")
     }
+  }
+
+  def describeStatus(code: Int): String = code match {
+    case HttpURLConnection.HTTP_FORBIDDEN => "HTTP 403 (mois probablement pas encore publié par la TLC)"
+    case other => s"HTTP $other"
   }
 
   /** Session Spark configurée pour RustFS. Le master n'est fixé qu'en l'absence de spark-submit. */
