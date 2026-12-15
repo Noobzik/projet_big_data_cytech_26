@@ -32,8 +32,9 @@ on 10 December 2026, on the host and on the Spark cluster.
 M4.4 answers the twelve business questions with read-only SQL queries, verified on the
 loaded warehouse on 11 December 2026. M4 is complete.
 M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
-with certified, read-only reads. It was verified on 15 December 2026. M5.3 and M6.1 are ready
-to start.
+with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows the indicators
+with charts and filters from one certified read, verified on 15 December 2026. M5 is complete,
+and M6.1 is ready to start.
 
 ## Project Structure
 

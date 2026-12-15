@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 15 December 2026, M5.3 and M6.1 are ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1, and M5.2. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 15 December 2026, M6.1 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, and M5.1 to M5.3. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,7 +14,7 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **15 December 2026**, **M1, M2, M4, and tasks M3.1 to M3.3, M5.1, and M5.2 are complete**. M2 covers
+As of **15 December 2026**, **M1, M2, M4, M5, and tasks M3.1 to M3.3 are complete**. M2 covers
 source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
@@ -22,9 +22,10 @@ M4.1 defines the business questions and the dimensional model of the warehouse, 
 creates its tables and reference data in PostgreSQL, M4.3 loads the accepted rows into
 its fact table, and M4.4 answers the twelve business questions with read-only queries.
 M4 covers tasks M4.1 to M4.4.
-M5.1 selects the dashboard indicators from the cleaned Parquet, and M5.2 connects the
-dashboard to the warehouse with certified, read-only reads.
-**M5.3 and M6.1 are ready to start** because their prerequisites are complete.
+M5.1 selects the dashboard indicators from the cleaned Parquet, M5.2 connects the
+dashboard to the warehouse with certified, read-only reads, and M5.3 shows the indicators
+with charts and filters. M5 covers tasks M5.1 to M5.3.
+**M6.1 is ready to start** because its prerequisites are complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -228,7 +229,16 @@ and **3,530,109** trips, none missing a required date key, in about 1.4 seconds,
 64 seconds. `bq01` returned 11,458,125 trips with a date key and 68 without, whose pickup date
 is outside the calendar, and `bq12` returned 271 flagged trips.
 
-**M5.3 is ready to start**. M5.1, M5.2, and M4.4 are complete.
+**M5.3 is complete.** The [charts and filters](../exo4_dashboard/README.md#charts-and-filters),
+verified on **15 December 2026**, show the indicators K01 to K22 of the catalog in nine tabs, from
+one certified read of the twelve M4.4 files, with seven global filters that select returned rows
+and recompute no measure. The page keeps the read under the cache rule
+[D20](architecture.md#decisions) and reads again when a summary or a query file changes. On
+`nyc_taxi`, the first load took **65.807 seconds**, and a filter change took between **0.549 and
+0.606 seconds** without a new read. The live tests matched the reference values of the catalog
+and the expected results of M4.4: **4,090,823**, **3,837,239**, and **3,530,063** trips per pickup
+month with 68 without a date key, and **4,090,836**, **3,837,248**, and **3,530,109** trips per
+source file. Offline, **273 tests** passed, and **32 live tests** passed with `-m live`.
 
 ### M6. Fare Prediction — Exercise 5
 
