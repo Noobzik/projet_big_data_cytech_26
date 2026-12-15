@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Dashboard and exploratory notebooks for NYC taxi data."
 readme = "README.md"
 requires-python = ">=3.14.7,<3.15"
-dependencies = []
+dependencies = [
+    "pyarrow==26.0.1",
+]
 
 [dependency-groups]
 dev = [
@@ -20,4 +22,8 @@ required-version = "==0.12.17"
 python-preference = "only-managed"
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.marimo.runtime]
+pythonpath = ["."]

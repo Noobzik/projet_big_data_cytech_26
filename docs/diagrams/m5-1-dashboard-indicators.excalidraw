@@ -1,0 +1,1283 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [
+    {
+      "type": "text",
+      "id": "title",
+      "x": 687.5,
+      "y": 0,
+      "width": 448,
+      "height": 40,
+      "text": "M5.1 dashboard indicators",
+      "originalText": "M5.1 dashboard indicators",
+      "fontSize": 32,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "x": 423.18,
+      "y": 48,
+      "width": 976.64,
+      "height": 20,
+      "text": "Certified reads of the cleaned months, profiles of BQ1 to BQ12, and the indicator catalog that M5.3 builds on",
+      "originalText": "Certified reads of the cleaned months, profiles of BQ1 to BQ12, and the indicator catalog that M5.3 builds on",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "months",
+      "x": 20,
+      "y": 110,
+      "width": 476,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-months"
+      ],
+      "boundElements": [
+        {
+          "id": "months--reader",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "months-title",
+      "x": 101.2,
+      "y": 126,
+      "width": 313.6,
+      "height": 25,
+      "text": "Cleaned months, interface I9",
+      "originalText": "Cleaned months, interface I9",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-months"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "months-body",
+      "x": 38,
+      "y": 161,
+      "width": 403.2,
+      "height": 80,
+      "text": "2026-05, 2026-06, and 2026-07 of M3.3\nsummary.json and publication.json\nListed files, as many as the publication run\nwrote: 4 per month, 11,458,193 accepted trips",
+      "originalText": "2026-05, 2026-06, and 2026-07 of M3.3\nsummary.json and publication.json\nListed files, as many as the publication run\nwrote: 4 per month, 11,458,193 accepted trips",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-months"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "rules",
+      "x": 656,
+      "y": 110,
+      "width": 565,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-rules"
+      ],
+      "boundElements": [
+        {
+          "id": "rules--notebook",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "rules-title",
+      "x": 798.5,
+      "y": 126,
+      "width": 280,
+      "height": 25,
+      "text": "Recorded rules and values",
+      "originalText": "Recorded rules and values",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-rules"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "rules-body",
+      "x": 674,
+      "y": 161,
+      "width": 412.16,
+      "height": 80,
+      "text": "BQ1 to BQ12, grouping rules, and join policy\nof docs/dimensional-model.md\nExpected values of the contract, the receipts,\nthe M4.3 load, and the M4.4 results",
+      "originalText": "BQ1 to BQ12, grouping rules, and join policy\nof docs/dimensional-model.md\nExpected values of the contract, the receipts,\nthe M4.3 load, and the M4.4 results",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-rules"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "files",
+      "x": 1381,
+      "y": 110,
+      "width": 422,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-files"
+      ],
+      "boundElements": [
+        {
+          "id": "files--catalog",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "files-title",
+      "x": 1407.2,
+      "y": 126,
+      "width": 369.6,
+      "height": 25,
+      "text": "Query files of M4.4, interface I8",
+      "originalText": "Query files of M4.4, interface I8",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-files"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "files-body",
+      "x": 1399,
+      "y": 161,
+      "width": 349.44,
+      "height": 60,
+      "text": "bq01 to bq12, one per business question\nRead-only rows of schema dw\nNo parameter, fixed output columns",
+      "originalText": "bq01 to bq12, one per business question\nRead-only rows of schema dw\nNo parameter, fixed output columns",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-files"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "reader",
+      "x": 20,
+      "y": 370,
+      "width": 476,
+      "height": 171,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-reader"
+      ],
+      "boundElements": [
+        {
+          "id": "months--reader",
+          "type": "arrow"
+        },
+        {
+          "id": "reader--notebook",
+          "type": "arrow"
+        },
+        {
+          "id": "tests--reader",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "reader-title",
+      "x": 78.8,
+      "y": 386,
+      "width": 358.4,
+      "height": 25,
+      "text": "exo4_dashboard/cleaned_months.py",
+      "originalText": "exo4_dashboard/cleaned_months.py",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-reader"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "reader-body",
+      "x": 38,
+      "y": 421,
+      "width": 439.04,
+      "height": 100,
+      "text": "certified(month, filesystem, bucket)\nread_month(month, filesystem, bucket, columns)\nFour reader checks before and after each read\nReads only the files that the receipt lists\nFails closed with FileNotFoundError or ValueError",
+      "originalText": "certified(month, filesystem, bucket)\nread_month(month, filesystem, bucket, columns)\nFour reader checks before and after each read\nReads only the files that the receipt lists\nFails closed with FileNotFoundError or ValueError",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-reader"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "notebook",
+      "x": 656,
+      "y": 370,
+      "width": 565,
+      "height": 171,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-notebook"
+      ],
+      "boundElements": [
+        {
+          "id": "rules--notebook",
+          "type": "arrow"
+        },
+        {
+          "id": "reader--notebook",
+          "type": "arrow"
+        },
+        {
+          "id": "notebook--catalog",
+          "type": "arrow"
+        },
+        {
+          "id": "export--notebook",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "notebook-title",
+      "x": 759.3,
+      "y": 386,
+      "width": 358.4,
+      "height": 25,
+      "text": "notebooks/cleaned_exploration.py",
+      "originalText": "notebooks/cleaned_exploration.py",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-notebook"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "notebook-body",
+      "x": 674,
+      "y": 421,
+      "width": 528.64,
+      "height": 100,
+      "text": "Certifies the three months, then requires the same receipt\n32 reconciliation checks: exact counts, amounts to the cent\nOne section per question, with only the columns it needs\nWrites nothing and reads no warehouse table\nReference values of the 22 indicators",
+      "originalText": "Certifies the three months, then requires the same receipt\n32 reconciliation checks: exact counts, amounts to the cent\nOne section per question, with only the columns it needs\nWrites nothing and reads no warehouse table\nReference values of the 22 indicators",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-notebook"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "catalog",
+      "x": 1381,
+      "y": 370,
+      "width": 422,
+      "height": 171,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#ffd8a8",
+      "fillStyle": "solid",
+      "strokeColor": "#9c4600",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-catalog"
+      ],
+      "boundElements": [
+        {
+          "id": "files--catalog",
+          "type": "arrow"
+        },
+        {
+          "id": "notebook--catalog",
+          "type": "arrow"
+        },
+        {
+          "id": "catalog--dashboard",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "catalog-title",
+      "x": 1435.2,
+      "y": 386,
+      "width": 313.6,
+      "height": 25,
+      "text": "docs/dashboard-indicators.md",
+      "originalText": "docs/dashboard-indicators.md",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-catalog"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "catalog-body",
+      "x": 1399,
+      "y": 421,
+      "width": 358.4,
+      "height": 100,
+      "text": "22 indicators, K01 to K22\nDefinition, grain, filters, and label\nChart family, query file, output columns\nReference value measured in the notebook\nRejected indicators and open points",
+      "originalText": "22 indicators, K01 to K22\nDefinition, grain, filters, and label\nChart family, query file, output columns\nReference value measured in the notebook\nRejected indicators and open points",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-catalog"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "tests",
+      "x": 20,
+      "y": 650,
+      "width": 476,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-tests"
+      ],
+      "boundElements": [
+        {
+          "id": "tests--reader",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "tests-title",
+      "x": 101.2,
+      "y": 666,
+      "width": 313.6,
+      "height": 25,
+      "text": "tests/test_cleaned_months.py",
+      "originalText": "tests/test_cleaned_months.py",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-tests"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "tests-body",
+      "x": 38,
+      "y": 701,
+      "width": 394.24,
+      "height": 80,
+      "text": "63 cases on local files, no network\nMissing, duplicated, extra, or changed files\nEmpty or malformed file lists and row counts\nMarkers of another month, invalid months",
+      "originalText": "63 cases on local files, no network\nMissing, duplicated, extra, or changed files\nEmpty or malformed file lists and row counts\nMarkers of another month, invalid months",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-tests"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "export",
+      "x": 656,
+      "y": 650,
+      "width": 565,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-export"
+      ],
+      "boundElements": [
+        {
+          "id": "export--notebook",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "export-title",
+      "x": 787.3,
+      "y": 666,
+      "width": 302.4,
+      "height": 25,
+      "text": "HTML export of the notebook",
+      "originalText": "HTML export of the notebook",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-export"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "export-body",
+      "x": 674,
+      "y": 701,
+      "width": 448,
+      "height": 80,
+      "text": "Runs every cell against RustFS, exits 1 on failure\nA reconciliation difference raises one ValueError\nlisting every difference, and no profile runs\nOutput in build/, ignored by Git",
+      "originalText": "Runs every cell against RustFS, exits 1 on failure\nA reconciliation difference raises one ValueError\nlisting every difference, and no profile runs\nOutput in build/, ignored by Git",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-export"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "dashboard",
+      "x": 1381,
+      "y": 650,
+      "width": 422,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#e9ecef",
+      "fillStyle": "solid",
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-dashboard"
+      ],
+      "boundElements": [
+        {
+          "id": "catalog--dashboard",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "dashboard-title",
+      "x": 1513.6,
+      "y": 666,
+      "width": 156.8,
+      "height": 25,
+      "text": "M5.3 dashboard",
+      "originalText": "M5.3 dashboard",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-dashboard"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "dashboard-body",
+      "x": 1399,
+      "y": 701,
+      "width": 385.28,
+      "height": 80,
+      "text": "Connection and month check of M5.2\nRuns the query files and selects their rows\nShows each indicator with its label\nCompares the reference values",
+      "originalText": "Connection and month check of M5.2\nRuns the query files and selects their rows\nShows each indicator with its label\nCompares the reference values",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-dashboard"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "months--reader",
+      "x": 258,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "months",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "reader",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "months--reader-label",
+      "x": 270,
+      "y": 306,
+      "width": 215.04,
+      "height": 20,
+      "text": "markers and listed files",
+      "originalText": "markers and listed files",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "rules--notebook",
+      "x": 939,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "rules",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "notebook",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "rules--notebook-label",
+      "x": 951,
+      "y": 306,
+      "width": 259.84,
+      "height": 20,
+      "text": "questions and expected values",
+      "originalText": "questions and expected values",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "files--catalog",
+      "x": 1592,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "files",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "catalog",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "files--catalog-label",
+      "x": 1604,
+      "y": 306,
+      "width": 215.04,
+      "height": 20,
+      "text": "files and output columns",
+      "originalText": "files and output columns",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "reader--notebook",
+      "x": 500,
+      "y": 430,
+      "width": 152,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          152,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "reader",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "notebook",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "reader--notebook-label",
+      "x": 504.32,
+      "y": 404,
+      "width": 143.36,
+      "height": 20,
+      "text": "certified tables",
+      "originalText": "certified tables",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "notebook--catalog",
+      "x": 1225,
+      "y": 430,
+      "width": 152,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          152,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "notebook",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "catalog",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "notebook--catalog-label",
+      "x": 1229.32,
+      "y": 404,
+      "width": 143.36,
+      "height": 20,
+      "text": "reference values",
+      "originalText": "reference values",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "catalog--dashboard",
+      "x": 1592,
+      "y": 545,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "catalog",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "dashboard",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "catalog--dashboard-label",
+      "x": 1604,
+      "y": 586,
+      "width": 170.24,
+      "height": 20,
+      "text": "indicators to build",
+      "originalText": "indicators to build",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "tests--reader",
+      "x": 258,
+      "y": 646,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "dashed",
+      "strokeWidth": 1.5,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "tests",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "reader",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "tests--reader-label",
+      "x": 270,
+      "y": 586,
+      "width": 143.36,
+      "height": 20,
+      "text": "tests each check",
+      "originalText": "tests each check",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "export--notebook",
+      "x": 939,
+      "y": 646,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "dashed",
+      "strokeWidth": 1.5,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "export",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "notebook",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "export--notebook-label",
+      "x": 951,
+      "y": 586,
+      "width": 134.4,
+      "height": 20,
+      "text": "runs every cell",
+      "originalText": "runs every cell",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "line",
+      "id": "legend-rule",
+      "x": 0,
+      "y": 841,
+      "width": 1823,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1823,
+          0
+        ]
+      ],
+      "strokeColor": "#adb5bd",
+      "strokeWidth": 1,
+      "roughness": 1
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-input-swatch",
+      "x": 20,
+      "y": 865,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-input-text",
+      "x": 62,
+      "y": 865,
+      "width": 349.44,
+      "height": 20,
+      "text": "Input certified or recorded before M5.1",
+      "originalText": "Input certified or recorded before M5.1",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-script-swatch",
+      "x": 640,
+      "y": 865,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-script-text",
+      "x": 682,
+      "y": 865,
+      "width": 268.8,
+      "height": 20,
+      "text": "Code of M5.1 in exo4_dashboard",
+      "originalText": "Code of M5.1 in exo4_dashboard",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-service-swatch",
+      "x": 1200,
+      "y": 865,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#e9ecef",
+      "fillStyle": "solid",
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-service-text",
+      "x": 1242,
+      "y": 865,
+      "width": 206.08,
+      "height": 20,
+      "text": "Consumer of the catalog",
+      "originalText": "Consumer of the catalog",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-result-swatch",
+      "x": 20,
+      "y": 901,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#ffd8a8",
+      "fillStyle": "solid",
+      "strokeColor": "#9c4600",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-result-text",
+      "x": 62,
+      "y": 901,
+      "width": 224,
+      "height": 20,
+      "text": "Indicator catalog of M5.1",
+      "originalText": "Indicator catalog of M5.1",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-test-swatch",
+      "x": 640,
+      "y": 901,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-test-text",
+      "x": 682,
+      "y": 901,
+      "width": 250.88,
+      "height": 20,
+      "text": "Test or run of the M5.1 code",
+      "originalText": "Test or run of the M5.1 code",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "text",
+      "id": "legend-arrows",
+      "x": 20,
+      "y": 945,
+      "width": 1120,
+      "height": 40,
+      "text": "Solid arrows show what each part reads or produces. Dashed arrows show what the checks run.\nNothing in M5.1 writes to RustFS or reads PostgreSQL. The dashboard of M5.3 reads the warehouse only through the query files.",
+      "originalText": "Solid arrows show what each part reads or produces. Dashed arrows show what the checks run.\nNothing in M5.1 writes to RustFS or reads PostgreSQL. The dashboard of M5.3 reads the warehouse only through the query files.",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#ffffff"
+  },
+  "files": {}
+}
