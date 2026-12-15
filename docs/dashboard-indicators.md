@@ -196,8 +196,10 @@ as returned, so the stack of a month reaches 1 only without this filter.
 - **Zone geometry.** The map of K04 needs the boundary of each geographic zone. The references of
   [D10](architecture.md#decisions) hold the dictionary and the zone lookup, without geometry. M5.3
   chooses a source of zone boundaries, or shows K04 as bars of the zones ranked by trips.
+  Resolved by M5.3: K04 shows bars of the geographic zones ranked by trips ([D21](architecture.md#decisions)).
 - **Indicators outside a filter.** M5.3 decides how an indicator that a global filter does not
   reach shows it, for example with a label or a disabled control.
+  Resolved by M5.3: each indicator states in a note which filters reach it ([D22](architecture.md#decisions)).
 - **Values without a reference here.** The notebook does not profile `total_amount` or
   `fare_amount` against pickup time, zones, or passenger count, and it does not read the zone
   lookup. The mean `total_amount` of K07 to K09, the amounts per hour and per borough of K12, the
@@ -207,8 +209,10 @@ as returned, so the stack of a month reaches 1 only without this filter.
   [expected results](../exo3_sql_olap/README.md#expected-results) of M4.4. A derived value is
   checked through the operation that it states. A value that only the notebook measures is not
   compared with a query row.
+  Resolved by M5.3: the live tests compare only returned and derived values ([D23](architecture.md#decisions)).
 - **Query files.** The links, groupings, and output columns above match the merged M4.4 query
   files on 15 December 2026. M5.3 starts after M5.2 is complete, and checks them again then.
+  Resolved by M5.3: checked again on 15 December 2026 by the tests and by each read ([D23](architecture.md#decisions)).
 
 ## What M5.1 Does Not Decide
 
