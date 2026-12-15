@@ -49,7 +49,20 @@ Depuis `exo1_data_retrieval/`, avec les variables du `.env` chargées (`set -a; 
 sbt "run local 2025-01"    # télécharge le mois dans data/raw
 sbt "run upload 2025-01"   # envoie data/raw/... vers s3a://datalake/nyc_raw/
 sbt "run direct 2025-01"   # télécharge directement vers RustFS, sans passer par le disque
+sbt "run direct --from 2024-10 --to 2025-03"   # plage de mois, bornes incluses (valable pour les trois modes)
 ```
+
+Un mois en échec (pas encore publié, réseau coupé) est signalé et n'arrête pas les suivants ; un bilan final liste les mois réussis et échoués.
+Une connexion bloquée échoue au bout de 30 s (connexion) ou 60 s sans données (lecture).
+Le mode direct écrit d'abord `yellow_tripdata_AAAA-MM.parquet.part`, puis le renomme une fois complet : un fichier tronqué n'est jamais exposé, et un fichier existant du même mois reste intact si le téléchargement échoue.
+
+| Code de sortie | Signification |
+|---|---|
+| 0 | tous les mois ont réussi |
+| 1 | au moins un mois a échoué (voir le bilan) |
+| 2 | erreur d'usage ou de configuration : arguments invalides, variable du `.env` manquante, démarrage de Spark impossible |
+
+Avec `sbt "run ..."`, sbt sort toujours avec 1 en cas d'échec : le code du programme s'affiche dans la ligne `nonzero exit code returned from runner: N`. Pour l'obtenir dans `$?`, lancer la JVM directement avec `java -cp "$(sbt -batch -error 'export Runtime/fullClasspath' | tail -1)" fr.cytech.integration.Main ...`, avec les options `--add-exports`/`--add-opens` de `build.sbt`.
 
 ## Modalités de rendu
 
