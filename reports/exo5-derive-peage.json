@@ -1,0 +1,193 @@
+{
+  "reference_months": [
+    "2024-10",
+    "2024-11",
+    "2024-12"
+  ],
+  "current_months": [
+    "2025-01",
+    "2025-02",
+    "2025-03"
+  ],
+  "n_reference": 214108,
+  "n_current": 207827,
+  "fraction": 0.02,
+  "share_drifted": 0.12,
+  "columns": [
+    {
+      "column": "cbd_congestion_fee",
+      "method": "Jensen-Shannon distance",
+      "score": 0.5949,
+      "threshold": 0.1,
+      "drift": true
+    },
+    {
+      "column": "cbd_trip",
+      "method": "Jensen-Shannon distance",
+      "score": 0.5842,
+      "threshold": 0.1,
+      "drift": true
+    },
+    {
+      "column": "fare_amount",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.1014,
+      "threshold": 0.1,
+      "drift": true
+    },
+    {
+      "column": "flex_fare",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0836,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "ratecode_id",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0816,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "prix",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0815,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "passenger_count",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0619,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "tolls_amount",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0553,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "pu_location_id",
+      "method": "Jensen-Shannon distance",
+      "score": 0.05,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "trip_distance",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0427,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "day_of_week",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0405,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "do_location_id",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0396,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "pu_borough",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0267,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "hour",
+      "method": "Wasserstein distance (normed)",
+      "score": 0.0193,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "do_borough",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0176,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "pu_airport_fee",
+      "method": "Jensen-Shannon distance",
+      "score": 0.016,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "vendor_id",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0125,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "do_jfk",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0116,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "is_overnight",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0099,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "is_weekend",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0094,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "do_ewr",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0079,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "airport_fee",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0074,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "do_lga",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0066,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "is_peak_hour",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0028,
+      "threshold": 0.1,
+      "drift": false
+    },
+    {
+      "column": "congestion_surcharge",
+      "method": "Jensen-Shannon distance",
+      "score": 0.0,
+      "threshold": 0.1,
+      "drift": false
+    }
+  ]
+}

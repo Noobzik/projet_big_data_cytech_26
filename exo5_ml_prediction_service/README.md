@@ -95,6 +95,37 @@ Colonnes d'un fichier de demandes : `pickup_datetime`, `pu_location_id`,
 `ratecode_id`, `vendor_id`, `flex_fare` (true/false). Elles sont validées
 par le schéma pandera `TripRequestSchema`, le même qu'à l'entraînement.
 
+## Rapport de dérive (Evidently)
+
+Compare la période avant le péage urbain (octobre → décembre 2024) à la
+période après (janvier → mars 2025). Le péage de Manhattan démarre le
+5 janvier 2025. Les colonnes comparées sont les 19 variables du modèle, la
+cible `prix` et 5 montants de la course, sur un échantillon de 2 % par
+période (environ 210 000 courses chacune, 45 s) :
+
+```powershell
+uv run python drift.py
+```
+
+Le script écrit `reports/exo5-derive-peage.html`, le rapport interactif, à
+ouvrir dans un navigateur, et `reports/exo5-derive-peage.json`, un résumé
+avec le score et la dérive de chaque colonne. Evidently utilise la distance
+de Wasserstein pour les colonnes numériques et celle de Jensen-Shannon pour
+les catégorielles. Une colonne est en dérive au-delà de 0,1.
+
+Résultat : 3 colonnes sur 25 sont en dérive.
+
+| Colonne | Score | Lecture |
+|---|---|---|
+| `cbd_congestion_fee` | 0,59 | 0 $ avant, 0,75 $ sur 73 % des courses après |
+| `cbd_trip` | 0,58 | variable du modèle : toujours fausse avant le 5 janvier |
+| `fare_amount` | 0,10 | tarif au compteur moyen de 20,10 $ → 18,33 $ |
+
+La cible `prix` bouge moins (0,08) : en moyenne, 25,52 $ → 24,03 $. La
+baisse du tarif au compteur compense en partie le péage. On ne peut pas
+séparer, sur ces seules données, l'effet de la saison (fêtes de fin
+d'année) de celui d'un trafic plus fluide après le péage.
+
 ## Résultats (test sur tout mars 2025, 3,8 millions de courses)
 
 | Modèle | RMSE | MAE |
@@ -121,10 +152,14 @@ Détails : `notebooks/2.0-hj-modeles.py` et
 | `train.py`, `predict.py` | entraînement et devis en ligne de commande |
 | `tracking.py` | enregistrement des runs et du modèle dans MLflow |
 | `api.py` | API web de devis (FastAPI) |
+| `drift.py` | rapport de dérive avant / après le péage (Evidently) |
 
 ## Qualité
 
 ```powershell
 uv run pytest        # tests (sans RustFS : données synthétiques)
-uv run flake8 src tests train.py predict.py
+uv run flake8 src tests train.py predict.py drift.py
 ```
+
+pandas est fixé en version 2 (`pandas>=2.2,<3`) : Evidently 0.7.23, la
+dernière version, ne fonctionne pas encore avec pandas 3.
