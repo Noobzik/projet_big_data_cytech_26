@@ -3,7 +3,8 @@
 1. charge les mois d'entraînement de ``nyc_clean`` (échantillon) ;
 2. nettoie, construit les variables et entraîne le modèle ;
 3. l'évalue sur les mois de test, à côté de la baseline TLC ;
-4. enregistre le modèle et ses métriques dans ``artifacts/``.
+4. enregistre le modèle et ses métriques dans ``artifacts/`` ;
+5. enregistre le run dans MLflow (désactivable avec ``--no-mlflow``).
 """
 
 from __future__ import annotations
@@ -68,6 +69,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="dossier nyc_clean local (défaut : RustFS)")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
                         help="dossier de sortie (défaut : artifacts/)")
+    parser.add_argument("--no-mlflow", action="store_true",
+                        help="ne pas enregistrer le run dans MLflow")
+    parser.add_argument("--mlflow-uri", default=None,
+                        help="stockage MLflow (défaut : MLFLOW_TRACKING_URI "
+                             "ou mlruns/ local)")
     return parser.parse_args(argv)
 
 
@@ -108,6 +114,7 @@ def train(args: argparse.Namespace) -> dict:
     test = load_clean_trips(args.test_months, source=args.source)
     X_test, y_test = make_training_set(test)
     del test
+    X_example = X_test.head(5)
     metrics = regression_metrics(y_test, model.predict(X_test))
     baseline = regression_metrics(
         y_test, TlcFareBaseline().fit(X_test).predict(X_test))
@@ -133,6 +140,13 @@ def train(args: argparse.Namespace) -> dict:
         "versions": {"python": platform.python_version(),
                      "scikit-learn": sklearn.__version__},
     }
+    if not args.no_mlflow:
+        from taxi_fare.tracking import log_training_run, tracking_uri
+
+        report["mlflow_run_id"] = log_training_run(
+            model, report, X_example, uri=args.mlflow_uri)
+        log.info("Run MLflow %s enregistré dans %s",
+                 report["mlflow_run_id"], tracking_uri(args.mlflow_uri))
     args.output.mkdir(parents=True, exist_ok=True)
     joblib.dump({"model": model, "metadata": report},
                 args.output / MODEL_FILE, compress=3)
