@@ -19,10 +19,12 @@ Le modèle est chargé une seule fois, au démarrage du service :
 3. sinon, si le registre est vide ou injoignable, depuis le fichier
    ``artifacts/model.joblib`` écrit par ``train.py``.
 
-``GET /health`` indique la source utilisée. Les demandes sont validées
-deux fois : par pydantic (types et bornes, erreur 422 avec le champ en
-cause), puis par :class:`~taxi_fare.schema.TripRequestSchema`, comme dans
-``predict.py``.
+Ces deux variables peuvent aussi être définies dans le ``.env`` à la
+racine du dépôt. ``GET /health`` indique la source utilisée.
+
+Les demandes sont validées deux fois : par pydantic (types et bornes,
+erreur 422 avec le champ en cause), puis par
+:class:`~taxi_fare.schema.TripRequestSchema`, comme dans ``predict.py``.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from taxi_fare.config import load_env_file
 from taxi_fare.predict import load_bundle, predict_prices
 from taxi_fare.train import DEFAULT_OUTPUT, MODEL_FILE
 
@@ -140,6 +143,9 @@ def load_model(source: str | Path | None = None) -> tuple[dict, str]:
         store_exists,
     )
 
+    # MLFLOW_TRACKING_URI et TAXI_FARE_MODEL peuvent venir du .env du dépôt
+    # (les variables déjà définies gardent la priorité).
+    load_env_file()
     source = source or os.environ.get(MODEL_ENV)
     if source is not None and str(source).startswith(_MLFLOW_SCHEMES):
         return load_registered_bundle(str(source)), str(source)

@@ -50,7 +50,9 @@ uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --port 5000
 
 - `--no-mlflow` : entraîner sans enregistrer de run ;
 - `--mlflow-uri` ou la variable `MLFLOW_TRACKING_URI` : utiliser un autre
-  stockage, par exemple un serveur MLflow (`http://localhost:5000`).
+  stockage, par exemple le serveur MLflow du `docker-compose`
+  (`http://localhost:5001`). La variable peut être définie dans le `.env`
+  à la racine du dépôt : `train.py` et l'API la lisent tous les deux.
 
 ## API de devis (FastAPI)
 

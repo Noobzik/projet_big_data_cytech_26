@@ -13,6 +13,7 @@ import argparse
 import json
 import logging
 import platform
+import sys
 import time
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -156,6 +157,21 @@ def train(args: argparse.Namespace) -> dict:
     return report
 
 
+def tolerant_output() -> None:
+    """Évite qu'un caractère non affichable fasse planter l'entraînement.
+
+    Avec un serveur MLflow, la fin d'un run affiche un emoji (lien vers le
+    run). Sous Windows, quand la sortie est redirigée (fichier, tube), son
+    encodage (cp1252) ne le connaît pas : sans ce réglage, ``train.py``
+    s'arrête sur une ``UnicodeEncodeError`` et le run reste « RUNNING ».
+    Le caractère est alors écrit sous la forme ``\\U0001f3c3``.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Point d'entrée de ``train.py``.
 
@@ -169,6 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     int
         Code de sortie (0 si tout s'est bien passé).
     """
+    tolerant_output()
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s",
                         datefmt="%H:%M:%S")
