@@ -1,6 +1,8 @@
 """Tests de bout en bout : train.py puis predict.py, sur un nyc_clean local."""
 
+import io
 import json
+import sys
 
 import pandas as pd
 import pytest
@@ -92,3 +94,14 @@ def test_predict_sans_modele(tmp_path, capsys):
 def test_predict_options_manquantes():
     with pytest.raises(SystemExit):
         predict.main(["--pickup", "2025-01-20 09:00"])
+
+
+def test_sortie_cp1252_ne_plante_pas(monkeypatch):
+    # Sortie redirigée sous Windows : MLflow y écrit un emoji en fin de run.
+    sortie = io.TextIOWrapper(io.BytesIO(), encoding="cp1252",
+                              newline="\n")
+    monkeypatch.setattr(sys, "stdout", sortie)
+    train.tolerant_output()
+    print("\U0001f3c3 View run")
+    sortie.flush()
+    assert sortie.buffer.getvalue() == b"\\U0001f3c3 View run\n"

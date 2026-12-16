@@ -1,9 +1,11 @@
 """Tests de l'API FastAPI, avec un petit modèle entraîné sur place."""
 
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
-from taxi_fare import api, train
+from taxi_fare import api, config, train
 from taxi_fare.api import MAX_BATCH, create_app
 
 COURSE = {
@@ -142,6 +144,20 @@ def test_registre_vide_repli_sur_le_fichier(registre, tmp_path,
         health = test_client.get("/health").json()
     assert health["source"] == str(registre / train.MODEL_FILE)
     assert not (tmp_path / "vide.db").exists()  # base non créée
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_adresse_mlflow_lue_dans_le_env(registre, tmp_path, monkeypatch):
+    uri = os.environ["MLFLOW_TRACKING_URI"]
+    monkeypatch.delenv("MLFLOW_TRACKING_URI")
+    depot = tmp_path / "depot"
+    depot.mkdir()
+    (depot / ".env").write_text(f"MLFLOW_TRACKING_URI={uri}\n")
+    monkeypatch.setattr(config, "REPO_ROOT", depot)
+    monkeypatch.setattr(api, "DEFAULT_OUTPUT", tmp_path / "sans_fichier")
+    with TestClient(create_app()) as test_client:
+        health = test_client.get("/health").json()
+    assert health["source"] == "models:/taxi-fare/latest"
 
 
 @pytest.mark.filterwarnings("ignore")

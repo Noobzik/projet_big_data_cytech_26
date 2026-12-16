@@ -13,7 +13,8 @@ l'expérience ``taxi-fare`` :
 
 Par défaut, tout est stocké localement dans ``mlruns/`` (base SQLite et
 dossier d'artefacts, non versionnés). Pour utiliser un serveur MLflow,
-définir ``MLFLOW_TRACKING_URI`` (par exemple ``http://localhost:5000``).
+définir ``MLFLOW_TRACKING_URI`` (par exemple ``http://localhost:5001``,
+le serveur du ``docker-compose``).
 Interface web : ``uv run mlflow ui --backend-store-uri <uri>``.
 """
 
