@@ -75,7 +75,7 @@ records the versions and the reconciliation.
 
 ## Warehouse Access
 
-[![M5.2 workflow. The environment gives the PG settings, PG_SCHEMA dw, the three TAXI_MONTHS, and the S3 settings through cleaned_months, with PG_PASSWORD required and never shown. warehouse_access.py refuses query files unless PG_SCHEMA is dw, reads the validation summaries of each month, then, in one short read-only session, runs BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY, certifies the trips and missing required date keys of every source_month of dw.fact_trip with its first statement, prepares each trusted M4.4 query file, bq01 to bq12, as one statement, where PostgreSQL refuses several statements and every write and the reader rejects a result other than SELECT after it ran, ends with ROLLBACK, and requires the same summary bytes. dashboard.py shows the certified months, or st.error without the details of a database or storage error, and the M5.3 dashboard reuses the Reading. Offline tests use a recorded fake connection, and live tests run on nyc_taxi.](../docs/diagrams/m5-2-dashboard-connection.svg)](../docs/diagrams/m5-2-dashboard-connection.svg)
+[![M5.2 workflow. The environment gives the PG settings, PG_SCHEMA dw, the three TAXI_MONTHS, and the S3 settings through cleaned_months, with PG_PASSWORD required and never shown. warehouse_access.py refuses query files unless PG_SCHEMA is dw, reads the validation summaries of each month, then, in one short read-only session, runs BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY, certifies the trips and missing required date keys of every source_month of dw.fact_trip with its first statement, a month without rows counting 0, prepares each trusted M4.4 query file, bq01 to bq12, as one statement, where PostgreSQL refuses several statements and any write to a warehouse table, and the reader rejects a result other than SELECT after it ran, ends with ROLLBACK, and requires the same summary bytes. dashboard.py shows the certified months, or st.error with the message of a WarehouseError and without the details of any other error, and the M5.3 dashboard reuses the Reading. Offline tests use a recorded fake connection, and live tests run on nyc_taxi.](../docs/diagrams/m5-2-dashboard-connection.svg)](../docs/diagrams/m5-2-dashboard-connection.svg)
 
 [Editable Excalidraw source](../docs/diagrams/m5-2-dashboard-connection.excalidraw).
 
@@ -87,9 +87,12 @@ writes. `from_environment()` returns the settings of the reads from `PG_HOST`,
 [configuration](../docs/architecture.md#configuration), and the RustFS
 filesystem and bucket of `cleaned_months.from_environment()`. `PG_PASSWORD` has
 no default, and no `.env` file is loaded. A missing or blank `PG_PASSWORD`, a
-`PG_PORT` that is not an integer between 1 and 65535, or a `TAXI_MONTHS` that is
-not a list of distinct months written `YYYY-MM` raises `ValueError` before any
-connection. The password appears in no representation and in no message.
+`PG_PORT` that is not an integer between 1 and 65535, a `TAXI_MONTHS` that is
+not a list of distinct months written `YYYY-MM`, or an `S3_ENDPOINT` that is not
+an http or https URL with a host raises `WarehouseError` before any connection.
+Its message names the variable and never repeats the value, which the URL
+parser of Python quotes for some invalid endpoints. The password appears in no
+representation and in no message.
 
 `read(warehouse, queries=(), directory=QUERY_DIRECTORY)` applies the
 [warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load) of
@@ -109,7 +112,10 @@ read every row of `dw.fact_trip`:
     of the transaction at this statement.
 4. The months of the table must be exactly the months of `TAXI_MONTHS`. Each
     month must hold the `rows.accepted` trips of its summary, none of them
-    missing a required date key.
+    missing a required date key. The first statement returns no row for a
+    month without trips, which counts 0 trips and 0 missing keys, as the
+    query of the warehouse rule returns. A month whose summary accepts 0 rows
+    is then certified, and an absent month with accepted rows fails.
 5. The requested query files run in the same transaction, which then ends with
     `ROLLBACK`.
 6. The summaries are read again and must hold the same bytes, `completedAt`
@@ -143,28 +149,36 @@ SQL, with two kinds of checks:
     parameters, psycopg 3 sends a text that holds several statements as one
     query and runs all of them, so each file runs as a prepared statement, and
     PostgreSQL refuses to prepare more than one statement. The transaction and
-    the session are read-only, so PostgreSQL refuses every write, such as an
-    `INSERT`, a `DELETE`, or a `CREATE`, also from a function that a
-    `SELECT` calls, and raises `psycopg.errors.ReadOnlySqlTransaction`.
+    the session are read-only, so PostgreSQL refuses, with
+    `psycopg.errors.ReadOnlySqlTransaction`, every statement that would change
+    a warehouse table or the schema: an `INSERT`, `UPDATE`, `DELETE`,
+    `MERGE`, or `COPY FROM`, a `TRUNCATE`, any `CREATE`, `ALTER`, or
+    `DROP`, and a `GRANT` or `REVOKE`, also when a function that a `SELECT`
+    calls runs it. A read-only transaction does not refuse every statement
+    with an effect: a `COMMIT` ends the transaction, a `SET` changes a
+    setting of the session, and a function can act outside the tables, for
+    example with an advisory lock.
 - The reader checks each result after PostgreSQL has executed the statement:
     the statement must return columns with the command tag `SELECT`. A
     `COMMIT`, a `SET`, an `EXPLAIN`, or a file without statement fails this
     check, but PostgreSQL has already executed it, and a `COMMIT` has already
-    ended the transaction. The reader then raises `ValueError`, runs no other
-    statement, discards every result, and closes the connection.
+    ended the transaction. The reader then raises `WarehouseError`, runs no
+    other statement, discards every result, and closes the connection, which
+    also ends the settings and the locks of the session.
 
 A missing summary or query file raises `FileNotFoundError`. Another failure of
 the data lake, such as an unreachable endpoint or refused credentials, raises
 the `OSError` of PyArrow, whose message can name the endpoint, the bucket, and
 the key. The database raises `psycopg.Error`, such as
-`psycopg.errors.ReadOnlySqlTransaction` for a write. Every other failure raises
-`ValueError`, with one message per cause:
+`psycopg.errors.ReadOnlySqlTransaction` for a write to a warehouse table. A
+failed check raises `WarehouseError`, a subclass of `ValueError` whose message
+is written for the user, holds no message of another library, and names no
+host, user, password, endpoint, bucket, or key, with one message per cause:
 
 | Cause | Remedy in the message |
 |---|---|
 | `dw.fact_trip` holds rows of a month that `TAXI_MONTHS` does not list | List every loaded month in `TAXI_MONTHS` |
-| `dw.fact_trip` holds no row of a configured month | Replay the month with `--load-warehouse` |
-| The rows of a month differ from `rows.accepted` of its summary | Replay the month with `--load-warehouse` |
+| The rows of a month differ from `rows.accepted` of its summary, a month absent from `dw.fact_trip` counting 0 | Replay the month with `--load-warehouse` |
 | Rows of a month miss a required date key: `dw.dim_date` holds their pickup date | Replay the month with `--load-warehouse` |
 | A summary is incomplete or describes another month | None |
 | Query files are requested while `PG_SCHEMA` is not `dw` | Run them with `PG_SCHEMA` `dw` |
@@ -193,10 +207,12 @@ its summary, its trips in the warehouse, its trips missing a required date key,
 the completion time of its summary, and its status, once every month is
 certified. A note below the table says that a trip whose pickup date is outside
 the calendar has no date key and is not counted. Otherwise the page shows only
-the cause of the failure: the message of a failed check or setting, or, for a
-database or storage error, its class and the settings to check, because the
-messages of psycopg and PyArrow can name the host, the user, the endpoint, the
-bucket, or a key. It runs the certification and
+the cause of the failure: the message of a `WarehouseError`, or, for any other
+error, its class and the settings to check, because the messages of psycopg,
+PyArrow, and the standard library can name the host, the user, the endpoint,
+the bucket, or a key. An invalid `S3_ENDPOINT` shows the message of
+`from_environment()`, never the host that the URL parser quotes. It runs the
+certification and
 no query file. Streamlit runs the page again at each interaction and reload, and
 each run reads the three summaries twice and counts the rows of `dw.fact_trip`
 once, which took about 1.4 seconds on the measured machine.
@@ -218,10 +234,12 @@ a service is missing. They check the trips of the three months, that no trip
 misses a required date key, that the twelve M4.4 files of the default directory
 run in one certified snapshot with the totals of `bq01` and `bq12`, the
 isolation level, the read-only transaction and session, and the application
-name, and that a `DELETE`, two statements, a `COMMIT`, and a file without
-statement are refused. The `DELETE` has the condition `false`, so it would
-remove no row even without the read-only guard.
+name. They check that PostgreSQL refuses a `DELETE` on `dw.fact_trip` and a
+file of two statements, and that it executes a `COMMIT`, a `COMMIT AND CHAIN`,
+and a file without statement, whose result the reader then rejects. The
+`DELETE` has the condition `false`, so it would remove no row even without
+the read-only guard.
 
-On 15 December 2026, `uv run --locked pytest` passed 158 tests and deselected
-the 8 live tests, which then passed with `-m live`. The read of the twelve M4.4
-files took about 64 seconds.
+On 16 December 2026, `uv run --locked pytest` passed 172 tests and deselected
+the 8 live tests, which then passed with `-m live`. On 15 December 2026, the
+read of the twelve M4.4 files took about 64 seconds.
