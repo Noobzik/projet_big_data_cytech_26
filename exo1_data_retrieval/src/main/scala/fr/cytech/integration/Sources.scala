@@ -17,10 +17,15 @@ object Sources {
     Try(YearMonth.parse(text.trim, MonthFormat)).toEither.left
       .map(_ => s"Mois invalide « $text » : format attendu AAAA-MM, par exemple 2025-01")
 
+  /** Mois de from à to, bornes incluses ; from après to est refusé. */
+  def monthRange(from: YearMonth, to: YearMonth): Either[String, Seq[YearMonth]] =
+    if (from.isAfter(to)) Left(s"Plage vide : --from $from est après --to $to")
+    else Right(Iterator.iterate(from)(_.plusMonths(1)).takeWhile(!_.isAfter(to)).toSeq)
+
   def fileName(month: YearMonth): String =
     s"yellow_tripdata_${month.format(MonthFormat)}.parquet"
 
-  def url(month: YearMonth): String = s"$BaseUrl/${fileName(month)}"
+  def url(month: YearMonth, baseUrl: String = BaseUrl): String = s"$baseUrl/${fileName(month)}"
 
   /** Chemin S3A de destination dans le Data Lake : s3a://<bucket>/nyc_raw/yellow_tripdata_AAAA-MM.parquet */
   def rawPath(bucket: String, month: YearMonth): String =

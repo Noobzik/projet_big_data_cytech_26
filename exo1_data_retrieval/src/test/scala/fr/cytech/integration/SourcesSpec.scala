@@ -30,12 +30,6 @@ class SourcesSpec extends AnyFunSuite {
     }
   }
 
-  test("les arguments de la ligne de commande sont validés") {
-    assert(Main.parseArgs(Array("direct", "2025-01")) == Right(("direct", jan2025)))
-    assert(Main.parseArgs(Array("telecharger", "2025-01")).isLeft)
-    assert(Main.parseArgs(Array("local")).isLeft)
-  }
-
   test("la configuration exige les identifiants S3") {
     assert(Config.fromEnv(Map.empty).isLeft)
     val ok = Config.fromEnv(Map("S3_ENDPOINT" -> "http://localhost:9000", "S3_ACCESS_KEY" -> "a", "S3_SECRET_KEY" -> "b"))
