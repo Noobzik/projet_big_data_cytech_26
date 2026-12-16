@@ -4,8 +4,9 @@ The dashboard and prediction exercises are independent, non-packaged UV
 projects. Each has its own `pyproject.toml`, `.python-version`, `uv.lock`, and
 local `.venv`. The dashboard project declares Altair, PyArrow, psycopg, and
 Streamlit as runtime dependencies. Altair 6.4.0, which Streamlit 1.68.0 also
-requires, builds the charts of the dashboard. The prediction project has none
-yet.
+requires, builds the charts of the dashboard. The prediction project declares
+NumPy 2.5.5, PyArrow 26.0.1, and scikit-learn 1.10.0 as runtime dependencies,
+which read the cleaned months and fit and score the models of M6.2.
 
 ## Shared Versions
 

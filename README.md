@@ -34,8 +34,9 @@ loaded warehouse on 11 December 2026. M4 is complete.
 M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
 with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows the indicators
 with charts and filters from one certified read, verified on 15 December 2026. M5 is complete.
-M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate,
-and M6.2 is ready to start.
+M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
+M6.2 trains and compares the models on May and June, then tests the selected model once on
+July, with an RMSE of 10.0389 USD, above the 10 USD target. M6.3 is ready to start.
 
 ## Project Structure
 
@@ -70,6 +71,9 @@ warehouse tables, join policy, and column mapping.
 
 See the [prediction specification](docs/prediction-specification.md) for the fare target,
 the inputs known at pickup, the training, validation, and test months, and the evaluation protocol.
+
+See the [model evaluation](docs/model-evaluation.md) for the datasets, the June decisions, the
+selected model, and its July scores.
 
 ## Setup
 

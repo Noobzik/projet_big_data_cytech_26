@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 16 December 2026, M6.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, and M6.1. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 16 December 2026, M6.3 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1, and M6.2. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,7 +14,7 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **16 December 2026**, **M1, M2, M4, M5, and tasks M3.1 to M3.3 and M6.1 are complete**. M2 covers
+As of **16 December 2026**, **M1, M2, M4, M5, and tasks M3.1 to M3.3, M6.1, and M6.2 are complete**. M2 covers
 source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
@@ -25,8 +25,9 @@ M4 covers tasks M4.1 to M4.4.
 M5.1 selects the dashboard indicators from the cleaned Parquet, M5.2 connects the
 dashboard to the warehouse with certified, read-only reads, and M5.3 shows the indicators
 with charts and filters. M5 covers tasks M5.1 to M5.3.
-M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
-**M6.2 is ready to start** because its prerequisites are complete.
+M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate, and
+M6.2 trains, compares, and tests the models as it requires.
+**M6.3 is ready to start** because its prerequisites are complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -257,10 +258,19 @@ fixes the trips that enter the May training, June validation, and July test data
 constant baselines, and RMSE as the only selection metric. It also orders the June decisions on
 the passenger count, the trips with one end outside NYC, and the selection of one model.
 
-**M6.2 is ready to start**. It reads the cleaned Parquet of M3.3 after the
-[four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month), then trains,
-compares, and scores the models as the specification requires. Training and inference use
-Python scripts.
+**M6.2 is complete.** The [model evaluation](model-evaluation.md), recorded on
+**16 December 2026**, reads the cleaned Parquet of M3.3 after the
+[four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month), fits the constant
+baselines and two candidates on May, and applies the June decisions. Neither candidate keeps the
+passenger count, both directions with one end outside NYC stay disabled, and gradient boosting on
+target-encoded zones is selected. Tested once on July, the frozen model serves
+**3,487,800 trips** with an RMSE of **10.0389 USD**, above the 10 USD target, an MAE of
+5.3536 USD, and an R² of 0.7633, against an RMSE of 20.6441 USD for the constant baseline. It
+serves 0.9944 of the servable trips and 0.9922 of the eligible trips.
+
+**M6.3 is ready to start**. It saves the frozen selection as a model artifact and delivers the
+inference script, which applies the request rules of the specification. Training and inference
+use Python scripts.
 
 ### M7. Optional Extensions
 
