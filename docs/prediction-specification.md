@@ -40,17 +40,25 @@ excludes cash tips.
 | Passenger count | Optional | `passenger_count` when supplied. Its absence is represented as unknown, distinct from a recorded zero |
 
 A missing destination means no estimate. A missing passenger count does not prevent an estimate.
-Missing or unusable local pickup date and time also mean no estimate. A supplied passenger count
-must be a whole number of 0 or more, as in the
-[published row](cleaned-data-contract.md#published-row). Any other value means no estimate, and it
-is never read as an unknown count.
+Missing or unusable local pickup date and time also mean no estimate.
+
+In a service request, the passenger count is unknown when the field is absent or holds an explicit
+null. A supplied count must be an integer of 0 or more, as in the
+[published row](cleaned-data-contract.md#published-row), and it has no upper limit. Any other
+value means no estimate. It is never converted and never read as an unknown count. A negative
+number, a number with a fractional part, a number written with a decimal point such as `2.0`, a
+string such as `"2"`, an empty string, and a boolean are all refused. The refusal holds even when
+the frozen model does not use the passenger count. This rule applies to requests only. In
+historical data, `passenger_count` is read as the contract publishes it, and a NULL is an unknown
+count.
 
 The actual distance, the drop-off time, the elapsed duration, the metered fare, the tip, and the
 other final charges are not inputs, because none of them is known when the passenger asks. At
 inference, the final price is unknown by design and is not an input either. `VendorID`,
-`RatecodeID`, `payment_type`, `store_and_fwd_flag`, and `request_source` are not inputs. The
-passenger does not give them when asking, and the rate code and the payment type are settled at
-the end of the trip.
+`RatecodeID`, `payment_type`, `store_and_fwd_flag`, and `request_source` are not inputs, because
+the passenger does not give them when asking. `RatecodeID` is the rate in effect at the end of the
+trip. `request_source` is absent from the May file, which holds almost all the training trips, and
+its codes have no documented meaning.
 
 ## Which Requests Receive an Estimate
 
@@ -220,9 +228,12 @@ RMSE with the optional input minus the RMSE without it.
     non-NULL count, zeros included, hidden at prediction time. The difference must be at most
     0.25 USD.
 
-In historical data, an unknown count therefore also marks a Flex Fare trip (`payment_type` 0),
-and the payment type is not an input. The third comparison checks that a count missing from any
-other trip is not priced as a Flex Fare trip.
+In the three files, an unknown count therefore also marks a Flex Fare trip (`payment_type` 0),
+although the payment type is not an input. This holds by observation, not by rule, because the
+contract also publishes a negative count as NULL on any trip. In the May training trips, only
+Flex Fare trips have an unknown count. The third comparison applies the unknown state to the other
+trips and limits to 0.25 USD the rise in RMSE that it causes on them. It bounds an aggregate
+error. It does not check the price of a single trip, and it does not rule out a systematic bias.
 
 The passenger count is kept only if all three June criteria pass separately. The groups are never
 averaged. If any criterion fails, the model without passenger count is used. The choice is frozen
@@ -325,8 +336,11 @@ reported with their denominators, and refusal counts by reason are reported besi
 announces, so the scores describe estimates made from the place where each trip ended.
 
 The target excludes cash tips, and an estimate never covers a tip that the passenger pays in cash.
-Card tips are part of the target, and the payment type is not an input, so the estimate averages
-over trips paid by card and trips paid in cash.
+Card tips are part of the target, and the payment type is not an input. The models are fitted on
+the eligible trips whatever their payment type, Flex Fare, card, and cash included. An estimate is
+therefore not specific to one way of paying. When the model keeps the passenger count, a request
+without a count is estimated from the unknown state, which the three files give to Flex Fare trips
+only.
 
 The RMSE below 10 USD is a target, not a result. Only the July test of M6.2 shows whether the
 frozen model reaches it.
@@ -340,6 +354,10 @@ M6.1 defines the target, the inputs, the eligibility rules, the baselines, and t
 protocol. M6.2 computes the baselines, trains the models, and reports the measured scores. M6.3
 owns the saved model and the inference script ([I10](architecture.md#interfaces)).
 
-Exercise 5 requires unit tests on the input data of training and inference. M6.2 tests the
-exclusions of [eligible trips](#eligible-trips) on the training inputs, and M6.3 tests the rules of
-[which requests receive an estimate](#which-requests-receive-an-estimate) on the inference inputs.
+Exercise 5 requires unit tests on the input data of training and inference. On the inputs of
+training and testing, M6.2 tests the assignment of trips to datasets by local pickup date and the
+exclusion of pickups outside the three months. It tests the partitions read before and after the
+freeze, as [training, validation, and test months](#training-validation-and-test-months) defines
+them, and the exclusions of [eligible trips](#eligible-trips). On the inference inputs, M6.3 tests
+the rules of [which requests receive an estimate](#which-requests-receive-an-estimate) and the
+passenger count rule of [inputs known at pickup](#inputs-known-at-pickup).
