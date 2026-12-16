@@ -82,6 +82,24 @@ Le mode direct écrit d'abord `yellow_tripdata_AAAA-MM.parquet.part`, puis le re
 
 Avec `sbt "run ..."`, sbt sort toujours avec 1 en cas d'échec : le code du programme s'affiche dans la ligne `nonzero exit code returned from runner: N`. Pour l'obtenir dans `$?`, lancer la JVM directement avec `java -cp "$(sbt -batch -error 'export Runtime/fullClasspath' | tail -1)" fr.cytech.integration.Main ...`, avec les options `--add-exports`/`--add-opens` de `build.sbt`.
 
+### Makefile et exécution sur le cluster Spark
+
+`make` seul liste les commandes. Les principales :
+
+```bash
+make up                                  # démarre toute la stack (construit les images au premier lancement)
+make ingest MONTH=2025-01                # exos 1 et 2 sur le cluster Spark, pour un mois
+make ingest FROM=2024-10 TO=2025-03      # backfill d'une plage de mois
+make train                               # exo 5 : entraînement (ARGS="--model ridge" pour passer des options)
+make test                                # sbt test, flake8 et pytest, comme la CI
+```
+
+`make ingest` construit les jars des exos 1 et 2 si le code a changé (`sbt assembly`, copiés dans `jobs/`), puis les lance avec `spark-submit` sur `spark://spark-master:7077`, en mode client depuis le conteneur `spark-master`. Les deux workers exécutent le job (2 cœurs et 1,5 Go chacun). Mesuré sur un portable : 1 min 30 par mois, téléchargement compris.
+
+- Spark est `provided` dans les `build.sbt` : il est déjà sur le cluster, les jars ne contiennent que notre code, le driver PostgreSQL et le lecteur YAML (49 Ko et 1,7 Mo).
+- Le connecteur S3A (hadoop-aws 3.5.0 et SDK AWS 2.35.4, 654 Mo) est ajouté à l'image du cluster par `spark_cluster/Dockerfile`, plutôt que dans chaque jar.
+- `sbt run` garde tout le classpath : `make ingest-local` lance les mêmes jobs sur la machine, sans le cluster.
+
 ## Modalités de rendu
 
 1. Pull Request vers la branch `main`
