@@ -164,6 +164,13 @@ psycopg 3 connection whose session is read-only. The
 [warehouse access](../exo4_dashboard/README.md#warehouse-access) defines the checks, the errors, and
 the query files that a read accepts.
 
+M5.3 adds `exo4_dashboard/indicators.py`, which selects the rows of the indicators K01 to K22 from
+the results of the twelve M4.4 query files and imports no Streamlit, and the charts and filters of
+`exo4_dashboard/dashboard.py`. Each run of the page reads the validation summaries without a
+database connection and calls `read` with the twelve files only when the key of
+[D20](#decisions) changes. The [charts and filters](../exo4_dashboard/README.md#charts-and-filters)
+define the layout, the filters, the labels, and the cache.
+
 The Spark JDBC URL is `jdbc:postgresql://${PG_HOST}:${PG_PORT}/${PG_DATABASE}`.
 The dashboard passes the same connection values to psycopg.
 The RustFS credentials are the development values of the local stack. `PG_PASSWORD` is read
@@ -201,6 +208,10 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 | D17 | Marimo notebooks live in `exo4_dashboard/notebooks/`, and they read a cleaned month only through `exo4_dashboard/cleaned_months.py` | The notebooks share the UV project and lockfile of `exo4`, and one tested reader applies the four checks of I9 to every read. |
 | D18 | The dashboard is a Streamlit page started with `streamlit run`, and Marimo remains the notebook tool of D17 | The statement of exercise 4 and M7.2 name Streamlit, and it runs in the existing UV project of `exo4` without a new Compose service. |
 | D19 | A warehouse read is one `REPEATABLE READ, READ ONLY` transaction whose first statement certifies every `source_month` of `dw.fact_trip`, followed by the queries in the same snapshot and by a second reading of the summaries, which must hold the same bytes | The query files aggregate the whole fact table, so only a check of every month in the snapshot that they read, between two identical readings of the summaries, ties each result to the loads that the summaries record. |
+| D20 | The dashboard keeps one result of `read` with the twelve query files in `st.cache_data`, keyed by host, port, database, user, and schema, by the month, `rows.accepted`, and `completedAt` of each summary, which each run reads without a database connection and checks as a read does, and by each query text. The password and the filesystem are not hashed, the read must certify the summaries of its key, and a failed read is not cached | A filter change runs no query file, and a run of a month withdraws its summary and writes it again with a new `completedAt`, so a changed load changes the key. |
+| D21 | K04 shows, for each role, bars of the geographic zones ranked by trips, not a map | The references of D10 hold no zone geometry, and a source of zone boundaries would be a new data source. |
+| D22 | A global filter selects returned rows, its options come from those rows with `(missing)` and `(unrecognized)`, every option is selected by default, and every indicator states which filters reach it | No measure is recomputed, and a reader sees which indicators a filter leaves unchanged. |
+| D23 | `exo4_dashboard/indicators.py` imports no Streamlit, `indicators.check` requires on each read every column and `grouping` value that the indicators and filters read, one row of each count grouping and of the airport `total`, and one `source_month` row per certified month with accepted trips, and names the file and the column or the grouping, and the live tests compare only returned values, or values derived by a stated operation, with the reference values | A changed query file fails the read instead of drawing a wrong chart, and a value that only the notebook measures is never compared with a query row. |
 
 ## Open Points
 

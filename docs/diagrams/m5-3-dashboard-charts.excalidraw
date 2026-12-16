@@ -1,0 +1,1410 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [
+    {
+      "type": "text",
+      "id": "title",
+      "x": 783.84,
+      "y": 0,
+      "width": 376.32,
+      "height": 40,
+      "text": "M5.3 dashboard charts",
+      "originalText": "M5.3 dashboard charts",
+      "fontSize": 32,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "x": 474.72,
+      "y": 48,
+      "width": 994.56,
+      "height": 20,
+      "text": "Indicators K01 to K22 from one cached, certified read of the twelve M4.4 query files, with seven global filters",
+      "originalText": "Indicators K01 to K22 from one cached, certified read of the twelve M4.4 query files, with seven global filters",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "environment",
+      "x": 20,
+      "y": 110,
+      "width": 440,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-environment"
+      ],
+      "boundElements": [
+        {
+          "id": "environment--cache",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "environment-title",
+      "x": 100,
+      "y": 126,
+      "width": 280,
+      "height": 25,
+      "text": "Environment, no .env file",
+      "originalText": "Environment, no .env file",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-environment"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "environment-body",
+      "x": 38,
+      "y": 161,
+      "width": 331.52,
+      "height": 80,
+      "text": "warehouse_access.from_environment()\nHost, port, database, user, schema dw\nPG_PASSWORD required, never hashed\nS3 settings through cleaned_months",
+      "originalText": "warehouse_access.from_environment()\nHost, port, database, user, schema dw\nPG_PASSWORD required, never hashed\nS3 settings through cleaned_months",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-environment"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "summaries",
+      "x": 508,
+      "y": 110,
+      "width": 440,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-summaries"
+      ],
+      "boundElements": [
+        {
+          "id": "summaries--cache",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "summaries-title",
+      "x": 537.6,
+      "y": 126,
+      "width": 380.8,
+      "height": 25,
+      "text": "Validation summaries, interface I5",
+      "originalText": "Validation summaries, interface I5",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-summaries"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "summaries-body",
+      "x": 526,
+      "y": 161,
+      "width": 358.4,
+      "height": 60,
+      "text": "summary.json of each configured month\nmonth, rows.accepted, and completedAt\nRead at each run, no database connection",
+      "originalText": "summary.json of each configured month\nmonth, rows.accepted, and completedAt\nRead at each run, no database connection",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-summaries"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "queries",
+      "x": 996,
+      "y": 110,
+      "width": 440,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-queries"
+      ],
+      "boundElements": [
+        {
+          "id": "queries--cache",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "queries-title",
+      "x": 1031.2,
+      "y": 126,
+      "width": 369.6,
+      "height": 25,
+      "text": "Query files of M4.4, interface I8",
+      "originalText": "Query files of M4.4, interface I8",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-queries"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "queries-body",
+      "x": 1014,
+      "y": 161,
+      "width": 322.56,
+      "height": 60,
+      "text": "exo3_sql_olap/queries/, bq01 to bq12\nText of each file read at each run\nA missing file is named",
+      "originalText": "exo3_sql_olap/queries/, bq01 to bq12\nText of each file read at each run\nA missing file is named",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-queries"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "access",
+      "x": 1484,
+      "y": 110,
+      "width": 440,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-access"
+      ],
+      "boundElements": [
+        {
+          "id": "access--cache",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "access-title",
+      "x": 1552.8,
+      "y": 126,
+      "width": 302.4,
+      "height": 25,
+      "text": "warehouse_access.py of M5.2",
+      "originalText": "warehouse_access.py of M5.2",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-access"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "access-body",
+      "x": 1502,
+      "y": 161,
+      "width": 331.52,
+      "height": 60,
+      "text": "read(warehouse, queries), unchanged\nCertifies every month in one snapshot\nPublic names only",
+      "originalText": "read(warehouse, queries), unchanged\nCertifies every month in one snapshot\nPublic names only",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-access"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "cache",
+      "x": 20,
+      "y": 370,
+      "width": 1904,
+      "height": 191,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-cache"
+      ],
+      "boundElements": [
+        {
+          "id": "environment--cache",
+          "type": "arrow"
+        },
+        {
+          "id": "summaries--cache",
+          "type": "arrow"
+        },
+        {
+          "id": "queries--cache",
+          "type": "arrow"
+        },
+        {
+          "id": "access--cache",
+          "type": "arrow"
+        },
+        {
+          "id": "cache--indicators",
+          "type": "arrow"
+        },
+        {
+          "id": "cache--page",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "cache-title",
+      "x": 647.2,
+      "y": 386,
+      "width": 649.6,
+      "height": 25,
+      "text": "dashboard.py read_indicators, st.cache_data(max_entries=1)",
+      "originalText": "dashboard.py read_indicators, st.cache_data(max_entries=1)",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-cache"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "cache-body-left",
+      "x": 38,
+      "y": 421,
+      "width": 510.72,
+      "height": 100,
+      "text": "Key: host, port, database, user, and schema\nthe month, accepted rows, and completedAt of each summary\nthe text of each of the twelve query files\n_warehouse not hashed: password and filesystem\nOne kept Reading, no connection",
+      "originalText": "Key: host, port, database, user, and schema\nthe month, accepted rows, and completedAt of each summary\nthe text of each of the twelve query files\n_warehouse not hashed: password and filesystem\nOne kept Reading, no connection",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-cache"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "text",
+      "id": "cache-body-right",
+      "x": 990,
+      "y": 421,
+      "width": 528.64,
+      "height": 100,
+      "text": "1. On a miss only, calls read with the twelve files\n2. The certified months must equal the summaries of the key\n3. Each query text must be unchanged after the read\n4. indicators.check names the file and the column\n5. A failed read raises and is not cached",
+      "originalText": "1. On a miss only, calls read with the twelve files\n2. The certified months must equal the summaries of the key\n3. Each query text must be unchanged after the read\n4. indicators.check names the file and the column\n5. A failed read raises and is not cached",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-cache"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "indicators",
+      "x": 20,
+      "y": 670,
+      "width": 880,
+      "height": 171,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-indicators"
+      ],
+      "boundElements": [
+        {
+          "id": "cache--indicators",
+          "type": "arrow"
+        },
+        {
+          "id": "indicators--page",
+          "type": "arrow"
+        },
+        {
+          "id": "test-indicators--indicators",
+          "type": "arrow"
+        },
+        {
+          "id": "test-live--indicators",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "indicators-title",
+      "x": 269.6,
+      "y": 686,
+      "width": 380.8,
+      "height": 25,
+      "text": "indicators.py, no Streamlit import",
+      "originalText": "indicators.py, no Streamlit import",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-indicators"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "indicators-body",
+      "x": 38,
+      "y": 721,
+      "width": 510.72,
+      "height": 100,
+      "text": "check, options, select, and view of K01 to K22\nReturned rows only, nothing recomputed or renormalized\nTables in Decimal, charts in float\nOne row per mark, stacked only in K10 and K14\nCoverage, incomplete, (missing), and (unrecognized) shown",
+      "originalText": "check, options, select, and view of K01 to K22\nReturned rows only, nothing recomputed or renormalized\nTables in Decimal, charts in float\nOne row per mark, stacked only in K10 and K14\nCoverage, incomplete, (missing), and (unrecognized) shown",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-indicators"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "page",
+      "x": 1044,
+      "y": 670,
+      "width": 880,
+      "height": 171,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-page"
+      ],
+      "boundElements": [
+        {
+          "id": "cache--page",
+          "type": "arrow"
+        },
+        {
+          "id": "indicators--page",
+          "type": "arrow"
+        },
+        {
+          "id": "test-dashboard--page",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "page-title",
+      "x": 1265.6,
+      "y": 686,
+      "width": 436.8,
+      "height": 25,
+      "text": "dashboard.py page, Streamlit and Altair",
+      "originalText": "dashboard.py page, Streamlit and Altair",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-page"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "page-body",
+      "x": 1062,
+      "y": 721,
+      "width": 465.92,
+      "height": 100,
+      "text": "Sidebar: seven global filters, every option selected\nDisplay: K04 bars, K07 rows, amount of K11 and K12\nNine tabs of charts, notes, and tables\nA filter change runs no query file\nst.error with the cause and no indicator on failure",
+      "originalText": "Sidebar: seven global filters, every option selected\nDisplay: K04 bars, K07 rows, amount of K11 and K12\nNine tabs of charts, notes, and tables\nA filter change runs no query file\nst.error with the cause and no indicator on failure",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-page"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "test-indicators",
+      "x": 20,
+      "y": 950,
+      "width": 430,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-test-indicators"
+      ],
+      "boundElements": [
+        {
+          "id": "test-indicators--indicators",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "test-indicators-title",
+      "x": 100.6,
+      "y": 966,
+      "width": 268.8,
+      "height": 25,
+      "text": "tests/test_indicators.py",
+      "originalText": "tests/test_indicators.py",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-indicators"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "test-indicators-body",
+      "x": 38,
+      "y": 1001,
+      "width": 349.44,
+      "height": 60,
+      "text": "113 offline cases on synthetic results\nCatalog columns, groupings, and filters\nLabels, marks, stacks, and check errors",
+      "originalText": "113 offline cases on synthetic results\nCatalog columns, groupings, and filters\nLabels, marks, stacks, and check errors",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-indicators"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "test-live",
+      "x": 470,
+      "y": 950,
+      "width": 430,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-test-live"
+      ],
+      "boundElements": [
+        {
+          "id": "test-live--indicators",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "test-live-title",
+      "x": 522.6,
+      "y": 966,
+      "width": 324.8,
+      "height": 25,
+      "text": "tests/test_indicators_live.py",
+      "originalText": "tests/test_indicators_live.py",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-live"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "test-live-body",
+      "x": 488,
+      "y": 1001,
+      "width": 367.36,
+      "height": 60,
+      "text": "24 cases, marker live, one certified read\nReference values of the catalog and M4.4\nCompared through Decimal.quantize",
+      "originalText": "24 cases, marker live, one certified read\nReference values of the catalog and M4.4\nCompared through Decimal.quantize",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-live"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "test-dashboard",
+      "x": 1044,
+      "y": 950,
+      "width": 880,
+      "height": 151,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [
+        "g-test-dashboard"
+      ],
+      "boundElements": [
+        {
+          "id": "test-dashboard--page",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "test-dashboard-title",
+      "x": 1304.8,
+      "y": 966,
+      "width": 358.4,
+      "height": 25,
+      "text": "tests/test_dashboard.py, AppTest",
+      "originalText": "tests/test_dashboard.py, AppTest",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-dashboard"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "test-dashboard-body",
+      "x": 1062,
+      "y": 1001,
+      "width": 528.64,
+      "height": 60,
+      "text": "32 cases, read replaced, summaries in a temporary directory\nOne read per load and none on a filter change\nA failed read shows no indicator and is not cached",
+      "originalText": "32 cases, read replaced, summaries in a temporary directory\nOne read per load and none on a filter change\nA failed read shows no indicator and is not cached",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-test-dashboard"
+      ],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "environment--cache",
+      "x": 240,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "environment",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "environment--cache-label",
+      "x": 252,
+      "y": 306,
+      "width": 71.68,
+      "height": 20,
+      "text": "settings",
+      "originalText": "settings",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "summaries--cache",
+      "x": 728,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "summaries",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "summaries--cache-label",
+      "x": 740,
+      "y": 306,
+      "width": 134.4,
+      "height": 20,
+      "text": "part of the key",
+      "originalText": "part of the key",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "queries--cache",
+      "x": 1216,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "queries",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "queries--cache-label",
+      "x": 1228,
+      "y": 306,
+      "width": 134.4,
+      "height": 20,
+      "text": "part of the key",
+      "originalText": "part of the key",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "access--cache",
+      "x": 1704,
+      "y": 265,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "access",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "access--cache-label",
+      "x": 1716,
+      "y": 306,
+      "width": 206.08,
+      "height": 20,
+      "text": "Reading, on a miss only",
+      "originalText": "Reading, on a miss only",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "cache--indicators",
+      "x": 460,
+      "y": 565,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "indicators",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "cache--indicators-label",
+      "x": 472,
+      "y": 606,
+      "width": 134.4,
+      "height": 20,
+      "text": "Reading.results",
+      "originalText": "Reading.results",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "cache--page",
+      "x": 1484,
+      "y": 565,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "cache",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "page",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "cache--page-label",
+      "x": 1496,
+      "y": 606,
+      "width": 143.36,
+      "height": 20,
+      "text": "certified months",
+      "originalText": "certified months",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "indicators--page",
+      "x": 904,
+      "y": 755,
+      "width": 136,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          136,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "indicators",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "page",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "indicators--page-label",
+      "x": 950,
+      "y": 729,
+      "width": 44.8,
+      "height": 20,
+      "text": "views",
+      "originalText": "views",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "test-indicators--indicators",
+      "x": 235,
+      "y": 946,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "dashed",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "test-indicators",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "indicators",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "test-indicators--indicators-label",
+      "x": 247,
+      "y": 886,
+      "width": 107.52,
+      "height": 20,
+      "text": "runs offline",
+      "originalText": "runs offline",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "test-live--indicators",
+      "x": 685,
+      "y": 946,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "dashed",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "test-live",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "indicators",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "test-live--indicators-label",
+      "x": 697,
+      "y": 886,
+      "width": 143.36,
+      "height": 20,
+      "text": "runs on nyc_taxi",
+      "originalText": "runs on nyc_taxi",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "arrow",
+      "id": "test-dashboard--page",
+      "x": 1484,
+      "y": 946,
+      "width": 0,
+      "height": 101,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -101
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "dashed",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "test-dashboard",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "page",
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "test-dashboard--page-label",
+      "x": 1496,
+      "y": 886,
+      "width": 116.48,
+      "height": 20,
+      "text": "runs the page",
+      "originalText": "runs the page",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "line",
+      "id": "legend-rule",
+      "x": 0,
+      "y": 1141,
+      "width": 1944,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1944,
+          0
+        ]
+      ],
+      "strokeColor": "#adb5bd",
+      "strokeWidth": 1,
+      "roughness": 1
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-input-swatch",
+      "x": 20,
+      "y": 1165,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "fillStyle": "solid",
+      "strokeColor": "#087f5b",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-input-text",
+      "x": 62,
+      "y": 1165,
+      "width": 367.36,
+      "height": 20,
+      "text": "Input or code from before M5.3, unchanged",
+      "originalText": "Input or code from before M5.3, unchanged",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-code-swatch",
+      "x": 660,
+      "y": 1165,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "fillStyle": "solid",
+      "strokeColor": "#1864ab",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-code-text",
+      "x": 702,
+      "y": 1165,
+      "width": 268.8,
+      "height": 20,
+      "text": "Code of M5.3 in exo4_dashboard",
+      "originalText": "Code of M5.3 in exo4_dashboard",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-test-swatch",
+      "x": 1300,
+      "y": 1165,
+      "width": 28,
+      "height": 20,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeColor": "#2b8a3e",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-test-text",
+      "x": 1342,
+      "y": 1165,
+      "width": 188.16,
+      "height": 20,
+      "text": "Test of the M5.3 code",
+      "originalText": "Test of the M5.3 code",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    },
+    {
+      "type": "text",
+      "id": "legend-arrows",
+      "x": 20,
+      "y": 1209,
+      "width": 851.2,
+      "height": 40,
+      "text": "Solid arrows show what each part reads or produces. Dashed arrows show what the checks run.\nNothing in M5.3 writes to RustFS or PostgreSQL. The cache keeps no connection and no exception.",
+      "originalText": "Solid arrows show what each part reads or produces. Dashed arrows show what the checks run.\nNothing in M5.3 writes to RustFS or PostgreSQL. The cache keeps no connection and no exception.",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "left"
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#ffffff"
+  },
+  "files": {}
+}

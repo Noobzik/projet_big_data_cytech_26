@@ -18,7 +18,9 @@ of the fact table. The fact table must hold exactly the configured months.
 The query files name the schema ``dw``, so ``read`` refuses them for another
 schema. Each read opens one short connection whose session is read-only, runs
 the check first, then the requested query files, ends the transaction with
-``ROLLBACK``, and discards every result when a check fails.
+``ROLLBACK``, and discards every result when a check fails. ``summary``
+applies the checks of a read to the summary of one month, without a database
+connection.
 
 The query files are trusted inputs of the repository, and the checks guard
 against a mistake in them, not against hostile SQL. PostgreSQL refuses to
@@ -232,6 +234,35 @@ def from_environment(environ=None):
         filesystem=filesystem,
         bucket=bucket,
     )
+
+
+def summary(warehouse, month):
+    """Read the validation summary of one month with the checks of ``read``.
+
+    Parameters
+    ----------
+    warehouse : Warehouse
+        Settings returned by ``from_environment``.
+    month : str
+        Month written ``YYYY-MM``.
+
+    Returns
+    -------
+    tuple
+        ``(accepted, completed_at)``, the ``rows.accepted`` integer and the
+        ``completedAt`` text of the summary, read without a database
+        connection.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the summary does not exist.
+    OSError
+        If PyArrow cannot read the summary.
+    WarehouseError
+        If the summary is incomplete or describes another month.
+    """
+    return _summary(month, _summary_bytes(warehouse, month))
 
 
 def read(warehouse, queries=(), directory=QUERY_DIRECTORY):

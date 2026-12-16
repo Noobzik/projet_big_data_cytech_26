@@ -268,6 +268,15 @@ def test_invalid_summary(warehouse, lake, database, change, message):
     rewrite(lake, "2026-06", change)
     with pytest.raises(ValueError, match=message):
         warehouse_access.read(warehouse)
+    with pytest.raises(warehouse_access.WarehouseError, match=message):
+        warehouse_access.summary(warehouse, "2026-06")
+    assert database.connects == []
+
+
+def test_summary_reads_one_month_without_a_connection(warehouse, lake,
+                                                      database):
+    assert warehouse_access.summary(warehouse, "2026-06") == (
+        ACCEPTED["2026-06"], COMPLETED["2026-06"])
     assert database.connects == []
 
 
