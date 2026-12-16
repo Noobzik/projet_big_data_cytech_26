@@ -130,6 +130,12 @@ rows that psycopg returns:
 rounding. Each read opens and closes its own connection. No connection is shared
 between Streamlit sessions or cached.
 
+`summary(warehouse, month)` reads the validation summary of one month without a
+database connection and applies the checks of `read`: the summary must name
+the month in `sourceMonth`, and hold an integer `rows.accepted` and a text
+`completedAt`. It returns `(accepted, completed_at)`, and raises
+`WarehouseError` otherwise. The dashboard builds the key of a kept read with it.
+
 A query file is requested by its name, `bqNN_<topic>.sql` with lowercase
 letters, digits, and underscores, and is read from `exo3_sql_olap/queries/` at
 the repository root, whatever the working directory. Another name, a path, or a
@@ -241,7 +247,7 @@ the read-only guard.
 
 ## Charts and Filters
 
-[![M5.3 workflow. At each run, dashboard.py reads the validation summary of each configured month without a database connection, and the text of the twelve M4.4 query files, bq01 to bq12. st.cache_data keeps one Reading, keyed by host, port, database, user, and schema, by the month, accepted rows, and completedAt of each summary, and by each query text, without hashing the password or the filesystem. On a miss only, it calls warehouse_access.read with the twelve files, requires the certified months to equal the summaries of the key and the query texts to be unchanged, and runs indicators.check, which names the file and the column of a missing column or an unexpected grouping. A failed read is not cached. indicators.py, without Streamlit, selects the returned rows of K01 to K22 for the seven global filters, recomputes no measure, and builds tables in Decimal and charts in float with one row per mark, stacked only in K10 and K14. The page shows nine tabs of Altair charts and tables, or st.error without the details of a database or storage error and no indicator. A filter change runs no query file. 101 offline cases test indicators.py, 22 AppTest cases test the page, and 24 live cases compare the indicators with the reference values on nyc_taxi.](../docs/diagrams/m5-3-dashboard-charts.svg)](../docs/diagrams/m5-3-dashboard-charts.svg)
+[![M5.3 workflow. At each run, dashboard.py reads the validation summary of each configured month without a database connection, and the text of the twelve M4.4 query files, bq01 to bq12. st.cache_data keeps one Reading, keyed by host, port, database, user, and schema, by the month, accepted rows, and completedAt of each summary, and by each query text, without hashing the password or the filesystem. On a miss only, it calls warehouse_access.read with the twelve files, requires the certified months to equal the summaries of the key and the query texts to be unchanged, and runs indicators.check, which names the file and the column of a missing column or an unexpected grouping. A failed read is not cached. indicators.py, without Streamlit, selects the returned rows of K01 to K22 for the seven global filters, recomputes no measure, and builds tables in Decimal and charts in float with one row per mark, stacked only in K10 and K14. The page shows nine tabs of Altair charts and tables, or st.error without the details of a database or storage error and no indicator. A filter change runs no query file. 113 offline cases test indicators.py, 32 AppTest cases test the page, and 24 live cases compare the indicators with the reference values on nyc_taxi.](../docs/diagrams/m5-3-dashboard-charts.svg)](../docs/diagrams/m5-3-dashboard-charts.svg)
 
 [Editable Excalidraw source](../docs/diagrams/m5-3-dashboard-charts.excalidraw).
 
@@ -267,9 +273,14 @@ query file, the groupings, and the columns of its
 [query rows](../docs/dashboard-indicators.md#query-rows-and-labels), and builds
 its view. `dashboard.py` renders the views with Streamlit and Altair. After each
 read, `indicators.check` requires every column and every `grouping` value
-that the indicators and filters read, and one row for each count grouping. A
-missing column or an unexpected `grouping` value raises `ValueError` with the
-file and the column, and the page then shows that cause and no indicator.
+that the indicators and filters read, exactly one row for each count grouping
+and for the `total` grouping of `bq05_airport_trips.sql`, even without
+airport trips, and exactly one `source_month` row of `bq12_file_quality.sql`
+for each certified month with accepted trips and for no other month. An airport
+role or a flag of a file may return no row. A failed check raises
+`WarehouseError` with the file and the column or the grouping. The page then
+shows that cause and no indicator, and keeps no result, so the next run reads
+again.
 
 The indicators show the values that the files return and recompute none: no
 share, mean, or sum, no `total_amount` from its components, no sum of the
@@ -280,7 +291,12 @@ K10 and K14 stack their bars. K04 shows, for each role, bars of the geographic
 zones ranked by trips, and its tables list every geographic row. The zones
 whose `is_geographic` is not true, 264 and 265 on `nyc_taxi`, appear only in
 K06. K07 shows the first `zone_flow` rows in the order of the file, trips
-descending, as a table, and no chart receives every `zone_flow` row.
+descending, as a table, and no chart receives every `zone_flow` row. The line
+of K01 breaks between two shown days that are not consecutive, such as around
+an excluded pickup month, and its tooltip shows the date as the file returns
+it. K20 lists every flag that a source file returns, shows 0 occurrences for a
+selected file without that flag, and shows no row when no source file is
+selected.
 
 ### Filters
 
@@ -307,7 +323,8 @@ No global filter reaches K03, K07, or K08, and each of them says so. No filter
 reaches the count rows beside a result, such as `without_date_key`. The role
 filter keeps the `total` row of K09, which counts each eligible trip once. The
 payment type filter keeps the shares of K14 as returned, so the stack of a
-month reaches 1 only when every payment type is selected.
+month reaches 1 only when every payment type with trips in that month is
+selected.
 
 Under Display, two sliders set the bars per role of K04, from 5 to 50 and 20 by
 default, and the `zone_flow` rows of K07, from 5 to 50 and 10 by default. A
@@ -335,8 +352,12 @@ calendar. The notes keep the two apart.
 
 `read_indicators` keeps the `Reading` of one read with `st.cache_data`, under
 the rule [D20](../docs/architecture.md#decisions). At each run, the page reads
-the validation summary of each configured month, without a database
-connection, and the text of each query file. The key of the kept result holds:
+the validation summary of each configured month with `warehouse_access.summary`,
+without a database connection, and the text of each query file. The summaries
+pass the checks of a read before the page looks up the kept result, so a
+summary that names another month, omits `sourceMonth`, or holds a count or a
+completion time of another type fails the run as it fails a read. The key of
+the kept result holds:
 
 - the target, host, port, database, user, and schema, because two databases
     can hold the same summaries;
@@ -350,7 +371,8 @@ next run after a failed read reads again. On a miss, the page calls
 certifies must equal the summaries of the key, and each query text must be the
 same after the read, or the result is discarded and the page asks for a reload.
 A filter, a display setting, a reload, or a new session with the same key
-reuses the result and runs no query file. The kept `Reading` holds the certified
+reuses the result: the run reads the summaries and the text of the query files
+again to build the key, but executes no query. The kept `Reading` holds the certified
 months and the rows, not a connection, and every session of the server shares
 it.
 
@@ -391,12 +413,17 @@ The screenshots show the page on `nyc_taxi` on 15 December 2026:
 `tests/test_indicators.py` checks `indicators.py` offline, on the results that
 `tests/conftest.py` builds for the twelve files: the columns and groupings of
 the catalog against the files of `exo3_sql_olap/queries/`, the filters, the
-labels, one row per mark, the stacks, the rows of K07, and the errors of
-`check`. `tests/test_dashboard.py` runs the page in AppTest with `read`
-replaced and the summaries in a temporary directory. It checks one read per
-load, no read on a filter change, a new read when a summary changes, no kept
-result when a summary changes during the read, no indicator and no cached
-result after a failed read, each tab, and the behavior of the M5.2 page.
+labels, one row per mark, the stacks, the rows of K07, the segments and dates
+of K01, the 0 occurrences of K20 for the selected files, distinct tooltip
+titles, and the errors of `check`, including a missing or repeated airport
+total and a missing, repeated, or unexpected `source_month` row.
+`tests/test_dashboard.py` runs the page in AppTest with `read` replaced and
+the summaries in a temporary directory. It checks one read per load, no read on
+a filter change, a new read when a summary changes, no kept result when a
+summary changes during the read, the checks of a read on the summaries of a
+kept result, no indicator and no cached result after a failed read or a
+rejected result, then a new read, a certified month without accepted trips, the
+line and tooltip of K01, each tab, and the behavior of the M5.2 page.
 
 `tests/test_indicators_live.py` carries the marker `live`. It reads `nyc_taxi`
 once and compares the indicators with the reference values of the catalog and
@@ -405,5 +432,5 @@ through `Decimal.quantize`. A derived value is checked through the operation
 that it states. A value that only the notebook measures is not compared, and a
 pickup month and a source file keep their own counts.
 
-On 15 December 2026, `uv run --locked pytest` passed 273 tests and deselected
-the 32 live tests, which then passed with `-m live` in 137.61 seconds.
+On 16 December 2026, `uv run --locked pytest` passed 308 tests and deselected
+the 32 live tests, which then passed with `-m live` in 132.66 seconds.

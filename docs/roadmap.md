@@ -238,7 +238,8 @@ and recompute no measure. The page keeps the read under the cache rule
 0.606 seconds** without a new read. The live tests matched the reference values of the catalog
 and the expected results of M4.4: **4,090,823**, **3,837,239**, and **3,530,063** trips per pickup
 month with 68 without a date key, and **4,090,836**, **3,837,248**, and **3,530,109** trips per
-source file. Offline, **273 tests** passed, and **32 live tests** passed with `-m live`.
+source file. On 16 December 2026, **308 tests** passed offline, and the **32 live tests** passed
+with `-m live`.
 
 ### M6. Fare Prediction — Exercise 5
 
