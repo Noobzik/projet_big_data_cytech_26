@@ -7,6 +7,7 @@ import pytest
 
 from conftest import make_trips
 from taxi_fare import config, data, evaluation
+from taxi_fare.features import CATEGORICAL_FEATURES
 from taxi_fare.models import REGISTRY, get_model
 from taxi_fare.validation import DataValidationError
 
@@ -34,6 +35,14 @@ def test_route_linear_beats_mean(trips):
         pipeline = get_model(name, min_pair_count=2).fit(trips, trips[config.TARGET])
         scores[name] = evaluation.evaluate(pipeline, trips)["overall"]["rmse"]
     assert scores["route_linear"] < scores["mean"]
+
+
+def test_lightgbm_uses_the_categories(trips):
+    pipeline = get_model("lightgbm", {"n_estimators": 5}, min_pair_count=2)
+    pipeline.fit(trips, trips[config.TARGET])
+    model = pipeline.named_steps["model"]
+    used = model.booster_.dump_model()["pandas_categorical"], model.booster_.params
+    assert used[1]["categorical_column"] == list(range(len(CATEGORICAL_FEATURES)))
 
 
 def test_model_needing_actual_distance_rejects_rides_without_it(trips, request_rows):
