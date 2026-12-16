@@ -1,7 +1,10 @@
 """Check the certified reads on the loaded warehouse and RustFS.
 
 These tests run only with ``-m live``, after ``set -a; . ../.env; set +a``.
-A missing setting or service fails them.
+A missing setting or service fails them. PostgreSQL refuses a write to a
+warehouse table and a file of two statements before they change anything.
+It executes a ``COMMIT`` or a file without statement, and the reader
+rejects the result afterwards.
 """
 
 import psycopg
@@ -70,14 +73,15 @@ def test_the_transaction_is_repeatable_read_and_read_only(warehouse,
         ("repeatable read", "on", "on", "nyc-taxi-dashboard")]
 
 
-def test_a_write_is_refused(warehouse, tmp_path):
+def test_postgresql_refuses_a_write_to_a_warehouse_table(warehouse,
+                                                         tmp_path):
     name = query(tmp_path, "bq91_delete_nothing.sql",
                  "DELETE FROM dw.fact_trip WHERE false;\n")
     with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
         warehouse_access.read(warehouse, [name], tmp_path)
 
 
-def test_two_statements_are_refused(warehouse, tmp_path):
+def test_postgresql_refuses_two_statements(warehouse, tmp_path):
     name = query(tmp_path, "bq92_two_statements.sql",
                  "SELECT 1;\nSELECT 2;\n")
     with pytest.raises(psycopg.errors.SyntaxError, match="multiple commands"):
@@ -87,7 +91,9 @@ def test_two_statements_are_refused(warehouse, tmp_path):
 @pytest.mark.parametrize("text", [
     "COMMIT;\n", "COMMIT AND CHAIN;\n", "-- no statement\n",
 ], ids=["commit", "commit-and-chain", "empty"])
-def test_a_statement_other_than_select_is_refused(warehouse, tmp_path, text):
+def test_the_reader_rejects_a_result_other_than_select(warehouse, tmp_path,
+                                                       text):
     name = query(tmp_path, "bq93_not_a_select.sql", text)
-    with pytest.raises(ValueError, match="is not one SELECT statement"):
+    with pytest.raises(warehouse_access.WarehouseError,
+                       match="is not one SELECT statement"):
         warehouse_access.read(warehouse, [name], tmp_path)
