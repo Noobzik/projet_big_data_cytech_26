@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
+import numpy as np
 import pandas as pd
 import pyarrow.dataset as ds
 import pyarrow.fs as pafs
@@ -133,25 +134,6 @@ def load_month(year, month, refresh=False):
     return trips
 
 
-def load_months(months, refresh=False):
-    """Load several months and concatenate them.
-
-    Parameters
-    ----------
-    months : list of str
-        Months written as ``YYYY-MM``.
-    refresh : bool, optional
-        Read the data lake again even if the months are cached (default False).
-
-    Returns
-    -------
-    pandas.DataFrame
-        Trips of all the months.
-    """
-    frames = [load_month(*parse_month(m), refresh=refresh) for m in months]
-    return pd.concat(frames, ignore_index=True)
-
-
 def add_target(trips):
     """Add the target (price before tip) and the trip duration.
 
@@ -228,22 +210,13 @@ def apply_filters(trips, rules):
     return trips.loc[keep].reset_index(drop=True)
 
 
-def sample(trips, fraction, seed=config.DEFAULT_SEED):
-    """Draw a random fraction of the trips (to train faster while tuning).
+def check_fraction(fraction):
+    """Check a sampling fraction.
 
     Parameters
     ----------
-    trips : pandas.DataFrame
-        Trips.
     fraction : float
-        Fraction kept, between 0 (excluded) and 1.
-    seed : int, optional
-        Random seed.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Sampled trips (all of them when ``fraction`` is 1).
+        Fraction of the trips kept.
 
     Raises
     ------
@@ -252,22 +225,94 @@ def sample(trips, fraction, seed=config.DEFAULT_SEED):
     """
     if not 0 < fraction <= 1:
         raise ValueError(f"sample fraction must be in ]0, 1], got {fraction}")
-    if fraction == 1:
-        return trips
-    return trips.sample(frac=fraction, random_state=seed).reset_index(drop=True)
 
 
-def prepare(months, rules, fraction=1.0, seed=config.DEFAULT_SEED, refresh=False):
-    """Load, add the target, filter and sample some months: the full data step.
+def split_month(trips, fraction=1.0, seed=config.DEFAULT_SEED, shares=None):
+    """Split the trips of one month at random, then sample each part.
+
+    The trips are shuffled once and cut into consecutive parts, and sampling keeps the
+    beginning of each part. So a trip stays in the same part whatever the fraction: a test
+    trip is never used for training, even when tuning on a smaller sample.
 
     Parameters
     ----------
-    months : list of str
+    trips : pandas.DataFrame
+        Filtered trips of one month.
+    fraction : float, optional
+        Fraction of each part kept (default 1, all).
+    seed : int or list of int, optional
+        Random seed.
+    shares : dict, optional
+        Share of each part, summing to 1 (default: ``config.SPLIT_SHARES``).
+
+    Returns
+    -------
+    dict of str to pandas.DataFrame
+        Trips of each part.
+    """
+    check_fraction(fraction)
+    shares = shares or config.SPLIT_SHARES
+    order = np.random.default_rng(seed).permutation(len(trips))
+    parts, start, cumulated = {}, 0, 0.0
+    for name, share in shares.items():
+        cumulated += share
+        end = round(len(trips) * cumulated)
+        kept = start + round((end - start) * fraction)
+        parts[name] = trips.iloc[order[start:kept]].reset_index(drop=True)
+        start = end
+    return parts
+
+
+def prepare_splits(months, rules, fraction=1.0, seed=config.DEFAULT_SEED, refresh=False,
+                   shares=None):
+    """Load, filter, split and sample some months: the full data step.
+
+    The months are processed one by one, so every month has the same weight in each part
+    as in the data, and only one full month is in memory at a time.
+
+    Parameters
+    ----------
+    months : sequence of str
         Months written as ``YYYY-MM``.
     rules : FilterConfig
         Filter settings.
     fraction : float, optional
-        Fraction of the filtered trips kept (default 1, all).
+        Fraction of the filtered trips kept in each month and part (default 1, all).
+    seed : int, optional
+        Random seed of the split and of the sampling.
+    refresh : bool, optional
+        Read the data lake again even if the months are cached.
+    shares : dict, optional
+        Share of each part (default: ``config.SPLIT_SHARES``).
+
+    Returns
+    -------
+    dict of str to pandas.DataFrame
+        ``train``, ``validation`` and ``test`` trips (or the keys of ``shares``).
+    """
+    shares = shares or config.SPLIT_SHARES
+    parts = {name: [] for name in shares}
+    for text in months:
+        year, month = parse_month(text)
+        trips = apply_filters(add_target(load_month(year, month, refresh=refresh)), rules)
+        for name, part in split_month(trips, fraction, [seed, year, month], shares).items():
+            parts[name].append(part)
+    return {name: pd.concat(frames, ignore_index=True) for name, frames in parts.items()}
+
+
+def prepare(months, rules, fraction=1.0, seed=config.DEFAULT_SEED, refresh=False):
+    """Load, filter and sample whole months, without splitting them.
+
+    Used by the time-based check, where whole months are kept for the test.
+
+    Parameters
+    ----------
+    months : sequence of str
+        Months written as ``YYYY-MM``.
+    rules : FilterConfig
+        Filter settings.
+    fraction : float, optional
+        Fraction of the filtered trips kept in each month (default 1, all).
     seed : int, optional
         Random seed of the sampling.
     refresh : bool, optional
@@ -278,5 +323,4 @@ def prepare(months, rules, fraction=1.0, seed=config.DEFAULT_SEED, refresh=False
     pandas.DataFrame
         Trips ready for training or evaluation.
     """
-    trips = add_target(load_months(months, refresh=refresh))
-    return sample(apply_filters(trips, rules), fraction, seed)
+    return prepare_splits(months, rules, fraction, seed, refresh, shares={"all": 1.0})["all"]

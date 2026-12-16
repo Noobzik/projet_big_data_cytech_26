@@ -30,6 +30,8 @@ CATEGORICAL_FEATURES = [
     "hour_band",
 ]
 PASSENGER_FEATURE = ["passenger_count"]
+# Seasonal traffic. Optional: a model tested on months it never saw must not use it.
+MONTH_FEATURE = ["month"]
 ENCODINGS = ("onehot", "ordinal", "route")
 
 PAIR = ["pickup_location_id", "dropoff_location_id"]
@@ -46,10 +48,12 @@ def add_time_features(trips):
     Returns
     -------
     pandas.DataFrame
-        Copy with ``hour``, ``day_of_week`` (0 = Monday), ``is_weekend`` and ``hour_band``.
+        Copy with ``month``, ``hour``, ``day_of_week`` (0 = Monday), ``is_weekend`` and
+        ``hour_band``.
     """
     trips = trips.copy()
     pickup = trips["pickup_datetime"]
+    trips["month"] = pickup.dt.month
     trips["hour"] = pickup.dt.hour
     trips["day_of_week"] = pickup.dt.day_of_week
     trips["is_weekend"] = (trips["day_of_week"] >= 5).astype(int)
@@ -196,15 +200,18 @@ class RouteStats(BaseEstimator, TransformerMixin):
         return trips
 
 
-def build_preprocessor(encoding):
+def build_preprocessor(encoding, use_month=True):
     """Turn the trip features into the matrix given to the model.
 
     Parameters
     ----------
     encoding : {"onehot", "ordinal", "route"}
         - ``onehot``: scaled numbers and one-hot categories (linear models, neural nets);
-        - ``ordinal``: raw numbers and integer categories (tree models);
+        - ``ordinal``: integer categories first, in the order of ``CATEGORICAL_FEATURES``,
+          then raw numbers (tree models);
         - ``route``: only the estimated distance and duration (simple baselines).
+    use_month : bool, optional
+        Use the month of the pickup (default True). Ignored by ``route``.
 
     Returns
     -------
@@ -217,19 +224,21 @@ def build_preprocessor(encoding):
         If the encoding is unknown.
     """
     passengers = SimpleImputer(strategy="median", add_indicator=True)
+    month = MONTH_FEATURE if use_month else []
     if encoding == "onehot":
         return ColumnTransformer([
             ("numeric", StandardScaler(), NUMERIC_FEATURES),
             ("passengers", Pipeline([("impute", passengers), ("scale", StandardScaler())]),
              PASSENGER_FEATURE),
-            ("categories", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL_FEATURES),
+            ("categories", OneHotEncoder(handle_unknown="ignore"),
+             CATEGORICAL_FEATURES + month),
         ])
     if encoding == "ordinal":
         return ColumnTransformer([
-            ("numeric", "passthrough", NUMERIC_FEATURES),
-            ("passengers", passengers, PASSENGER_FEATURE),
             ("categories", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
              CATEGORICAL_FEATURES),
+            ("numeric", "passthrough", NUMERIC_FEATURES + month),
+            ("passengers", passengers, PASSENGER_FEATURE),
         ])
     if encoding == "route":
         return ColumnTransformer([("route", "passthrough", ROUTE_FEATURES)])
@@ -237,7 +246,7 @@ def build_preprocessor(encoding):
 
 
 def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_COUNT,
-                   use_actual_distance=False):
+                   use_actual_distance=False, use_month=True):
     """Assemble the full model: features, preprocessing and estimator.
 
     The pipeline is fitted on training trips (``data.prepare``) and predicts from the
@@ -253,6 +262,8 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
         See ``RouteStats``.
     use_actual_distance : bool, optional
         See ``RouteStats``.
+    use_month : bool, optional
+        See ``build_preprocessor``.
 
     Returns
     -------
@@ -263,6 +274,6 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
         ("time", TimeFeatures()),
         ("route", RouteStats(min_pair_count=min_pair_count,
                              use_actual_distance=use_actual_distance)),
-        ("preprocess", build_preprocessor(encoding)),
+        ("preprocess", build_preprocessor(encoding, use_month)),
         ("model", estimator),
     ])

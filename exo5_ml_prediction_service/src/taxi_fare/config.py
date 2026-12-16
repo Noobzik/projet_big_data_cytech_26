@@ -62,3 +62,8 @@ DEFAULT_PAYMENT_TYPES = (1, 2)
 DEFAULT_MAX_PRICE = 500.0
 DEFAULT_MIN_PAIR_COUNT = 20
 DEFAULT_SEED = 42
+DEFAULT_MONTHS = tuple(f"2024-{month:02d}" for month in range(1, 13))
+DEFAULT_SAMPLE_FRAC = 0.2
+
+# Share of each month given to each split (random split, see data.split_month).
+SPLIT_SHARES = {"train": 0.70, "validation": 0.15, "test": 0.15}

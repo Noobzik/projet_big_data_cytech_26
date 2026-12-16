@@ -7,7 +7,7 @@ import pytest
 from taxi_fare import data
 
 
-def make_trips(n=400, seed=0):
+def make_trips(n=400, seed=0, month="2024-02"):
     """Build ``n`` fake trips with the columns of nyc-clean.
 
     The price grows with the distance, so models have something to learn.
@@ -18,6 +18,8 @@ def make_trips(n=400, seed=0):
         Number of trips.
     seed : int, optional
         Random seed.
+    month : str, optional
+        Month of the pickups, ``YYYY-MM``.
 
     Returns
     -------
@@ -25,7 +27,7 @@ def make_trips(n=400, seed=0):
         Trips with the columns of ``config.SOURCE_COLUMNS``.
     """
     rng = np.random.default_rng(seed)
-    pickup = pd.Timestamp("2024-02-01") + pd.to_timedelta(
+    pickup = pd.Timestamp(f"{month}-01") + pd.to_timedelta(
         rng.integers(0, 28 * 24 * 60, n), unit="min")
     distance = rng.uniform(0.5, 15, n).round(2)
     duration = pd.to_timedelta((distance * 4 + rng.uniform(1, 10, n)).round(), unit="min")

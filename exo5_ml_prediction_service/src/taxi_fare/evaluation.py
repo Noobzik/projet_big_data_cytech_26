@@ -54,8 +54,8 @@ def segment_metrics(trips, y_pred):
     Returns
     -------
     dict
-        For each grouping (``airport``, ``distance_band``, ``rate_code_id``), the metrics
-        of each group.
+        For each grouping (``airport``, ``distance_band``, ``rate_code_id``, ``month``),
+        the metrics of each group.
     """
     y_true = trips[config.TARGET].to_numpy()
     y_pred = np.asarray(y_pred)
@@ -65,6 +65,7 @@ def segment_metrics(trips, y_pred):
         "airport": airport.map({True: "airport", False: "no_airport"}),
         "distance_band": pd.cut(trips["trip_distance"], DISTANCE_BANDS).astype(str),
         "rate_code_id": trips["rate_code_id"].astype(str),
+        "month": trips["pickup_datetime"].dt.strftime("%Y-%m"),
     }
     result = {}
     for name, labels in groupings.items():
@@ -157,25 +158,30 @@ def load_results(results_dir=None):
     Returns
     -------
     pandas.DataFrame
-        One row per run: name, model, main settings, test and train metrics.
+        One row per run: name, model, main settings, train, validation and test metrics.
+        The test metrics are empty for the runs that did not use the test part.
     """
     results_dir = results_dir or config.RESULTS_DIR
     rows = []
     for path in sorted(results_dir.glob("*.json")):
         content = json.loads(path.read_text(encoding="utf-8"))
         run_config = content["config"]
-        test = content["metrics"]["test"]["overall"]
-        train = content["metrics"].get("train", {}).get("overall", {})
+        train, validation, test = (content["metrics"].get(part, {}).get("overall", {})
+                                   for part in ("train", "validation", "test"))
         rows.append({
             "run": content["run"],
             "model": run_config["model"],
             "params": json.dumps(run_config.get("params", {})),
+            "split": run_config.get("split"),
+            "month": run_config.get("use_month"),
             "train_rows": train.get("n"),
             "actual_distance": run_config.get("use_actual_distance", False),
             "train_rmse": train.get("rmse"),
-            "test_rmse": test["rmse"],
-            "test_mae": test["mae"],
-            "test_r2": test["r2"],
+            "val_rmse": validation.get("rmse"),
+            "val_mae": validation.get("mae"),
+            "test_rmse": test.get("rmse"),
+            "test_mae": test.get("mae"),
+            "test_r2": test.get("r2"),
             "fit_seconds": run_config.get("fit_seconds"),
         })
     return pd.DataFrame(rows)
