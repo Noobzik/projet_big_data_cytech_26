@@ -33,3 +33,6 @@ mlartifacts/
 
 # Système
 .DS_Store
+
+# Jars des jobs Spark (make jars), reconstruits à partir du code
+jobs/*.jar
