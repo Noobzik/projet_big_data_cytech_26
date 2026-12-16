@@ -1,0 +1,348 @@
+{
+  "model": "hgb",
+  "train_months": [
+    "2024-10",
+    "2024-11"
+  ],
+  "eval_months": [
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03"
+  ],
+  "train_fraction": 0.1,
+  "eval_fraction": 0.05,
+  "n_train": 716506,
+  "toll_start": "2025-01-05",
+  "chiffres_cles": {
+    "dans la zone": {
+      "avant": {
+        "periodes": [
+          "2024-10",
+          "2024-11",
+          "2024-12"
+        ],
+        "vitesse_mediane": 7.417,
+        "prix_moyen": 18.686,
+        "peage_moyen": 0.0,
+        "biais_test": -0.924
+      },
+      "apres": {
+        "periodes": [
+          "2025-01 (5-31)",
+          "2025-02",
+          "2025-03"
+        ],
+        "vitesse_mediane": 8.371,
+        "prix_moyen": 18.091,
+        "peage_moyen": 0.747,
+        "biais_test": 0.284
+      }
+    },
+    "entre ou sort": {
+      "avant": {
+        "periodes": [
+          "2024-10",
+          "2024-11",
+          "2024-12"
+        ],
+        "vitesse_mediane": 10.101,
+        "prix_moyen": 33.969,
+        "peage_moyen": 0.0,
+        "biais_test": -0.934
+      },
+      "apres": {
+        "periodes": [
+          "2025-01 (5-31)",
+          "2025-02",
+          "2025-03"
+        ],
+        "vitesse_mediane": 11.287,
+        "prix_moyen": 31.846,
+        "peage_moyen": 0.731,
+        "biais_test": 0.417
+      }
+    },
+    "hors zone": {
+      "avant": {
+        "periodes": [
+          "2024-10",
+          "2024-11",
+          "2024-12"
+        ],
+        "vitesse_mediane": 9.997,
+        "prix_moyen": 26.009,
+        "peage_moyen": 0.0,
+        "biais_test": -0.093
+      },
+      "apres": {
+        "periodes": [
+          "2025-01 (5-31)",
+          "2025-02",
+          "2025-03"
+        ],
+        "vitesse_mediane": 10.427,
+        "prix_moyen": 24.717,
+        "peage_moyen": 0.073,
+        "biais_test": 0.161
+      }
+    }
+  },
+  "periodes": [
+    {
+      "zone": "dans la zone",
+      "periode": "2024-10",
+      "courses": 74835,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 18.561,
+      "vitesse_mediane": 7.474,
+      "minutes_mediane": 12.017,
+      "rmse": 3.081,
+      "biais": -0.046
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2024-11",
+      "courses": 71479,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 18.259,
+      "vitesse_mediane": 7.5,
+      "minutes_mediane": 11.65,
+      "rmse": 3.172,
+      "biais": 0.056
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2024-12",
+      "courses": 72491,
+      "jeu": "test",
+      "peage_moyen": 0.0,
+      "prix_moyen": 19.236,
+      "vitesse_mediane": 7.275,
+      "minutes_mediane": 12.317,
+      "rmse": 4.239,
+      "biais": -0.924
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2025-01 (1-4)",
+      "courses": 7304,
+      "jeu": "test",
+      "peage_moyen": 0.001,
+      "prix_moyen": 17.444,
+      "vitesse_mediane": 8.438,
+      "minutes_mediane": 10.783,
+      "rmse": 3.868,
+      "biais": 1.478
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2025-01 (5-31)",
+      "courses": 60611,
+      "jeu": "test",
+      "peage_moyen": 0.745,
+      "prix_moyen": 17.651,
+      "vitesse_mediane": 8.513,
+      "minutes_mediane": 10.017,
+      "rmse": 2.546,
+      "biais": 0.648
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2025-02",
+      "courses": 70563,
+      "jeu": "test",
+      "peage_moyen": 0.748,
+      "prix_moyen": 18.056,
+      "vitesse_mediane": 8.253,
+      "minutes_mediane": 10.517,
+      "rmse": 2.664,
+      "biais": 0.29
+    },
+    {
+      "zone": "dans la zone",
+      "periode": "2025-03",
+      "courses": 80191,
+      "jeu": "test",
+      "peage_moyen": 0.748,
+      "prix_moyen": 18.456,
+      "vitesse_mediane": 8.368,
+      "minutes_mediane": 10.633,
+      "rmse": 2.788,
+      "biais": 0.002
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2024-10",
+      "courses": 59020,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 34.124,
+      "vitesse_mediane": 10.226,
+      "minutes_mediane": 20.35,
+      "rmse": 4.352,
+      "biais": -0.068
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2024-11",
+      "courses": 55469,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 33.145,
+      "vitesse_mediane": 10.147,
+      "minutes_mediane": 19.683,
+      "rmse": 4.545,
+      "biais": -0.027
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2024-12",
+      "courses": 54091,
+      "jeu": "test",
+      "peage_moyen": 0.0,
+      "prix_moyen": 34.645,
+      "vitesse_mediane": 9.915,
+      "minutes_mediane": 20.9,
+      "rmse": 5.63,
+      "biais": -0.934
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2025-01 (1-4)",
+      "courses": 5042,
+      "jeu": "test",
+      "peage_moyen": 0.001,
+      "prix_moyen": 32.638,
+      "vitesse_mediane": 11.642,
+      "minutes_mediane": 17.567,
+      "rmse": 5.75,
+      "biais": 1.945
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2025-01 (5-31)",
+      "courses": 43706,
+      "jeu": "test",
+      "peage_moyen": 0.728,
+      "prix_moyen": 31.052,
+      "vitesse_mediane": 11.175,
+      "minutes_mediane": 16.95,
+      "rmse": 3.736,
+      "biais": 0.804
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2025-02",
+      "courses": 48576,
+      "jeu": "test",
+      "peage_moyen": 0.73,
+      "prix_moyen": 31.404,
+      "vitesse_mediane": 11.101,
+      "minutes_mediane": 17.7,
+      "rmse": 4.092,
+      "biais": 0.469
+    },
+    {
+      "zone": "entre ou sort",
+      "periode": "2025-03",
+      "courses": 57718,
+      "jeu": "test",
+      "peage_moyen": 0.735,
+      "prix_moyen": 32.82,
+      "vitesse_mediane": 11.528,
+      "minutes_mediane": 17.883,
+      "rmse": 4.118,
+      "biais": 0.08
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2024-10",
+      "courses": 49345,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 26.577,
+      "vitesse_mediane": 10.07,
+      "minutes_mediane": 11.017,
+      "rmse": 6.178,
+      "biais": -0.008
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2024-11",
+      "courses": 47760,
+      "jeu": "entrainement",
+      "peage_moyen": 0.0,
+      "prix_moyen": 25.862,
+      "vitesse_mediane": 9.994,
+      "minutes_mediane": 10.817,
+      "rmse": 6.025,
+      "biais": -0.013
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2024-12",
+      "courses": 48540,
+      "jeu": "test",
+      "peage_moyen": 0.0,
+      "prix_moyen": 25.575,
+      "vitesse_mediane": 9.928,
+      "minutes_mediane": 10.467,
+      "rmse": 4.948,
+      "biais": -0.093
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2025-01 (1-4)",
+      "courses": 4694,
+      "jeu": "test",
+      "peage_moyen": 0.0,
+      "prix_moyen": 27.391,
+      "vitesse_mediane": 11.828,
+      "minutes_mediane": 9.908,
+      "rmse": 5.249,
+      "biais": 1.368
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2025-01 (5-31)",
+      "courses": 40762,
+      "jeu": "test",
+      "peage_moyen": 0.075,
+      "prix_moyen": 24.107,
+      "vitesse_mediane": 10.148,
+      "minutes_mediane": 9.933,
+      "rmse": 4.701,
+      "biais": 0.389
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2025-02",
+      "courses": 45554,
+      "jeu": "test",
+      "peage_moyen": 0.07,
+      "prix_moyen": 24.053,
+      "vitesse_mediane": 10.269,
+      "minutes_mediane": 10.45,
+      "rmse": 4.949,
+      "biais": 0.323
+    },
+    {
+      "zone": "hors zone",
+      "periode": "2025-03",
+      "courses": 52471,
+      "jeu": "test",
+      "peage_moyen": 0.073,
+      "prix_moyen": 25.768,
+      "vitesse_mediane": 10.78,
+      "minutes_mediane": 11.017,
+      "rmse": 5.441,
+      "biais": -0.157
+    }
+  ],
+  "mlflow_run_id": "9d385d28f32b4c27bc2b5fd6db36cec0"
+}

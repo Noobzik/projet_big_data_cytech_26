@@ -125,9 +125,48 @@ Résultat : 3 colonnes sur 25 sont en dérive.
 | `fare_amount` | 0,10 | tarif au compteur moyen de 20,10 $ → 18,33 $ |
 
 La cible `prix` bouge moins (0,08) : en moyenne, 25,52 $ → 24,03 $. La
-baisse du tarif au compteur compense en partie le péage. On ne peut pas
-séparer, sur ces seules données, l'effet de la saison (fêtes de fin
-d'année) de celui d'un trafic plus fluide après le péage.
+baisse du tarif au compteur compense en partie le péage. La démo
+ci-dessous montre qu'elle vient surtout d'un trafic plus rapide dans la
+zone du péage.
+
+## Effet du péage sur le modèle (démo)
+
+Un modèle entraîné **avant le péage** (octobre-novembre 2024, 10 %) est
+suivi mois par mois jusqu'en mars 2025, sur 5 % des courses de chaque mois
+(environ 1 million au total, moins d'une minute). Janvier est coupé au 5,
+et les courses sont classées en trois groupes : départ et arrivée dans la
+zone du péage, une seule extrémité dans la zone, hors zone.
+
+```powershell
+uv run python toll_effect.py
+uv run marimo edit ../notebooks/3.0-hj-effet-peage.py   # graphiques
+```
+
+Sorties : `reports/exo5-effet-peage.csv` (une ligne par zone et par
+période) et `reports/exo5-effet-peage.json` (le tableau et les chiffres
+clés). Le run est aussi enregistré dans MLflow, dans l'expérience
+`taxi-fare-peage`, avec une courbe par métrique. Aucun modèle n'est ajouté
+au registre : l'API n'est pas concernée.
+
+Courses dont le départ et l'arrivée sont dans la zone :
+
+| | oct.-déc. 2024 | 5 janv.-mars 2025 |
+|---|---|---|
+| Péage moyen payé | 0 $ | 0,75 $ |
+| Vitesse médiane | 7,4 mph | 8,4 mph (+13 %) |
+| Prix moyen hors pourboire | 18,69 $ | 18,09 $ |
+| Biais du modèle d'avant le péage | −0,92 $ (décembre) | +0,28 $ |
+
+- Hors zone, la vitesse ne gagne que 4 % : les taxis vont surtout plus
+  vite **dans** la zone, ce que vise le péage.
+- Le compteur tourne moins longtemps : le prix baisse malgré le péage, et
+  le modèle d'avant le péage **surestime** ces courses (+0,65 $ du 5 au
+  31 janvier) au lieu de les sous-estimer de 0,75 $.
+- Son erreur ne se dégrade pas : RMSE dans la zone de 2,5 à 2,8 $ après le
+  péage, contre 4,2 $ en décembre, mois de fêtes plus irrégulier.
+- Limites : trois mois après le péage seulement, et la saison se mêle à
+  l'effet du péage. Il faudrait les mêmes mois un an plus tôt pour les
+  séparer complètement.
 
 ## Résultats (test sur tout mars 2025, 3,8 millions de courses)
 
@@ -156,12 +195,13 @@ Détails : `notebooks/2.0-hj-modeles.py` et
 | `tracking.py` | enregistrement des runs et du modèle dans MLflow |
 | `api.py` | API web de devis (FastAPI) |
 | `drift.py` | rapport de dérive avant / après le péage (Evidently) |
+| `toll_effect.py` | effet du péage sur les courses et sur le modèle |
 
 ## Qualité
 
 ```powershell
 uv run pytest        # tests (sans RustFS : données synthétiques)
-uv run flake8 src tests train.py predict.py drift.py
+uv run flake8 src tests train.py predict.py drift.py toll_effect.py
 ```
 
 pandas est fixé en version 2 (`pandas>=2.2,<3`) : Evidently 0.7.23, la
