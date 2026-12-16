@@ -6,9 +6,11 @@ The indicators K01 to K22 of ``indicators.py`` come from one call of
 the files in one snapshot. ``st.cache_data`` keeps the result of that read,
 keyed by the connection target, the month, accepted rows, and completion
 time of each validation summary, and the text of each query file. Each run
-of the page reads the summaries again, without a database connection, so a
-filter change reads no query file while every summary is unchanged. A failed
-read raises, and Streamlit caches no exception.
+of the page reads and checks the summaries again, with the checks of
+``warehouse_access.summary`` and without a database connection, and reads
+the text of the query files again. A filter change therefore executes no
+query while every summary and query text is unchanged. A failed read
+raises, and Streamlit caches no exception.
 
 The page shows the certification table and the indicators only when the
 read succeeds, and only the cause of the failure otherwise. A failed check
@@ -18,14 +20,11 @@ because the messages of psycopg, PyArrow, and the standard library can name
 the host, the user, the endpoint, the bucket, or a key.
 """
 
-import json
-
 import altair as alt
 import psycopg
 import pyarrow as pa
 import streamlit as st
 
-import cleaned_months
 import indicators
 import warehouse_access
 
@@ -146,7 +145,9 @@ def summaries(warehouse):
     -------
     tuple of tuple
         ``(month, accepted, completed_at)`` of the validation summary of each
-        configured month, read without a database connection.
+        configured month, read without a database connection and checked by
+        ``warehouse_access.summary``, as a read checks it, before the cache
+        is looked up.
 
     Raises
     ------
@@ -155,22 +156,10 @@ def summaries(warehouse):
     OSError
         If PyArrow cannot read a validation summary.
     warehouse_access.WarehouseError
-        If a validation summary lacks one of these fields.
+        If a validation summary is incomplete or describes another month.
     """
-    found = []
-    for month in warehouse.months:
-        key = cleaned_months.SUMMARY_KEY.format(month=month)
-        with warehouse.filesystem.open_input_stream(
-                f"{warehouse.bucket}/{key}") as stream:
-            data = stream.read()
-        try:
-            summary = json.loads(data)
-            found.append((month, summary["rows"]["accepted"],
-                          summary["completedAt"]))
-        except (KeyError, TypeError, ValueError):
-            raise warehouse_access.WarehouseError(
-                f"the validation summary of {month} is incomplete") from None
-    return tuple(found)
+    return tuple((month,) + warehouse_access.summary(warehouse, month)
+                 for month in warehouse.months)
 
 
 def certified(months):
@@ -219,16 +208,16 @@ def read_indicators(connection, months, texts, _warehouse):
     ------
     warehouse_access.WarehouseError
         If the read certifies other summaries than the check of the page, if
-        a query file changed during the read, or if a result lacks a column or
-        a grouping of the indicators, and every error of
-        ``warehouse_access.read``.
+        a query file changed during the read, or if a result fails
+        ``indicators.check``, and every error of ``warehouse_access.read``.
     """
     reading = warehouse_access.read(_warehouse, [name for name, _ in texts])
     if certified(reading.months) != months:
         raise warehouse_access.WarehouseError(MONTHS_CHANGED)
     if query_texts() != texts:
         raise warehouse_access.WarehouseError(QUERY_CHANGED)
-    indicators.check(reading.results)
+    indicators.check(reading.results, tuple(
+        month.month for month in reading.months if month.accepted))
     return reading
 
 
@@ -278,6 +267,8 @@ def chart(spec):
         encoding["color"] = _encode(alt.Color, spec.color)
     if spec.offset is not None:
         encoding["xOffset"] = _encode(alt.XOffset, spec.offset)
+    if spec.detail is not None:
+        encoding["detail"] = _encode(alt.Detail, spec.detail)
     base = alt.Chart(alt.Data(values=list(spec.rows)))
     if spec.mark == "bar":
         base = base.mark_bar(cornerRadiusEnd=0 if spec.stacked else 4)

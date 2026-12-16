@@ -6,13 +6,15 @@ import re
 
 import pytest
 
-from conftest import synthetic
+from conftest import SOURCE_FILES, synthetic
 import indicators
 import warehouse_access
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT.parent / "docs" / "dashboard-indicators.md"
 MONTHS = ("2026-05", "2026-06")
+AIRPORTS = "bq05_airport_trips.sql"
+FILES = "bq12_file_quality.sql"
 FILTERS = {filter_.name: filter_ for filter_ in indicators.FILTERS}
 TEMPLATES = {
     "bq06_amount_components.sql": {"amount": indicators.AMOUNTS},
@@ -178,8 +180,29 @@ def test_the_role_filter_reads_grouping_in_bq03_and_role_in_bq05():
                           "bq05_airport_trips.sql": "role"}[query]
 
 
+def without(results, query, keep):
+    """Return the results without the rows of a file that keep rejects."""
+    found = dict(results)
+    result = found[query]
+    found[query] = warehouse_access.QueryResult(result.columns, [
+        row for row in result.rows
+        if keep(dict(zip(result.columns, row)))])
+    return found
+
+
+def repeat(results, query, chosen):
+    """Return the results with the chosen rows of a file returned twice."""
+    found = dict(results)
+    result = found[query]
+    found[query] = warehouse_access.QueryResult(
+        result.columns, result.rows + [
+            row for row in result.rows
+            if chosen(dict(zip(result.columns, row)))])
+    return found
+
+
 def test_the_synthetic_results_pass_the_check(results):
-    indicators.check(results)
+    indicators.check(results, SOURCE_FILES)
 
 
 @pytest.mark.parametrize("key, grouping", [
@@ -256,6 +279,9 @@ def test_the_payment_type_filter_keeps_the_shares_of_k14(results):
         Decimal("0.6667"), Decimal("0.5000")]
     assert chart.color.sort == every.charts[0].color.sort == (
         "1 Credit card", "2 Cash")
+    assert ("The payment type filter keeps the shares as returned, so a "
+            "month reaches 1 only when every payment type with trips in "
+            "that month is selected.") in shown.notes
 
 
 @pytest.mark.parametrize("selection", [None, {
@@ -316,9 +342,9 @@ def test_a_missing_column_raises_and_names_the_file(results):
         result.columns[:index] + result.columns[index + 1:],
         [row[:index] + row[index + 1:] for row in result.rows])
     message = re.escape(f"{query} returns no column airport_fee_incomplete")
-    with pytest.raises(ValueError, match=message):
-        indicators.check(results)
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(warehouse_access.WarehouseError, match=message):
+        indicators.check(results, SOURCE_FILES)
+    with pytest.raises(warehouse_access.WarehouseError, match=message):
         indicators.view(results, "K09")
 
 
@@ -329,10 +355,10 @@ def test_an_unexpected_grouping_raises_and_names_the_file(results):
     row[result.columns.index("grouping")] = "payment_type_year"
     results[query] = warehouse_access.QueryResult(
         result.columns, result.rows + [tuple(row)])
-    with pytest.raises(ValueError, match=re.escape(
+    with pytest.raises(warehouse_access.WarehouseError, match=re.escape(
             f"{query} returns the unexpected value 'payment_type_year' in "
             "the column grouping")):
-        indicators.check(results)
+        indicators.check(results, SOURCE_FILES)
 
 
 def test_a_count_grouping_returns_one_row(results):
@@ -340,17 +366,76 @@ def test_a_count_grouping_returns_one_row(results):
     result = results[query]
     results[query] = warehouse_access.QueryResult(
         result.columns, result.rows + result.rows[-1:])
-    with pytest.raises(ValueError, match=re.escape(
+    with pytest.raises(warehouse_access.WarehouseError, match=re.escape(
             f"{query} returns 2 rows of 'without_date_key' in the column "
             "grouping, not one")):
-        indicators.check(results)
+        indicators.check(results, SOURCE_FILES)
 
 
 def test_a_missing_result_raises(results):
     del results["bq12_file_quality.sql"]
-    with pytest.raises(ValueError, match=re.escape(
+    with pytest.raises(warehouse_access.WarehouseError, match=re.escape(
             "the result of bq12_file_quality.sql is missing")):
-        indicators.check(results)
+        indicators.check(results, SOURCE_FILES)
+
+
+@pytest.mark.parametrize("change, count", [
+    (lambda found: without(found, AIRPORTS,
+                           lambda row: row["grouping"] != "total"), 0),
+    (lambda found: repeat(found, AIRPORTS,
+                          lambda row: row["grouping"] == "total"), 2),
+], ids=["missing", "duplicated"])
+def test_the_airport_total_returns_one_row(results, change, count):
+    with pytest.raises(warehouse_access.WarehouseError, match=re.escape(
+            f"{AIRPORTS} returns {count} rows of 'total' in the column "
+            "grouping, not one")):
+        indicators.check(change(results), SOURCE_FILES)
+
+
+def test_the_airport_roles_may_return_no_row(results):
+    found = without(results, AIRPORTS, lambda row: row["grouping"] == "total")
+    indicators.check(found, SOURCE_FILES)
+    shown = indicators.view(found, "K09")
+    assert shown.charts == ()
+    assert [len(table.rows) for table in shown.tables] == [0, 1]
+    assert indicators.view(found, "K10").charts == ()
+
+
+def source_file(month):
+    """Return whether a row is the source_month row of a month."""
+    return lambda row: (row["grouping"] == "source_month"
+                        and row["source_month"] == month)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda found: without(found, FILES, lambda row: not source_file(
+        "2026-07")(row)),
+     "returns 0 rows of 2026-07 in the grouping source_month, not one"),
+    (lambda found: repeat(found, FILES, source_file("2026-05")),
+     "returns 2 rows of 2026-05 in the grouping source_month, not one"),
+], ids=["missing", "duplicated"])
+def test_each_source_file_with_accepted_trips_returns_one_row(
+        results, change, message):
+    with pytest.raises(warehouse_access.WarehouseError,
+                       match=re.escape(f"{FILES} {message}")):
+        indicators.check(change(results), SOURCE_FILES)
+
+
+def test_a_source_file_row_needs_a_month_with_accepted_trips(results):
+    with pytest.raises(warehouse_access.WarehouseError, match=re.escape(
+            f"{FILES} returns a row of 2026-07 in the grouping source_month, "
+            "which is not a certified month with accepted trips")):
+        indicators.check(results, SOURCE_FILES[:2])
+    indicators.check(without(results, FILES,
+                             lambda row: row["source_month"] != "2026-07"),
+                     SOURCE_FILES[:2])
+
+
+def test_a_source_file_may_return_no_flag(results):
+    found = without(results, FILES,
+                    lambda row: row["grouping"] != "source_month_flag")
+    indicators.check(found, SOURCE_FILES)
+    assert indicators.view(found, "K20").tables[1].rows == ()
 
 
 def test_each_mean_ratio_and_sum_has_its_coverage_beside_it(results):
@@ -486,10 +571,59 @@ def test_a_null_coverage_has_no_cell_in_k21(results):
 
 def test_k20_shows_an_absent_flag_as_0_occurrences(results):
     pivot = indicators.view(results, "K20").tables[1]
-    assert {row["quality_flag"]: (row["2026-05"], row["2026-06"])
+    assert {row["quality_flag"]: tuple(row[month] for month in SOURCE_FILES)
             for row in pivot.rows} == {
-        "above_review_marker:trip_distance": (2, 1),
-        "dropoff_before_pickup": (0, 1)}
+        "above_review_marker:trip_distance": (2, 1, 0),
+        "dropoff_before_pickup": (0, 1, 0)}
+
+
+def test_k20_keeps_every_flag_for_the_selected_source_files(results):
+    pivot = indicators.view(results, "K20",
+                            {"source_file": {"2026-05"}}).tables[1]
+    assert list(pivot.rows) == [
+        {"quality_flag": "above_review_marker:trip_distance", "2026-05": 2},
+        {"quality_flag": "dropoff_before_pickup", "2026-05": 0}]
+    empty = indicators.view(results, "K20", {"source_file": set()})
+    assert [table.rows for table in empty.tables] == [(), ()]
+
+
+def test_k01_breaks_its_line_between_days_that_are_not_consecutive(results):
+    (chart,) = indicators.view(results, "K01").charts
+    assert chart.mark == "line" and chart.detail.name == "segment"
+    assert [(row["full_date"], row["segment"]) for row in chart.rows] == [
+        ("2026-05-01", 0), ("2026-05-02", 0), ("2026-06-01", 1)]
+    (shown,) = indicators.view(results, "K01",
+                               {"pickup_month": {"2026-06"}}).charts
+    assert [(row["full_date"], row["segment"]) for row in shown.rows] == [
+        ("2026-06-01", 0)]
+
+
+def test_k01_shows_the_calendar_date_on_hover(results):
+    (chart,) = indicators.view(results, "K01").charts
+    day = chart.tooltip[0]
+    assert (day.name, day.title, day.type) == (
+        "full_date_text", "Day", "nominal")
+    assert day.name != chart.x.name
+    assert [row["full_date_text"] for row in chart.rows] == [
+        row["full_date"] for row in chart.rows]
+
+
+def test_each_tooltip_title_names_one_field(results):
+    for key, shown in views(results).items():
+        for chart in shown.charts:
+            titles = [field.title for field in chart.tooltip]
+            assert len(titles) == len(set(titles)), key
+
+
+def test_k21_shows_the_status_of_each_cell(results):
+    (chart,) = indicators.view(results, "K21").charts
+    assert [field.title for field in chart.tooltip] == [
+        "Source file and payment code", "Field", "Coverage", "Status"]
+    assert [row["status"] for row in chart.rows
+            if row["cell"] == "2026-05, 1 Credit card"
+            and row["field"] == "vendor_id"] == ["complete"]
+    assert {row["status"] for row in chart.rows} == {
+        "complete", "incomplete"}
 
 
 def test_an_indicator_outside_a_filter_says_so(results):

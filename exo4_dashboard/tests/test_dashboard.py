@@ -79,6 +79,34 @@ def summarize(root, months):
             "completedAt": month.completed_at}))
 
 
+def rewrite(root, month, change):
+    """Apply a change to the validation summary of a month."""
+    path = root / BUCKET / cleaned_months.SUMMARY_KEY.format(month=month)
+    summary = json.loads(path.read_text())
+    change(summary)
+    path.write_text(json.dumps(summary))
+
+
+def altered(query, keep):
+    """Return the synthetic results without the rows that keep rejects."""
+    results = synthetic()
+    result = results[query]
+    results[query] = warehouse_access.QueryResult(result.columns, [
+        row for row in result.rows if keep(dict(zip(result.columns, row)))])
+    return results
+
+
+def repeated(query, chosen):
+    """Return the synthetic results with the chosen rows of a file twice."""
+    results = synthetic()
+    result = results[query]
+    results[query] = warehouse_access.QueryResult(
+        result.columns, result.rows + [
+            row for row in result.rows
+            if chosen(dict(zip(result.columns, row)))])
+    return results
+
+
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     """Replace the settings of the environment by a local bucket."""
@@ -225,6 +253,103 @@ def test_a_summary_changed_during_the_read_is_not_kept(settings,
     assert shows_no_indicator(page)
     page.run()
     assert calls == [QUERIES, QUERIES]
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d: d.update(sourceMonth="2026-07"), "describes another month"),
+    (lambda d: d.pop("sourceMonth"), "is incomplete"),
+    (lambda d: d["rows"].update(accepted="4090836"), "is incomplete"),
+    (lambda d: d["rows"].update(accepted=True), "is incomplete"),
+    (lambda d: d.update(completedAt=20261210), "is incomplete"),
+], ids=["other-month", "no-month", "text-count", "bool-count",
+        "number-completion"])
+def test_a_kept_read_needs_the_checks_of_a_read(settings, tmp_path,
+                                                requested, change, message):
+    page = run()
+    assert len(page.subheader) == 22
+    rewrite(tmp_path, "2026-05", change)
+    page.run()
+    assert not page.exception
+    assert [e.value for e in page.error] == [
+        f"The warehouse cannot be read: the validation summary of 2026-05 "
+        f"{message}"]
+    assert shows_no_indicator(page)
+    assert requested == [(settings, QUERIES)]
+
+
+@pytest.mark.parametrize("results, message", [
+    (lambda: altered("bq05_airport_trips.sql",
+                     lambda row: row["grouping"] != "total"),
+     "bq05_airport_trips.sql returns 0 rows of 'total' in the column "
+     "grouping, not one"),
+    (lambda: repeated("bq05_airport_trips.sql",
+                      lambda row: row["grouping"] == "total"),
+     "bq05_airport_trips.sql returns 2 rows of 'total' in the column "
+     "grouping, not one"),
+    (lambda: altered("bq12_file_quality.sql", lambda row: not (
+        row["grouping"] == "source_month"
+        and row["source_month"] == "2026-07")),
+     "bq12_file_quality.sql returns 0 rows of 2026-07 in the grouping "
+     "source_month, not one"),
+], ids=["no-airport-total", "two-airport-totals", "no-july-source-file"])
+def test_an_incomplete_result_is_rejected_then_read_again(
+        settings, monkeypatch, results, message):
+    calls = []
+
+    def read(warehouse, queries=()):
+        calls.append(tuple(queries))
+        found = results() if len(calls) == 1 else synthetic()
+        return warehouse_access.Reading(MONTHS, found)
+
+    monkeypatch.setattr(warehouse_access, "read", read)
+    page = run()
+    assert not page.exception
+    assert [e.value for e in page.error] == [
+        f"The warehouse cannot be read: {message}"]
+    assert shows_no_indicator(page)
+    page.run()
+    assert not page.exception
+    assert len(page.error) == 0
+    assert len(page.subheader) == 22
+    assert calls == [QUERIES, QUERIES]
+
+
+def test_a_month_without_accepted_trips_has_no_source_file_row(
+        settings, tmp_path, monkeypatch):
+    months = MONTHS[:2] + (dataclasses.replace(
+        MONTHS[2], accepted=0, trips=0),)
+    summarize(tmp_path, months)
+    results = altered("bq12_file_quality.sql",
+                      lambda row: row["source_month"] != "2026-07")
+    monkeypatch.setattr(
+        warehouse_access, "read",
+        lambda warehouse, queries=(): warehouse_access.Reading(
+            months, results))
+    page = run()
+    assert not page.exception
+    assert len(page.error) == 0
+    assert [e.value for e in page.success] == ["All 3 months are certified."]
+    assert page.table[0].value["Accepted rows in the summary"].tolist() == [
+        4090836, 3837248, 0]
+
+
+def test_k01_splits_its_line_and_shows_the_calendar_date(requested):
+    page = run()
+    [(spec, rows)] = [(chart, rows) for chart, rows in charts(page)
+                      if "detail" in chart["encoding"]]
+    encoding = spec["encoding"]
+    assert encoding["x"]["field"] == "full_date"
+    assert encoding["detail"] == {"field": "segment", "type": "nominal",
+                                  "title": "Consecutive days"}
+    assert encoding["tooltip"][0] == {"field": "full_date_text",
+                                      "type": "nominal", "title": "Day"}
+    assert [(row["full_date_text"], row["segment"]) for row in rows] == [
+        ("2026-05-01", 0), ("2026-05-02", 0), ("2026-06-01", 1)]
+    page.multiselect(key="filter_pickup_month").unselect("2026-05").run()
+    [(spec, rows)] = [(chart, rows) for chart, rows in charts(page)
+                      if "detail" in chart["encoding"]]
+    assert [(row["full_date_text"], row["segment"]) for row in rows] == [
+        ("2026-06-01", 0)]
 
 
 def test_a_failed_read_shows_no_indicator_and_is_not_cached(settings,

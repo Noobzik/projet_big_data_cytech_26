@@ -36,7 +36,8 @@ def results():
     """Read the twelve query files once, in one certified snapshot."""
     reading = warehouse_access.read(warehouse_access.from_environment(),
                                     indicators.QUERY_FILES)
-    indicators.check(reading.results)
+    indicators.check(reading.results, tuple(
+        month.month for month in reading.months if month.accepted))
     return reading.results
 
 

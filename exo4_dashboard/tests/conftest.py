@@ -12,6 +12,7 @@ import indicators
 import warehouse_access
 
 BUCKET = "nyc-taxi"
+SOURCE_FILES = ("2026-05", "2026-06", "2026-07")
 
 
 def publish(root, month, parts):
@@ -102,7 +103,8 @@ def synthetic():
 
     The rows hold NULL, ``(missing)``, and ``(unrecognized)`` values, zone
     flows that are not sorted by trips, coverages below 1 that four decimals
-    show as 1.0000, and one row of each count grouping.
+    show as 1.0000, one row of each count grouping and of the airport total,
+    and one ``source_month`` row of each month of ``SOURCE_FILES``.
 
     Returns
     -------
@@ -338,6 +340,7 @@ def synthetic():
             "source_month", ("source_month", "trips", "flagged_trips",
                              "pickup_without_date_key_trips"),
             ("2026-05", 22, 2, 1), ("2026-06", 20, 1, 2),
+            ("2026-07", 18, 0, 0),
         ) + _rows(
             "source_month_flag", ("source_month", "quality_flag",
                                   "flag_occurrences"),

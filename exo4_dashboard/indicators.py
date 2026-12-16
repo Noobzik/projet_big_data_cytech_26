@@ -10,9 +10,10 @@ means, rates, percentiles, and sums are shown as the files return them, and
 rows are only selected, ordered, or limited. Tables keep the values of
 psycopg, ``decimal.Decimal`` included, and only the data of a chart turns
 them into ``float``. A result that lacks a column that an indicator uses,
-holds an unexpected ``grouping`` value, or does not return exactly one row of
-a count grouping raises ``warehouse_access.WarehouseError``, whose message
-the page shows.
+holds an unexpected ``grouping`` value, does not return exactly one row of
+a count grouping or of the airport total, or does not return one source file
+row per certified month with accepted trips raises
+``warehouse_access.WarehouseError``, whose message the page shows.
 """
 
 from dataclasses import dataclass
@@ -165,6 +166,8 @@ class Chart:
         Position fields.
     color, offset : Field or None
         Color field, and field that places bars side by side.
+    detail : Field or None
+        Field that splits a line into separate segments, without a color.
     stacked : bool
         Whether the bars stack. Only K10 and K14 stack.
     tooltip : tuple of Field
@@ -177,6 +180,7 @@ class Chart:
     y: Field
     color: Field = None
     offset: Field = None
+    detail: Field = None
     stacked: bool = False
     tooltip: tuple = ()
 
@@ -187,10 +191,10 @@ class Chart:
         Returns
         -------
         tuple of str
-            Names of the position, color, and offset fields that are not
-            quantitative.
+            Names of the position, color, offset, and detail fields that are
+            not quantitative.
         """
-        fields = (self.x, self.y, self.color, self.offset)
+        fields = (self.x, self.y, self.color, self.offset, self.detail)
         return tuple(dict.fromkeys(
             field.name for field in fields
             if field is not None and field.type != "quantitative"))
@@ -261,6 +265,8 @@ AIRPORT_MEASURES = ("trips", "airport_fee_sum", "airport_fee_coverage",
 TIP_MEASURES = ("card_trips", "usable_trips", "tip_rate_coverage",
                 "tip_rate", "tipped_share")
 ZONES = "bq03_zone_trips.sql"
+TOTAL = ("bq05_airport_trips.sql", "total")
+SOURCE_FILES = ("bq12_file_quality.sql", "source_month")
 AMOUNT_LABELS = ("total_amount excludes cash tips and is not the sum of the "
                  "components.",
                  "Each sum shows its coverage, and the word incomplete when "
@@ -270,7 +276,10 @@ SEPARATE = "The (missing) and (unrecognized) groups are shown apart."
 INDICATORS = {indicator.id: indicator for indicator in (
     Indicator("K01", "Trips per pickup day", "bq01_daily_monthly_trips.sql",
               ("day",), ("without_date_key",),
-              ("date_key", "full_date", "year_month", "trips"), "Line", ()),
+              ("date_key", "full_date", "year_month", "trips"), "Line",
+              ("The line breaks between two shown days that are not "
+               "consecutive, such as around a pickup month that the filter "
+               "removes.",)),
     Indicator("K02", "Trips per pickup month",
               "bq01_daily_monthly_trips.sql", ("month",),
               ("without_date_key",), ("year_month", "trips"), "Bar", ()),
@@ -365,7 +374,8 @@ INDICATORS = {indicator.id: indicator for indicator in (
               ("trips_share divides by the trips of the same month over "
                "every payment type.",
                "The payment type filter keeps the shares as returned, so a "
-               "month reaches 1 only when every payment type is selected.")),
+               "month reaches 1 only when every payment type with trips in "
+               "that month is selected.")),
     Indicator("K15", "Card tip rate and share of trips with a tip",
               "bq08_card_tips.sql", ("pickup_hour", "pickup_borough"),
               ("without_pickup_hour",),
@@ -516,33 +526,44 @@ def groupings(query):
     Returns
     -------
     dict of str to bool
-        Each value, mapped to True for a count grouping, which returns one
-        row. Empty for ``bq10_rate_codes.sql``.
+        Each value, mapped to True for a count grouping or the ``total``
+        grouping of ``bq05_airport_trips.sql``, which return one row, even
+        without trips. Empty for ``bq10_rate_codes.sql``.
     """
     found = {}
     for indicator in INDICATORS.values():
         if indicator.query == query:
             found.update(dict.fromkeys(indicator.groupings, False))
             found.update(dict.fromkeys(indicator.counts, True))
+    if query == TOTAL[0]:
+        found[TOTAL[1]] = True
     return found
 
 
-def check(results):
-    """Check that the results hold every column and grouping used.
+def check(results, months):
+    """Check that the results hold every column, grouping, and row used.
 
     Parameters
     ----------
     results : dict of str to warehouse_access.QueryResult
         Result of each query file, by file name.
+    months : sequence of str
+        Certified months with accepted trips. Each has exactly one
+        ``source_month`` row in ``bq12_file_quality.sql``, and no other
+        month has one. A certified month without accepted trips has no row.
 
     Raises
     ------
     warehouse_access.WarehouseError
         If a query file of ``QUERY_FILES`` has no result, if a result lacks
         a column that an indicator or a filter reads, if a ``grouping``
-        value is not one that an indicator reads, or if a count grouping
-        does not have exactly one row. The message names the file and the
-        column.
+        value is not one that an indicator reads, if a count grouping or
+        the ``total`` grouping of ``bq05_airport_trips.sql`` does not have
+        exactly one row, or if the ``source_month`` rows of
+        ``bq12_file_quality.sql`` are not one per month of ``months``. The
+        message names the file and the column or the grouping. Groupings
+        without a row, such as the airport roles or the flags of a file,
+        pass.
     """
     for query in QUERY_FILES:
         if query not in results:
@@ -568,6 +589,19 @@ def check(results):
                 raise warehouse_access.WarehouseError(
                     f"{query} returns {found.count(value)} rows of "
                     f"{value!r} in the column grouping, not one")
+    query, grouping = SOURCE_FILES
+    found = [row["source_month"] for row in
+             _records(results, query, grouping, ("source_month",))]
+    for month in dict.fromkeys(list(months) + found):
+        if month not in months:
+            raise warehouse_access.WarehouseError(
+                f"{query} returns a row of {month} in the grouping "
+                f"{grouping}, which is not a certified month with accepted "
+                "trips")
+        if found.count(month) != 1:
+            raise warehouse_access.WarehouseError(
+                f"{query} returns {found.count(month)} rows of {month} in "
+                f"the grouping {grouping}, not one")
 
 
 def _records(results, query, grouping, needed):
@@ -831,7 +865,7 @@ def _table(title, rows, shown):
 
 def _chart(mark, rows, x, y, **encoding):
     names = {x.name, y.name}
-    for key in ("color", "offset"):
+    for key in ("color", "offset", "detail"):
         if encoding.get(key) is not None:
             names.add(encoding[key].name)
     for field in encoding.get("tooltip", ()):
@@ -880,11 +914,24 @@ MONTH = Field("year_month", "Pickup month", "ordinal")
 SHARE = Field("trips_share_text", "trips_share", "nominal")
 
 
+def _segments(rows):
+    segment, previous, found = 0, None, []
+    for row in rows:
+        day = row["full_date"]
+        if previous is not None and (day - previous).days != 1:
+            segment += 1
+        previous = day
+        found.append(dict(row, segment=segment,
+                          full_date_text=day.isoformat()))
+    return found
+
+
 def _k01(results, selection, **_):
     rows = select(results, "K01", "day", selection)
     day = Field("full_date", "Pickup day", "temporal")
-    chart = _chart("line", rows, day, COUNT, tooltip=(
-        Field("full_date", "Day", "nominal"), COUNT))
+    chart = _chart("line", _segments(rows), day, COUNT,
+                   detail=Field("segment", "Consecutive days", "nominal"),
+                   tooltip=(Field("full_date_text", "Day", "nominal"), COUNT))
     return [chart], [_table("Rows of the grouping day", rows,
                             INDICATORS["K01"].columns)], []
 
@@ -1215,13 +1262,13 @@ def _k19(results, selection, **_):
 
 def _k20(results, selection, **_):
     files = select(results, "K20", "source_month", selection)
-    flags = select(results, "K20", "source_month_flag", selection)
+    flags = select(results, "K20", "source_month_flag")
     months = tuple(row["source_month"] for row in files)
     found = {(row["quality_flag"], row["source_month"]):
              row["flag_occurrences"] for row in flags}
     pivot = [dict({"quality_flag": flag}, **{
         month: found.get((flag, month), 0) for month in months})
-        for flag in _order(flags, "quality_flag")]
+        for flag in _order(flags, "quality_flag")] if months else []
     return [], [
         _table("Rows of the grouping source_month", files,
                ("source_month", "trips", "flagged_trips",
@@ -1245,7 +1292,7 @@ def _k21(results, selection, **_):
     coverage = Field("coverage", "Coverage", "quantitative")
     charts = [_chart("rect", cells, field, cell, color=coverage, tooltip=(
         cell, field, Field("coverage_text", "Coverage", "nominal"),
-        Field("status", "Field", "nominal")))] if cells else []
+        Field("status", "Status", "nominal")))] if cells else []
     return charts, [_table("Rows of the grouping source_month_payment_type",
                            rows, INDICATORS["K21"].columns)], []
 
