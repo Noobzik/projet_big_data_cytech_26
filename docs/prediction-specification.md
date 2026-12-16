@@ -8,7 +8,7 @@ roadmap task [M6.1](roadmap.md#m6-fare-prediction--exercise-5). It relies on ver
 metrics, and ordered decisions with which it trains, compares, and scores the candidates.
 M6.3 takes from it the inputs of the frozen model and the requests that receive no estimate.
 
-[![M6.1 prediction specification in four blocks. 1. A request at pickup gives the local pickup date and time, the pickup zone, and the announced destination zone, all required, and an optional passenger count whose unknown state is distinct from zero. In historical trips, DOLocationID stands in for the destination, the target is total_amount as recorded, without cash tips and with zero totals kept, negative or NULL totals and unusable pickup times are excluded from the datasets, and months follow the local pickup date, not source_month. 2. Routing gives an estimate for two identified geographic zones. Inbound trips from 265 and outbound trips to 265 get one only if June enabled their direction, each separately. Code 265 at both ends, code 264, a missing or unmatched zone, an unusable pickup time, or a disabled direction get no estimate, and the reason is recorded. 3. May fits the models, the preprocessing, and the frozen May mean baselines. June then decides in order. Step 1 keeps the passenger count only if the RMSE with it is strictly lower when the count is supplied, and at most 0.25 USD higher when the count is absent in the source or deliberately withheld. Step 2 enables a direction with at least 300 trips on at least 20 distinct June dates only if the internal RMSE rises by at most 0.25 USD and the direction RMSE is strictly below its constant baseline and below 10 USD. Step 3 keeps the candidates at most 0.25 USD above the best RMSE on internal trips, then the one that serves the most eligible June trips, then the lower RMSE on the common trips, then the preference order recorded before the trials. The model, its inputs, and its directions are then frozen. 4. July tests the frozen model once, with an overall target of RMSE below 10 USD over the served eligible trips, and reports MAE, R², coverage, and refusal counts by reason beside it.](diagrams/m6-1-prediction-specification.svg)](diagrams/m6-1-prediction-specification.svg)
+[![M6.1 prediction specification in four blocks. 1. A request at pickup gives the local pickup date and time, the pickup zone, and the announced destination zone, all required, and an optional passenger count whose unknown state is distinct from zero. In historical trips, DOLocationID stands in for the destination, the target is total_amount as recorded, without cash tips and with zero totals kept, negative or NULL totals and unusable pickup times are excluded from the datasets, and months follow the local pickup date, not source_month. 2. Routing gives an estimate for two identified geographic zones. Inbound trips from 265 and outbound trips to 265 get one only if June enabled their direction, each separately. Code 265 at both ends, code 264, a missing or unmatched zone, an unusable pickup time, an invalid passenger count, or a disabled direction get no estimate, and the reason is recorded. 3. May fits the models, the preprocessing, and the frozen May mean baselines. June then decides in order. Step 1 keeps the passenger count only if the RMSE with it is strictly lower when the count is supplied, and at most 0.25 USD higher when the count is absent in the source or deliberately withheld. Step 2 enables a direction with at least 300 trips on at least 20 distinct June dates only if the internal RMSE rises by at most 0.25 USD and the direction RMSE is strictly below its constant baseline and below 10 USD. Step 3 keeps the candidates at most 0.25 USD above the best RMSE on internal trips, then the one that serves the most eligible June trips, then the lower RMSE on the common trips, then the preference order recorded before the trials. The model, its inputs, and its directions are then frozen. 4. July tests the frozen model once, with an overall target of RMSE below 10 USD over the served eligible trips, and reports MAE, R², coverage, and refusal counts by reason beside it.](diagrams/m6-1-prediction-specification.svg)](diagrams/m6-1-prediction-specification.svg)
 
 [Editable Excalidraw source](diagrams/m6-1-prediction-specification.excalidraw).
 
@@ -27,7 +27,8 @@ At pickup, a passenger gives a destination and asks what the trip will cost. The
 US dollars.
 
 The target is `total_amount` as recorded by the TLC. It is not `fare_amount` or a sum rebuilt
-from the fare components. The recorded total excludes cash tips.
+from the fare components. The recorded total includes card tips, tolls, and surcharges, and it
+excludes cash tips.
 
 ## Inputs Known at Pickup
 
@@ -39,11 +40,17 @@ from the fare components. The recorded total excludes cash tips.
 | Passenger count | Optional | `passenger_count` when supplied. Its absence is represented as unknown, distinct from a recorded zero |
 
 A missing destination means no estimate. A missing passenger count does not prevent an estimate.
-Missing or unusable local pickup date and time also mean no estimate.
+Missing or unusable local pickup date and time also mean no estimate. A supplied passenger count
+must be a whole number of 0 or more, as in the
+[published row](cleaned-data-contract.md#published-row). Any other value means no estimate, and it
+is never read as an unknown count.
 
 The actual distance, the drop-off time, the elapsed duration, the metered fare, the tip, and the
 other final charges are not inputs, because none of them is known when the passenger asks. At
-inference, the final price is unknown by design and is not an input either.
+inference, the final price is unknown by design and is not an input either. `VendorID`,
+`RatecodeID`, `payment_type`, `store_and_fwd_flag`, and `request_source` are not inputs. The
+passenger does not give them when asking, and the rate code and the payment type are settled at
+the end of the trip.
 
 ## Which Requests Receive an Estimate
 
@@ -61,7 +68,7 @@ June enables each one separately in [Step 2](#step-2-trips-with-one-end-outside-
 | Two identified geographic zones | Estimate using the local pickup date and time, pickup zone, and announced destination zone |
 | Pickup 265 and an identified destination | Estimate with the same inputs only if inbound trips were enabled in June |
 | Identified pickup and destination 265 | Estimate with the same inputs only if outbound trips were enabled in June |
-| Both endpoints 265, either endpoint missing, unmatched, or 264, unusable pickup time, or a disabled direction | Return no estimate. Record the reason separately from the prediction inputs |
+| Both endpoints 265, either endpoint missing, unmatched, or 264, unusable pickup time, invalid passenger count, or a disabled direction | Return no estimate. Record the reason separately from the prediction inputs |
 
 ## Training, Validation, and Test Months
 
@@ -74,6 +81,9 @@ assigned to a dataset by their actual local pickup date, not by `source_month`.
 | Training | May 2026 pickups | Fit the models and any preprocessing learned from the data |
 | Validation | June 2026 pickups | Compare the baseline, the candidates, and the input choices on the same eligible trips |
 | Test | July 2026 pickups | Evaluate the chosen model once, after all choices are fixed. July never tunes the model or the filters |
+
+A pickup outside May, June, and July 2026 enters no dataset. M6.2 counts it for the partition it
+was read from.
 
 Before the choices are frozen, only the May and June partitions are read. After the freeze, the
 July pickups are selected across all three partitions. A May or June pickup found late in the July
@@ -205,10 +215,14 @@ RMSE with the optional input minus the RMSE without it.
     must be strictly below zero. A tie is not an improvement.
 2. **Count absent in the source.** The trips have `passenger_count IS NULL`. The difference must be
     at most 0.25 USD. All [2,938,598 Flex Fare trips](cleaned-data-contract.md#measured-baseline)
-    across the three files lack this field.
+    across the three files lack this field, and no other trip lacks it.
 3. **Count deliberately withheld.** The trips are those of the first comparison, with every
     non-NULL count, zeros included, hidden at prediction time. The difference must be at most
     0.25 USD.
+
+In historical data, an unknown count therefore also marks a Flex Fare trip (`payment_type` 0),
+and the payment type is not an input. The third comparison checks that a count missing from any
+other trip is not priced as a Flex Fare trip.
 
 The passenger count is kept only if all three June criteria pass separately. The groups are never
 averaged. If any criterion fails, the model without passenger count is used. The choice is frozen
@@ -311,6 +325,8 @@ reported with their denominators, and refusal counts by reason are reported besi
 announces, so the scores describe estimates made from the place where each trip ended.
 
 The target excludes cash tips, and an estimate never covers a tip that the passenger pays in cash.
+Card tips are part of the target, and the payment type is not an input, so the estimate averages
+over trips paid by card and trips paid in cash.
 
 The RMSE below 10 USD is a target, not a result. Only the July test of M6.2 shows whether the
 frozen model reaches it.
@@ -323,3 +339,7 @@ are neither statistical guarantees nor requirements of the assignment.
 M6.1 defines the target, the inputs, the eligibility rules, the baselines, and the evaluation
 protocol. M6.2 computes the baselines, trains the models, and reports the measured scores. M6.3
 owns the saved model and the inference script ([I10](architecture.md#interfaces)).
+
+Exercise 5 requires unit tests on the input data of training and inference. M6.2 tests the
+exclusions of [eligible trips](#eligible-trips) on the training inputs, and M6.3 tests the rules of
+[which requests receive an estimate](#which-requests-receive-an-estimate) on the inference inputs.

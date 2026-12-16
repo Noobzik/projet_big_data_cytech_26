@@ -251,7 +251,7 @@ with `-m live`.
 | M6.3 | Deliver inference scripts and saved model artifacts | M6.2 |
 
 **M6.1 is complete.** The [prediction specification](prediction-specification.md), accepted on
-**10 December 2026**, estimates the recorded `total_amount` at pickup from the local pickup
+**16 December 2026**, estimates the recorded `total_amount` at pickup from the local pickup
 date and time, the pickup zone, the announced destination zone, and an optional passenger count. It
 fixes the trips that enter the May training, June validation, and July test datasets, the
 constant baselines, and RMSE as the only selection metric. It also orders the June decisions on
