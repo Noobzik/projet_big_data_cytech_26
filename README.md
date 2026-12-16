@@ -28,18 +28,36 @@ Si vous faites un notebook exploratoire de données, je vous demande de le faire
 
 ```bash
 cp .env.example .env        # puis remplacer les mots de passe change_me_*
-docker compose up -d        # RustFS, cluster Spark, PostgreSQL, création du bucket
+docker compose up -d        # RustFS, cluster Spark, PostgreSQL, MLflow, dashboard, création du bucket
 ```
 
 | Service | Adresse |
 |---|---|
 | Console RustFS | http://localhost:9001 |
 | Spark master | http://localhost:8080 |
-| PostgreSQL | `localhost:5432` (identifiants du `.env`) |
+| PostgreSQL | `localhost:5432` (identifiants du `.env`). Si un autre Postgres occupe déjà 5432 sur ta machine, mettre par exemple `POSTGRES_PORT=55432` dans le `.env` : le port exposé et les jobs Spark lancés depuis la machine suivent cette valeur |
+| Dashboard (exo 4) | http://localhost:8501 |
+| MLflow (exo 5) | http://localhost:5001 (port `MLFLOW_PORT` du `.env`) |
 
 Le bucket `datalake` est créé au démarrage avec les préfixes `nyc_raw/`, `nyc_clean/` et `quarantine/`.
 Les scripts SQL de `exo3_sql_olap/` sont exécutés au **premier** démarrage de Postgres seulement :
 après une modification, `docker compose down -v` puis `docker compose up -d` (efface les données de la base).
+
+### Serveur MLflow
+
+Le service `mlflow` garde le suivi des entraînements et le registre des modèles de l'exo 5 :
+
+- métadonnées (runs, paramètres, métriques, versions du registre) dans la base Postgres `mlflow`, séparée de `nyc_dw`. Le service `mlflow-db-init` la crée au démarrage si elle manque, y compris sur un volume Postgres déjà existant ;
+- artefacts (modèles, `metrics.json`) dans RustFS, sous `s3://datalake/mlflow/`. Le serveur sert lui-même les artefacts (`--serve-artifacts`) : les clients n'ont besoin que de son adresse, pas des clés S3.
+
+Pour envoyer les entraînements et charger le modèle de l'API depuis ce serveur, définir `MLFLOW_TRACKING_URI` (ligne à décommenter dans le `.env`) :
+
+```bash
+export MLFLOW_TRACKING_URI=http://localhost:5001
+cd exo5_ml_prediction_service && uv run python train.py
+```
+
+Sans cette variable, l'exo 5 reste en stockage local (`mlruns/`). Le port hôte est 5001 et non 5000, pris par le récepteur AirPlay sur macOS.
 
 ### Exo 1 : collecte
 
