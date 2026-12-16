@@ -56,7 +56,9 @@ services:
     container_name: postgres
     hostname: postgres
     ports:
-      - "5432:5432"
+      # Port hôte = POSTGRES_PORT du .env (5432 par défaut) : à changer si un autre Postgres occupe déjà 5432.
+      # Les conteneurs, eux, joignent toujours postgres:5432.
+      - "${POSTGRES_PORT:-5432}:5432"
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
       - POSTGRES_USER=${POSTGRES_USER:?copier .env.example en .env}
@@ -99,6 +101,78 @@ services:
       timeout: 3s
       start_period: 15s
       retries: 5
+    restart: unless-stopped
+    networks:
+      - spark-net
+
+  # Crée la base mlflow à côté de nyc_dw, puis s'arrête. Un script d'initdb ne suffirait pas :
+  # il ne tourne qu'à la création du volume, et les volumes Postgres existants n'auraient pas la base.
+  mlflow-db-init:
+    image: postgres:16
+    container_name: mlflow-db-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-nyc_dw}
+      PGUSER: ${POSTGRES_USER:?copier .env.example en .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?copier .env.example en .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'mlflow'" | grep -q 1; then
+          echo "Base mlflow déjà présente"
+        else
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE mlflow"
+          echo "Base mlflow créée"
+        fi
+    restart: "no"
+    networks:
+      - spark-net
+
+  # Serveur MLflow (suivi des entraînements et registre des modèles de l'exo 5).
+  #   - métadonnées (runs, métriques, registre) : base Postgres « mlflow », séparée du data warehouse ;
+  #   - artefacts (modèles) : RustFS, s3://datalake/mlflow/.
+  # --serve-artifacts : les clients passent par le serveur pour les artefacts, ils n'ont pas besoin des clés S3.
+  # Port hôte 5001 par défaut : sur macOS, le 5000 est pris par le récepteur AirPlay.
+  mlflow:
+    build:
+      context: ./mlflow_server
+    image: nyc-taxi-mlflow:3.18.1
+    container_name: mlflow
+    hostname: mlflow
+    depends_on:
+      mlflow-db-init:
+        condition: service_completed_successfully
+      rustfs-init:
+        condition: service_completed_successfully
+    environment:
+      # Connexion Postgres par les variables libpq : un mot de passe avec / ou + ne casse pas l'URI.
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?copier .env.example en .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?copier .env.example en .env}
+      MLFLOW_S3_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?copier .env.example en .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?copier .env.example en .env}
+      AWS_DEFAULT_REGION: us-east-1
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql+psycopg:///mlflow
+      - --artifacts-destination=s3://${S3_BUCKET:-datalake}/mlflow
+      - --serve-artifacts
+    ports:
+      - "${MLFLOW_PORT:-5001}:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 6
     restart: unless-stopped
     networks:
       - spark-net
