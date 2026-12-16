@@ -57,13 +57,14 @@ of that code. No coverage of another grouping has a counterpart in the summary. 
 incomplete in a group when its coverage there is below 1. A question that sums or averages a field
 reports its coverage beside the result, and labels the sum as incomplete when the field is
 incomplete. A breakdown by code shows missing, documented, and unrecognized values as separate
-groups, using the predicates of the [join policy](#join-policy).
+groups, one for each distinct unrecognized value, using the predicates and the grouping rule of the
+[join policy](#join-policy).
 
 | ID | Question | Measures | Grouped by | Eligible trips | Contract rule |
 |---|---|---|---|---|---|
 | BQ1 | How many trips start on each day and in each month of the study period? | Trips, `count(*)` | `dim_date.full_date`, then `dim_date.year_month` | `pickup_date_key` is not NULL. Trips without a date key are counted beside the result | Activity by month uses the pickup timestamp, not `source_month` |
 | BQ2 | On average, how many trips start in each hour of each day of the week? | Trips divided by the number of `dim_date` days with the same `iso_day_of_week`, both restricted to days whose `year_month` is a `source_month` of `fact_trip` | `dim_date.iso_day_of_week`, `day_name`, `is_weekend`, and `f.pickup_hour` | `pickup_date_key` is not NULL, and the `year_month` of its day is a `source_month` of `fact_trip`. Two separate counts stand beside the result: the trips without a date key, and the trips whose date key lies on a day outside those months. The trips of the result plus these two counts equal all trips of `fact_trip` | Same as BQ1 |
-| BQ3 | How many trips start and end in each zone, borough, and service zone? | Trips and their share of all trips, for each role | Pickup `dim_zone.location_id`, then pickup `dim_borough.borough_name`, then pickup `dim_service_zone.service_zone_name`, then the same three attributes of the drop-off zone | Every trip. Missing and unrecognized keys form two separate groups for each role | A trip with one matched key counts for that zone. Zones 264 and 265 are shown apart through `is_geographic` |
+| BQ3 | How many trips start and end in each zone, borough, and service zone? | Trips and their share of all trips, for each role | Pickup `dim_zone.location_id`, then pickup `dim_borough.borough_name`, then pickup `dim_service_zone.service_zone_name`, then the same three attributes of the drop-off zone | Every trip. Missing and unrecognized keys stay apart for each role, as the [join policy](#join-policy) states | A trip with one matched key counts for that zone. Zones 264 and 265 are shown apart through `is_geographic` |
 | BQ4 | Which zone-to-zone and borough-to-borough flows carry the most trips? | Trips, mean `trip_distance`, and mean `total_amount`, each mean with its coverage, for every flow, ordered by trips descending. Beside each mean `trip_distance`, the number of trips carrying `above_review_marker:trip_distance` | Pickup and drop-off `dim_zone.location_id`, then pickup and drop-off `dim_borough.borough_name`. `zone_name` only labels the zones, because it is not unique: two zones are named `Corona` | Both zone keys matched. Flows that involve 264 or 265 keep their trips and mean `total_amount`, have no mean `trip_distance`, and are shown apart through `is_geographic`. Maps leave them out | A flow needs both keys matched in the lookup |
 | BQ5 | How many trips start or end at JFK, LaGuardia, and Newark, and what airport fees do they report? | Trips, and `sum(airport_fee)` and mean `total_amount`, each with its coverage | Airport zone and role, then airport zone, role, and `dim_ratecode.ratecode_name`, then one total over all eligible trips, each counted once | The pickup or drop-off zone has the service zone `Airports` or `EWR`. A trip counts once in each role whose zone is an airport, so a trip between two airports, or inside one, counts in a pickup row and in a drop-off row. Pickup and drop-off rows overlap and are never added together | `airport_fee` is the fee recorded on the trip, and the [dictionary](data-sources.md#yellow-taxi-dictionary) defines it for pickups at LaGuardia and JFK only. A drop-off row reports the fees of the trips that end there and does not attribute them to the drop-off. A sum whose coverage is below 1 is labeled incomplete. Rate codes count missing, documented, and unrecognized values apart |
 | BQ6 | What do passengers pay per month, per pickup hour, and per pickup borough, and how does the total split into its components? | `sum()` of each of the ten amounts, each with its coverage | `dim_date.year_month`, then `f.pickup_hour`, then pickup `dim_borough.borough_name` | Every trip, under the grouping rules above | `total_amount` is the reported total and excludes cash tips. It is never rebuilt from its components. A sum whose coverage is below 1 is labeled incomplete. Negative amounts are included |
@@ -278,9 +279,18 @@ These predicates separate the three cases, for `RatecodeID` and for the pickup z
 | Documented or matched | `f.ratecode_id IS NOT NULL` | `f.pu_location_id IS NOT NULL` |
 | Unrecognized | `f.ratecode_id_unrecognized IS NOT NULL` | `f.pu_location_id_unrecognized IS NOT NULL` |
 
-A breakdown by code left joins the dimension on the key column and labels the two groups without
-a member `(missing)` and `(unrecognized)`, which no dictionary label or lookup name uses. Its
-groups then add up to all eligible trips.
+A breakdown by code or by zone left joins the dimension on the key column and labels the groups
+without a member `(missing)` and `(unrecognized)`, which no dictionary label or lookup name uses.
+The trips whose key and `_unrecognized` column are both NULL form one group `(missing)`. Each
+distinct value of the `_unrecognized` column forms its own group `(unrecognized)`, whose code or
+zone column holds `coalesce(<key>, <key>_unrecognized)`. BQ12 needs this rule, because its trips
+and coverage for each exact payment code must equal `coverageByPaymentType` of the validation
+summary. BQ3 by zone, BQ5, BQ7, BQ9, and BQ10 follow it, so that a source code falls in the same
+row everywhere. A breakdown by borough or by service zone has no member for an unrecognized zone,
+so all unrecognized zones form one group `(unrecognized)` without a source value: BQ3 by borough
+and by service zone, BQ6, BQ8, and BQ11. A consumer that needs one unrecognized total adds the
+`(unrecognized)` rows of a breakdown. The groups of a breakdown always add up to all its eligible
+trips.
 
 Zones 264 and 265 are ordinary members of `dim_zone`, with their literal text. Their `Borough`,
 `Zone`, and `service_zone` are `Unknown`, `N/A`, and `N/A` for 264, and `N/A`,
@@ -357,8 +367,15 @@ validation summary. Replacing the rows of one `source_month` therefore replaces 
 without changing the others. The pickup date cannot play this role, because 77 pickups fall
 outside their file month. Dimensions do not depend on the month and stay unchanged. No row is
 deduplicated or merged on its trip values, because the source has no trip identifier that would
-prove that identical rows are duplicates. M4.3 defines the replacement mechanism, which remains an
-[open point](architecture.md#open-points).
+prove that identical rows are duplicates.
+
+M4.3 replaces a month with `DELETE FROM dw.fact_trip WHERE source_month = ?`, then appends the
+accepted rows of that month and checks that their count equals `rows.accepted` of its validation
+summary. This runs before the summary is written. A reader queries a month only when its summary
+is the same before and after the queries, and when, in one snapshot, `fact_trip` counts
+`rows.accepted` rows of the month, none without the key of a date that `dim_date` holds. The
+[warehouse load](../exo2_data_ingestion/README.md#branch-2-warehouse-load) gives this rule and
+describes the steps, their failure cases, and their limits.
 
 ## Logical Schema
 
@@ -582,7 +599,8 @@ never reads `nyc_cleaned/` and does not wait for M3.3, as the
 `_unrecognized` column from the flags of the [join policy](#join-policy). It computes
 `pickup_date_key` and `pickup_hour` as the [date and time policy](#date-and-time-policy) states.
 
-M4.4 writes one query per business question in `exo3_sql_olap/`, with its expected result. The
+M4.4 writes one query per business question in `exo3_sql_olap/`, with its expected result
+([analytical queries](../exo3_sql_olap/README.md#analytical-queries)). The
 queries use the predicates of the [join policy](#join-policy) and the eligible trips of each
 question. The [worked examples](#worked-examples) give expected rows. The counts of this
 document give expected totals: in BQ1, 11,458,193 - 68 = 11,458,125 trips with a date key and 68

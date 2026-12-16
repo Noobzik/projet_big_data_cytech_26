@@ -9,9 +9,9 @@ a dashboard, and a fare prediction service.
 The repository contains exercise scaffolding, a pinned Scala toolchain with
 local Spark smoke tests, a verified Docker Compose stack for RustFS,
 PostgreSQL, and a Spark cluster, both retrieval modes of exercise 1, the
-shared Spark validation and cleaned Parquet publication of exercise 2, and the
-warehouse scripts of exercise 3. The remaining application code and the
-end-to-end pipeline are not implemented yet.
+shared Spark validation, cleaned Parquet publication, and warehouse load of
+exercise 2, and the warehouse scripts and analytical queries of exercise 3. The
+remaining application code and the end-to-end pipeline are not implemented yet.
 Independent UV projects provide pinned Python development tools and a verified
 Marimo smoke notebook. M1.1 development toolchain checks and M1.3 infrastructure
 checks are complete. M2.1 source identification is complete, and M2.2 stages and
@@ -27,8 +27,15 @@ M3.3 publishes the accepted rows as cleaned Parquet, with a receipt for each mon
 It was verified on 8 December 2026, on the host and on the Spark cluster.
 M4.1 defines the business questions and the dimensional model of the warehouse,
 and M4.2 creates its tables, constraints, and reference data in PostgreSQL.
-M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
-M4.3, M5.1, and M6.2 are ready to start.
+M4.3 loads the accepted rows into the warehouse in the same Spark job. It was verified
+on 10 December 2026, on the host and on the Spark cluster.
+M4.4 answers the twelve business questions with read-only SQL queries, verified on the
+loaded warehouse on 11 December 2026. M4 is complete.
+M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
+with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows the indicators
+with charts and filters from one certified read, verified on 15 December 2026. M5 is complete.
+M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate,
+and M6.2 is ready to start.
 
 ## Project Structure
 
@@ -117,8 +124,9 @@ uv run --locked pytest
 uv run --locked flake8 .
 ```
 
-These checks require no Docker services or taxi data. Application dependencies
-will be added with the dashboard and prediction features.
+These checks require no Docker services or taxi data. The dashboard declares
+PyArrow, psycopg, and Streamlit, and the prediction service has no application
+dependency yet.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 
@@ -192,9 +200,10 @@ Parquet in `nyc_cleaned/`, add a flag:
 
 Before reading a cleaned month, run the
 [four checks](exo2_data_ingestion/README.md#reading-a-cleaned-month) on its summary, its
-publication receipt, and its stored files. Warehouse loading is not implemented yet. See
-the [validation guide](exo2_data_ingestion/README.md) for configuration, replay,
-interruption, the fields of both markers, and the cluster profile.
+publication receipt, and its stored files. With `--load-warehouse`, the same job also
+loads the accepted rows into the warehouse that exercise 3 creates. See the
+[validation guide](exo2_data_ingestion/README.md) for configuration, replay,
+interruption, the fields of both markers, the warehouse load, and the cluster profile.
 
 ## Warehouse
 
@@ -210,9 +219,23 @@ docker compose exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGR
 
 `creation.sql` creates the schema `dw` of `nyc_taxi` and its nine tables with named
 constraints. `insertion.sql` inserts the members of every dimension. Both scripts can
-run again on a loaded warehouse. The test script checks them on a disposable database.
-Trip loading is not implemented yet. See the [warehouse scripts guide](exo3_sql_olap/README.md)
-for the constraints, rerun rules, decisions, and verified platform.
+run again on a loaded warehouse. Branch 2 of exercise 2 then loads the trips with
+`--load-warehouse`.
+
+Each file of `exo3_sql_olap/queries/` answers one business question of the
+[dimensional model](docs/dimensional-model.md) with one read-only statement. Run one in a
+read-only transaction, then check all of them on the loaded warehouse, with RustFS running:
+
+```bash
+{ echo 'BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY;'; cat exo3_sql_olap/queries/bq07_payment_types.sql; echo 'ROLLBACK;'; } \
+    | docker compose exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+./exo3_sql_olap/tests/check_results.sh
+```
+
+`run_tests.sh` checks the scripts and the query files on a disposable database, and
+`check_results.sh` compares the query results with the reference values of the load. See
+the [warehouse guide](exo3_sql_olap/README.md) for the constraints, rerun rules, query
+conventions, expected results, decisions, and verified platform.
 
 ## Roadmap
 

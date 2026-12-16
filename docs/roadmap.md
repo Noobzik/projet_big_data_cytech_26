@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 10 December 2026, M4.3, M5.1, and M6.2 are ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1, M4.2, and M6.1. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 16 December 2026, M6.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, and M6.1. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,14 +14,19 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **10 December 2026**, **M1, M2, and tasks M3.1 to M3.3, M4.1, M4.2, and M6.1 are complete**. M2 covers
+As of **16 December 2026**, **M1, M2, M4, M5, and tasks M3.1 to M3.3 and M6.1 are complete**. M2 covers
 source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
-M4.1 defines the business questions and the dimensional model of the warehouse, and M4.2
-creates its tables and reference data in PostgreSQL.
+M4.1 defines the business questions and the dimensional model of the warehouse, M4.2
+creates its tables and reference data in PostgreSQL, M4.3 loads the accepted rows into
+its fact table, and M4.4 answers the twelve business questions with read-only queries.
+M4 covers tasks M4.1 to M4.4.
+M5.1 selects the dashboard indicators from the cleaned Parquet, M5.2 connects the
+dashboard to the warehouse with certified, read-only reads, and M5.3 shows the indicators
+with charts and filters. M5 covers tasks M5.1 to M5.3.
 M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
-**M4.3, M5.1, and M6.2 are ready to start** because their prerequisites are complete.
+**M6.2 is ready to start** because its prerequisites are complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -183,7 +188,23 @@ scripts can run again on a loaded warehouse without changing an existing member 
 row. A test run on a disposable database passed **123 checks**, and the local `nyc_taxi`
 database holds the schema with an empty fact table.
 
-**M4.3 is ready to start**. M4.2 and M3.2 are complete. M4.3 applies warehouse transformations in memory within the shared Spark job and inserts trip rows into the existing schema.
+**M4.3 is complete.** With `--load-warehouse`, the
+[validation command](../exo2_data_ingestion/README.md#branch-2-warehouse-load), verified on
+**10 December 2026**, maps the accepted rows of each month to `dw.fact_trip` in memory, in the
+same Spark job as the quarantine and the cleaned Parquet. It replaces the rows of the
+`source_month` and checks their count against the validation summary before the markers are
+written. The load of the three months put **11,458,193 rows** into `nyc_taxi`, with 68 rows
+without a date key and 271 flags on 271 trips, as the dimensional model predicts. Dimensions and
+tables did not change.
+
+**M4.4 is complete.** The [analytical queries](../exo3_sql_olap/README.md#analytical-queries),
+verified on **13 December 2026**, answer BQ1 to BQ12 with one read-only SQL file each in
+`exo3_sql_olap/queries/`, the interface I8 that M5.3 reads. A test run on a disposable
+database passed **164 checks** on the query files, and the full suite **287 checks**. On
+`nyc_taxi`, `check_results.sh` ran the twelve files in one `REPEATABLE READ, READ ONLY`
+transaction ended by `ROLLBACK`, and **30 checks** matched the reference values of the load:
+11,458,125 trips with a date key and 68 without, 271 flags, and the `total_amount` sum of each
+file. The validation summaries were the same before and after. No index was added.
 
 ### M5. Dashboard — Exercise 4
 
@@ -193,9 +214,33 @@ database holds the schema with an empty fact table.
 | M5.2 | Establish the dashboard's PostgreSQL connection and data access | M4.3 |
 | M5.3 | Build charts and filters using the agreed indicators and queries | M5.1, M5.2, M4.4 |
 
-**M5.1 is ready to start**. It explores the cleaned Parquet of M3.3, after the
-[four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month), and selects
-indicators for the business questions of M4.1.
+**M5.1 is complete**. It explores the cleaned Parquet of M3.3 in a Marimo notebook, after the
+[four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month), and selects the
+[dashboard indicators](dashboard-indicators.md) for the business questions of M4.1.
+
+**M5.2 is complete.** The [warehouse access](../exo4_dashboard/README.md#warehouse-access), verified
+on **14 December 2026**, connects a Streamlit page to `dw` with psycopg 3, through the
+[warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load). Each read opens one
+read-only session, certifies every month of `TAXI_MONTHS` with the first statement of one
+`REPEATABLE READ, READ ONLY` transaction, runs the query files in the same snapshot, and requires
+the same validation summaries afterwards. On `nyc_taxi`, it certified **4,090,836**, **3,837,248**,
+and **3,530,109** trips, none missing a required date key, in about 1.4 seconds, and refused a
+`DELETE`. On **15 December 2026**, with the M4.4 files merged, the access ran the twelve files of
+`exo3_sql_olap/queries/` from its default directory in one certified snapshot, in about
+64 seconds. `bq01` returned 11,458,125 trips with a date key and 68 without, whose pickup date
+is outside the calendar, and `bq12` returned 271 flagged trips.
+
+**M5.3 is complete.** The [charts and filters](../exo4_dashboard/README.md#charts-and-filters),
+verified on **15 December 2026**, show the indicators K01 to K22 of the catalog in nine tabs, from
+one certified read of the twelve M4.4 files, with seven global filters that select returned rows
+and recompute no measure. The page keeps the read under the cache rule
+[D20](architecture.md#decisions) and reads again when a summary or a query file changes. On
+`nyc_taxi`, the first load took **65.807 seconds**, and a filter change took between **0.549 and
+0.606 seconds** without a new read. The live tests matched the reference values of the catalog
+and the expected results of M4.4: **4,090,823**, **3,837,239**, and **3,530,063** trips per pickup
+month with 68 without a date key, and **4,090,836**, **3,837,248**, and **3,530,109** trips per
+source file. On 16 December 2026, **308 tests** passed offline, and the **32 live tests** passed
+with `-m live`.
 
 ### M6. Fare Prediction — Exercise 5
 

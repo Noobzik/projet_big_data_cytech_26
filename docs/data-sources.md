@@ -491,6 +491,129 @@ make simultaneous runs of a month supported.
 See the [validation guide](../exo2_data_ingestion/README.md) for commands, replay, and the
 receipt format.
 
+## Verified Warehouse Load — M4.3
+
+On **2026-12-10**, `validate --load-warehouse` loaded the accepted rows of the three raw
+objects into `dw.fact_trip` of the local `nyc_taxi` database, after `creation.sql` and
+`insertion.sql` had run again. SQL queries on PostgreSQL 18.7 measured the table after
+each run. The row, flag, and amount values below equal those that PyArrow measured on the
+[cleaned files](#verified-cleaned-publication--m33), and the date keys follow the
+[date and time policy](dimensional-model.md#date-and-time-policy).
+
+| Result | 2026-05 | 2026-06 | 2026-07 |
+|---|---:|---:|---:|
+| Rows loaded, equal to `rows.accepted` of the summary | 4,090,836 | 3,837,248 | 3,530,109 |
+| Rows without `pickup_date_key` | 13 | 16 | 39 |
+| `dropoff_before_pickup` | 0 | 1 | 1 |
+| `pickup_outside_source_month` | 14 | 17 | 46 |
+| `above_review_marker:trip_distance` | 64 | 67 | 61 |
+| `request_source` NULL | Every row | 2,824,068 | 2,560,692 |
+| Sum of `total_amount`, in US dollars | 124,709,721.43 | 117,093,902.13 | 106,056,209.55 |
+
+The table holds **11,458,193 rows**: 11,458,125 with a date key and 68 without. The
+`unnest(quality_flags)` query of BQ12 counts 271 flag occurrences on 271 flagged trips. No
+pickup is NULL, every date key equals the wall-clock date of its pickup, and every
+`pickup_hour` equals its wall-clock hour. No row of the three files holds an unrecognized
+code or zone, so the six `_unrecognized` columns are NULL everywhere.
+
+Before the runs, `dw.fact_trip` already held 11,458,193 rows, with `trip_id` values from
+19,132,690 to 30,590,882, left by an earlier trial load. Three runs followed in this
+order, and each exited with status 0:
+
+1. `validate --load-warehouse` on the host, with `local[2]`, took 724 seconds, sbt
+    startup included. It replaced the rows of the three months, which received the
+    `trip_id` values 30,590,883 to 42,049,075.
+2. `validate 2026-06 --load-warehouse` on the host took 242 seconds. June received new
+    `trip_id` values and kept its row count. The rows of May and July kept their `trip_id`
+    values and the hash of their full rows. In RustFS, only the summary and the quarantine
+    file of June changed, and the cleaned files and the receipts kept their ETags.
+3. `spark-submit` with `--publish-cleaned --load-warehouse` on the Compose cluster took
+    482 seconds. With `--verbose`, it showed that `--packages` replaced the
+    `spark.jars.packages` value of `spark-defaults.conf`, and it resolved both packages.
+    One worker finished 60 tasks and the other 69. For each month, the hash of the rows
+    without `trip_id` equals that of run 2. Both markers of each month agreed, each
+    receipt listed exactly the 4 stored files, and each receipt was written about 20
+    milliseconds before its summary.
+
+After every run, the nine tables of `dw` and the rows of the eight dimensions kept their
+checksums. No log contained the password.
+
+A [test suite](../exo2_data_ingestion/README.md#tests-and-verified-platform) ran the same
+load on a disposable database the same day. Spark's default binding of timestamps stored
+2026-03-08 02:30, a skipped hour in New York, as 03:30 under a New York JVM time zone, and
+2026-03-29 02:30 as 03:30 under a Paris one. Through the load, both values stayed exact.
+
+On **2026-12-11**, the check of the
+[warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load), run on
+`nyc_taxi` in a read-only `REPEATABLE READ` transaction ended by `ROLLBACK`, returned
+4,090,836, 3,837,248, and 3,530,109 rows for May, June, and July, the counts of the table
+above, and for each month 0 rows without the key of a date that `dw.dim_date` holds.
+
+### Warehouse Load Limits
+
+- A failed load was tested only through a foreign key violation on the disposable database
+    and through an in-memory warehouse. Ctrl-C during a real JDBC insert was not tested.
+- No executor was lost, so the duplicates that a task run again after its commit would
+    insert were not observed.
+- Two simultaneous runs of one month and a server that stops answering were not tested.
+- The load used PostgreSQL 18.7 only.
+
+## Verified Analytical Queries — M4.4
+
+On **2026-12-11**, the twelve [query files](../exo3_sql_olap/README.md#analytical-queries)
+ran on the `nyc_taxi` database that M4.3 loaded, on PostgreSQL 18.7, in one
+`REPEATABLE READ, READ ONLY` transaction ended by `ROLLBACK`. In the same transaction, the
+[warehouse rule](../exo2_data_ingestion/README.md#branch-2-warehouse-load) first returned the
+`rows.accepted` count of each summary and no row without the key of a date that `dw.dim_date`
+holds. The three summaries had the same bytes before and after the run. The results below
+agree with the [load](#verified-warehouse-load--m43) and with the summaries.
+
+| Result | 2026-05 | 2026-06 | 2026-07 | Query |
+|---|---:|---:|---:|---|
+| Trips with a date key, by pickup month | 4,090,823 | 3,837,239 | 3,530,063 | BQ1 |
+| Sum of `total_amount` by pickup month, in US dollars | 124,709,160.83 | 117,093,650.68 | 106,054,738.04 | BQ6 |
+| Flagged trips, by source file | 78 | 85 | 108 | BQ12 |
+| Trips without a date key, by source file | 13 | 16 | 39 | BQ12 |
+
+The 68 trips without a date key hold 2,283.56 US dollars, so the months hold 347,857,549.55 of
+the 347,859,833.11 that the three files report. For each file and payment code, BQ12 returned
+the trips and the non-NULL count of every field that `coverageByPaymentType` of the summary
+gives, and its flag occurrences equal the `flags` counts. BQ5 counts 945,874 trips at an airport
+zone, 40,943 of them with an airport at both ends. BQ7 counts 2,938,598 Flex Fare trips and
+7,342,917 card trips, of which BQ8 uses 7,341,148 for the tip rate. BQ10 counts 2,938,598 trips
+without a rate code.
+
+| File | Rows | Through a cursor, seconds | With `EXPLAIN (ANALYZE, BUFFERS)`, seconds |
+|---|---:|---:|---:|
+| `bq01_daily_monthly_trips.sql` | 96 | 2.7 | 4.2 |
+| `bq02_weekday_hour_trips.sql` | 170 | 3.7 | 6.1 |
+| `bq03_zone_trips.sql` | 549 | 3.4 | 2.9 |
+| `bq04_zone_borough_flows.sql` | 46,070 | 3.8 | 2.6 |
+| `bq05_airport_trips.sql` | 48 | 3.0 | 2.9 |
+| `bq06_amount_components.sql` | 37 | 20.7 | 9.3 |
+| `bq07_payment_types.sql` | 25 | 3.0 | 1.9 |
+| `bq08_card_tips.sql` | 33 | 3.4 | 3.1 |
+| `bq09_vendors.sql` | 26 | 3.8 | 4.3 |
+| `bq10_rate_codes.sql` | 8 | 4.2 | 2.4 |
+| `bq11_trip_distributions.sql` | 12 | 39.9 | 37.1 |
+| `bq12_file_quality.sql` | 38 | 8.9 | 4.8 |
+
+Every plan except that of BQ5 reads `dw.fact_trip` with a parallel sequential scan and two
+workers. BQ5 keeps the airport trips during a sequential scan without workers. Through a cursor,
+PostgreSQL uses no parallel worker. No new index was created.
+
+### Analytical Query Limits
+
+- The files take no parameter and always read the three months. A dashboard that shows one
+    month filters their rows.
+- With the default `work_mem` of 4 MB, BQ4, BQ6, BQ8, BQ9, and BQ11 spill to disk, BQ11 up to
+    about 950 MB for the sorts of its percentiles. No other memory setting was tested.
+- No code or zone of the three files is unrecognized, so the `(unrecognized)` groups were
+    tested only on the fixture of `queries_test.sql`.
+- The database collation `en_US.utf8` of the Alpine image sorts like `C`. The fixture also
+    ran with the ICU collation `und-x-icu` on the text columns. No other PostgreSQL version was
+    tested.
+
 ## Yellow-Taxi Dictionary
 
 The one-page PDF opens and identifies itself as the yellow-taxi dictionary.
