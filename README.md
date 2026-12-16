@@ -31,7 +31,9 @@ M4.3 loads the accepted rows into the warehouse in the same Spark job. It was ve
 on 10 December 2026, on the host and on the Spark cluster.
 M4.4 answers the twelve business questions with read-only SQL queries, verified on the
 loaded warehouse on 11 December 2026. M4 is complete.
-M5.1 selects the dashboard indicators. M5.2 and M6.1 are ready to start.
+M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
+with certified, read-only reads. It was verified on 15 December 2026. M5.3 and M6.1 are ready
+to start.
 
 ## Project Structure
 
@@ -117,8 +119,9 @@ uv run --locked pytest
 uv run --locked flake8 .
 ```
 
-These checks require no Docker services or taxi data. Application dependencies
-will be added with the dashboard and prediction features.
+These checks require no Docker services or taxi data. The dashboard declares
+PyArrow, psycopg, and Streamlit, and the prediction service has no application
+dependency yet.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 

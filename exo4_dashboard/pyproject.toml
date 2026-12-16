@@ -5,7 +5,9 @@ description = "Dashboard and exploratory notebooks for NYC taxi data."
 readme = "README.md"
 requires-python = ">=3.14.7,<3.15"
 dependencies = [
+    "psycopg[binary]==3.3.10",
     "pyarrow==26.0.1",
+    "streamlit==1.68.0",
 ]
 
 [dependency-groups]
@@ -24,6 +26,10 @@ python-preference = "only-managed"
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = [
+    "live: needs the loaded warehouse and RustFS; run with -m live",
+]
 
 [tool.marimo.runtime]
 pythonpath = ["."]
