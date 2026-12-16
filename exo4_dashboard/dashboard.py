@@ -3,9 +3,10 @@
 Each run of the page reads the validation summaries and checks the fact table
 through ``warehouse_access``. It shows the check of each month only when
 every month passes, and the cause of the failure otherwise. A failed check or
-setting shows its own message. A database or storage error shows only its
-class and the settings to check, because the messages of psycopg and PyArrow
-can name the host, the user, the endpoint, the bucket, or a key.
+setting, raised as ``warehouse_access.WarehouseError``, shows its own
+message. Any other error shows only its class and the settings to check,
+because the messages of psycopg, PyArrow, and the standard library can name
+the host, the user, the endpoint, the bucket, or a key.
 """
 
 import psycopg
@@ -21,6 +22,8 @@ MISSING_SUMMARY = ("a validation summary does not exist ({}). Check S3_BUCKET "
                    "and TAXI_MONTHS, and that each month is published")
 STORAGE_ERROR = ("the data lake cannot be read ({}). Check S3_ENDPOINT, "
                  "S3_ACCESS_KEY, and S3_SECRET_KEY, and that RustFS runs")
+UNEXPECTED_ERROR = ("an unexpected error stopped the read ({}). Check the "
+                    "PG_, S3_, and TAXI_MONTHS variables")
 DATE_KEY_NOTE = ("A trip misses a required date key when the calendar holds "
                  "its pickup date and its pickup_date_key is NULL. A trip "
                  "whose pickup date is outside the calendar has no date key "
@@ -38,17 +41,19 @@ def cause(error):
     Returns
     -------
     str
-        The message of a failed check or setting, or, for a database or
-        storage error, its class and the settings to check.
+        The message of a ``WarehouseError``, or, for any other error, its
+        class and the settings to check.
     """
     name = type(error).__name__
+    if isinstance(error, warehouse_access.WarehouseError):
+        return str(error)
     if isinstance(error, psycopg.Error):
         return DATABASE_ERROR.format(name)
     if isinstance(error, FileNotFoundError):
         return MISSING_SUMMARY.format(name)
     if isinstance(error, (OSError, pa.ArrowException)):
         return STORAGE_ERROR.format(name)
-    return str(error)
+    return UNEXPECTED_ERROR.format(name)
 
 
 st.title("NYC Taxi Warehouse")

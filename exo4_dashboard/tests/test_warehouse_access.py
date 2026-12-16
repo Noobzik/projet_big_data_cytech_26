@@ -295,7 +295,8 @@ def failing_counts(database, case):
               "holds. Replay the month with --load-warehouse"),
     ("extra", "dw.fact_trip holds rows of 2026-08, which TAXI_MONTHS does "
               "not list"),
-    ("absent", "dw.fact_trip holds no row of 2026-07. Replay the month with "
+    ("absent", "dw.fact_trip holds 0 rows of 2026-07, not the 3530109 "
+               "accepted rows of its summary. Replay the month with "
                "--load-warehouse"),
 ])
 def test_failed_certification_runs_no_query(warehouse, queries, database,
@@ -316,6 +317,49 @@ def test_month_outside_the_configuration(lake, database):
         filesystem=pafs.SubTreeFileSystem(str(lake), pafs.LocalFileSystem()))
     with pytest.raises(ValueError, match="rows of 2026-07, which TAXI_"):
         warehouse_access.read(warehouse)
+
+
+@pytest.mark.parametrize("requested", [[], [QUERY]],
+                         ids=["months-only", "queries"])
+def test_month_without_accepted_rows_is_certified(warehouse, lake, queries,
+                                                  database, requested):
+    rewrite(lake, "2026-07", lambda d: d["rows"].update(read=0, accepted=0))
+    database.counts = [(m, a, 0) for m, a in ACCEPTED.items()
+                       if m != "2026-07"]
+    reading = warehouse_access.read(warehouse, requested, queries)
+    assert reading.months[-1] == warehouse_access.CertifiedMonth(
+        "2026-07", 0, 0, 0, COMPLETED["2026-07"])
+    assert list(reading.results) == requested
+    assert [s[0] for s in database.statements] == [
+        warehouse_access.BEGIN, CERTIFICATION,
+        *[QUERY_TEXT] * len(requested), warehouse_access.END]
+
+
+@pytest.mark.parametrize("requested", [[], [QUERY]],
+                         ids=["months-only", "queries"])
+@pytest.mark.parametrize("accepted, row, message", [
+    (3530109, None, "dw.fact_trip holds 0 rows of 2026-07, not the 3530109 "
+                    "accepted rows of its summary. Replay the month with "
+                    "--load-warehouse"),
+    (0, ("2026-07", 5, 0), "dw.fact_trip holds 5 rows of 2026-07, not the 0 "
+                           "accepted rows of its summary"),
+    (0, ("2026-08", 5, 0), "dw.fact_trip holds rows of 2026-08, which "
+                           "TAXI_MONTHS does not list"),
+], ids=["absent-with-accepted-rows", "rows-of-an-empty-summary",
+        "other-month-beside-an-empty-one"])
+def test_month_without_rows_needs_an_empty_summary(
+        warehouse, lake, queries, database, requested, accepted, row,
+        message):
+    rewrite(lake, "2026-07",
+            lambda d: d["rows"].update(read=accepted, accepted=accepted))
+    database.counts = [(m, a, 0) for m, a in ACCEPTED.items()
+                       if m != "2026-07"] + ([row] if row else [])
+    with pytest.raises(warehouse_access.WarehouseError) as raised:
+        warehouse_access.read(warehouse, requested, queries)
+    assert message in str(raised.value)
+    assert [s[0] for s in database.statements] == [
+        warehouse_access.BEGIN, CERTIFICATION]
+    assert database.closed
 
 
 def test_summary_changed_during_the_read(warehouse, lake, queries, database):
@@ -465,6 +509,18 @@ def test_invalid_months(months, message):
             {**ENVIRONMENT, "TAXI_MONTHS": months})
 
 
+@pytest.mark.parametrize("endpoint", [
+    "http://[secret-host.invalid]:9000", "http://[secret-host.invalid",
+    "ftp://secret-host.invalid:9000", "secret-host.invalid:9000",
+], ids=["bracketed-name", "unclosed-bracket", "scheme", "no-scheme"])
+def test_invalid_endpoint_is_not_repeated(endpoint):
+    with pytest.raises(warehouse_access.WarehouseError) as raised:
+        warehouse_access.from_environment(
+            {**ENVIRONMENT, "S3_ENDPOINT": endpoint})
+    assert str(raised.value) == (
+        "S3_ENDPOINT must be an http or https URL with a host")
+
+
 def test_password_is_absent_from_the_representation(warehouse):
     assert PASSWORD not in repr(warehouse)
     assert PASSWORD not in str(warehouse)
@@ -494,7 +550,7 @@ def test_password_is_absent_from_every_error(warehouse, lake, queries,
     elif case == "changed":
         database.before_answer = lambda q: q == QUERY_TEXT and rewrite(
             lake, "2026-06", lambda d: d.update(completedAt="later"))
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(warehouse_access.WarehouseError) as raised:
         if arguments is None:
             warehouse_access.from_environment(environment)
         else:
