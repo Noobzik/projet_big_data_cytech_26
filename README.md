@@ -13,6 +13,7 @@ Pipeline de données sur les taxis jaunes de New York : collecte vers un Data La
 | `spark_data_integration_exercice3` | Ex.3 : modèle du Data Warehouse (`creation.sql`, `insertion.sql`) |
 | `dataviz_exercice4` | Ex.4 : visualisation |
 | `machine-learning_exercice5` | Ex.5 : modèle de machine learning |
+| `orchestration_exercice6` | Ex.6 : orchestration de l'intégration avec Airflow |
 | `data/` | Données locales (non versionnées) |
 | `notebooks/` | Analyse exploratoire |
 | `docs/` | Rapport |
