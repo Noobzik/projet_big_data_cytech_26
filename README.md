@@ -33,8 +33,9 @@ M4.4 answers the twelve business questions with read-only SQL queries, verified 
 loaded warehouse on 11 December 2026. M4 is complete.
 M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
 with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows the indicators
-with charts and filters from one certified read, verified on 15 December 2026. M5 is complete,
-and M6.1 is ready to start.
+with charts and filters from one certified read, verified on 15 December 2026. M5 is complete.
+M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate,
+and M6.2 is ready to start.
 
 ## Project Structure
 
@@ -66,6 +67,9 @@ columns, validation rules, quality flags, and handling of rejected rows.
 
 See the [dimensional model](docs/dimensional-model.md) for the business questions,
 warehouse tables, join policy, and column mapping.
+
+See the [prediction specification](docs/prediction-specification.md) for the fare target,
+the inputs known at pickup, the training, validation, and test months, and the evaluation protocol.
 
 ## Setup
 

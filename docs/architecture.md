@@ -50,7 +50,7 @@ exo2 branch 2 -> exo4 dashboard
 | `exo3_sql_olap` | Define the dimensional model, its tables, constraints, reference data, and analytical queries | Loading trip data | PostgreSQL SQL | M4.1, M4.2, M4.4 |
 | PostgreSQL | Data warehouse serving analytical queries | Storing raw files | PostgreSQL | M1.3, M4.2 |
 | `exo4_dashboard` | Explore cleaned data and visualize warehouse indicators | Writing to the warehouse | Streamlit, Marimo for notebooks | M5.1–M5.3 |
-| `exo5_ml_prediction_service` | Train and evaluate the fare prediction model, save it, and run inference | Reading the warehouse | Python scripts with UV | M6.1–M6.3 |
+| `exo5_ml_prediction_service` | Train and evaluate the fare prediction model as the [prediction specification](prediction-specification.md) defines, save it, and run inference | Reading the warehouse | Python scripts with UV | M6.1–M6.3 |
 
 ## Interfaces
 
@@ -205,6 +205,7 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 | D13 | A publication receipt, separate from the validation summary, certifies each cleaned partition | Runs without the flag also write the summary, so only a receipt written after the cleaned files are verified can list them. |
 | D14 | `exo2` loads the warehouse only when `validate` runs with `--load-warehouse` | A run without the flag needs no PostgreSQL service or password and keeps the M3.2 and M3.3 behavior, and both flags combine in one job. |
 | D15 | A load replaces every row of one `source_month` in `fact_trip` and checks their count before the summary is written | `source_month` ties each row to one file and one summary, so a replay removes earlier rows without a trip identifier, and the summary gives readers the row count that the month must hold. |
+| D16 | The prediction service estimates the recorded `total_amount` at pickup, from the local pickup date and time, the pickup zone, the announced destination zone, and an optional passenger count. The [prediction specification](prediction-specification.md) of M6.1 defines it, and M6.2 and M6.3 implement it. | The assignment targets the price paid, and an estimate requested at pickup can use only what is known before the trip starts. |
 | D17 | Marimo notebooks live in `exo4_dashboard/notebooks/`, and they read a cleaned month only through `exo4_dashboard/cleaned_months.py` | The notebooks share the UV project and lockfile of `exo4`, and one tested reader applies the four checks of I9 to every read. |
 | D18 | The dashboard is a Streamlit page started with `streamlit run`, and Marimo remains the notebook tool of D17 | The statement of exercise 4 and M7.2 name Streamlit, and it runs in the existing UV project of `exo4` without a new Compose service. |
 | D19 | A warehouse read is one `REPEATABLE READ, READ ONLY` transaction whose first statement certifies every `source_month` of `dw.fact_trip`, followed by the queries in the same snapshot and by a second reading of the summaries, which must hold the same bytes | The query files aggregate the whole fact table, so only a check of every month in the snapshot that they read, between two identical readings of the summaries, ties each result to the loads that the summaries record. |
@@ -217,5 +218,4 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 
 These points belong to later tasks and are not resolved here.
 
-- **M6.1** chooses the fare column used as the prediction target and the input features.
 - **M6.3** defines the artifact format. **M6.2** and **M6.3** implement the input tests required for training and inference.
