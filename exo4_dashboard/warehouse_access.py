@@ -7,8 +7,10 @@ checks pass. Its ``summary.json`` exists, and the reader keeps it. In one
 missing a required date key, and the queries of the month run next in the
 same transaction. A trip requires a date key when ``dw.dim_date`` holds its
 pickup date. A trip whose pickup date is outside the calendar has no date key
-and is not counted. After the transaction, the summary is read again and must
-hold the same bytes, ``completedAt`` included.
+and is not counted. A month absent from the fact table counts 0 rows, so a
+month whose summary accepts 0 rows is certified and an absent month with
+accepted rows fails. After the transaction, the summary is read again and
+must hold the same bytes, ``completedAt`` included.
 
 ``read`` applies the rule to every month of ``TAXI_MONTHS`` at once,
 because the analytical queries of ``exo3_sql_olap/queries/`` read every row
@@ -18,15 +20,21 @@ schema. Each read opens one short connection whose session is read-only, runs
 the check first, then the requested query files, ends the transaction with
 ``ROLLBACK``, and discards every result when a check fails.
 
-The query files are trusted inputs of the repository. PostgreSQL refuses a
-file of several statements and every write. The check of the command tag runs
-after PostgreSQL has executed the statement, so it rejects the result of a
-statement other than ``SELECT`` but does not prevent its execution.
+The query files are trusted inputs of the repository, and the checks guard
+against a mistake in them, not against hostile SQL. PostgreSQL refuses to
+prepare a file of several statements. The read-only transaction and session
+make it refuse a statement that would change a warehouse table or the
+schema, such as an ``INSERT``, a ``DELETE``, a ``TRUNCATE``, or a
+``CREATE``. They do not refuse every statement with an effect: a ``COMMIT``
+ends the transaction and a ``SET`` changes a setting. The check of the
+command tag runs after PostgreSQL has executed the statement, so it rejects
+the result of a statement other than ``SELECT``, runs no other statement,
+and closes the connection, but does not prevent the execution.
 
 A missing summary or query file raises ``FileNotFoundError``, another
-failure of the data lake raises ``OSError``, a failed check raises
-``ValueError``, and the database raises ``psycopg.Error``. No message of
-this module holds the password.
+failure of the data lake raises ``OSError``, a failed setting or check
+raises ``WarehouseError``, and the database raises ``psycopg.Error``. No
+message of this module holds the password.
 """
 
 from contextlib import closing
@@ -60,6 +68,16 @@ CERTIFICATION = sql.SQL("""SELECT source_month, count(trip_id) AS trips,
     ) AS trips_without_date_key
 FROM {schema}.fact_trip
 GROUP BY source_month""")
+
+
+class WarehouseError(ValueError):
+    """Failed setting or check of a warehouse read, for the user.
+
+    Its message names the setting or the check that failed, and the remedy
+    when there is one. It holds no message of another library and names no
+    host, user, password, endpoint, bucket, or key, so the dashboard can show
+    it.
+    """
 
 
 @dataclass(frozen=True)
@@ -175,28 +193,34 @@ def from_environment(environ=None):
 
     Raises
     ------
-    ValueError
+    WarehouseError
         If ``PG_PORT`` is not an integer between 1 and 65535, if
         ``PG_PASSWORD`` is missing or blank, if ``TAXI_MONTHS`` is not a
         comma-separated list of distinct months written ``YYYY-MM``, or if
-        ``S3_ENDPOINT`` is invalid.
+        ``S3_ENDPOINT`` is not an http or https URL with a host. The message
+        never repeats the value, which the URL parser can quote.
     """
     environ = os.environ if environ is None else environ
     port = environ.get("PG_PORT", "5432")
     if not PORT.fullmatch(port) or int(port) > 65535:
-        raise ValueError("PG_PORT must be an integer between 1 and 65535")
+        raise WarehouseError(
+            "PG_PORT must be an integer between 1 and 65535")
     password = environ.get("PG_PASSWORD", "")
     if not password.strip():
-        raise ValueError("PG_PASSWORD must be set. The dashboard does not "
-                         "load .env")
+        raise WarehouseError("PG_PASSWORD must be set. The dashboard does "
+                             "not load .env")
     months = tuple(m.strip() for m in
                    environ.get("TAXI_MONTHS", DEFAULT_MONTHS).split(","))
     if not all(cleaned_months.MONTH_PATTERN.fullmatch(m) for m in months):
-        raise ValueError("TAXI_MONTHS must list months written YYYY-MM, "
-                         "separated by commas")
+        raise WarehouseError("TAXI_MONTHS must list months written "
+                             "YYYY-MM, separated by commas")
     if len(set(months)) != len(months):
-        raise ValueError("TAXI_MONTHS must not list a month twice")
-    filesystem, bucket = cleaned_months.from_environment(environ)
+        raise WarehouseError("TAXI_MONTHS must not list a month twice")
+    try:
+        filesystem, bucket = cleaned_months.from_environment(environ)
+    except ValueError as error:
+        raise WarehouseError("S3_ENDPOINT must be an http or https URL with "
+                             "a host") from error
     return Warehouse(
         host=environ.get("PG_HOST", "localhost"),
         port=int(port),
@@ -238,29 +262,30 @@ def read(warehouse, queries=(), directory=QUERY_DIRECTORY):
         If PyArrow cannot read a validation summary, for example when the
         endpoint is unreachable or refuses the credentials. Its message can
         name the endpoint, the bucket, and the key.
-    ValueError
+    WarehouseError
         If a query name is invalid or repeated, if query files are requested
         while the schema is not ``dw``, if a summary is incomplete or
         describes another month, if the fact table holds a month that
-        ``TAXI_MONTHS`` does not list, if a month has no rows, other rows
-        than its accepted rows, or rows missing a required date key, if a
-        query file ran a statement other than one ``SELECT``, which
-        PostgreSQL has already executed, or if a summary changed during the
-        read.
+        ``TAXI_MONTHS`` does not list, if a month holds other rows than the
+        accepted rows of its summary, an absent month holding 0, or rows
+        missing a required date key, if a query file ran a statement other
+        than one ``SELECT``, which PostgreSQL has already executed, or if a
+        summary changed during the read.
     psycopg.Error
         If the connection or a statement fails. PostgreSQL refuses a query
-        file of several statements and every write, which the read-only
-        transaction forbids.
+        file of several statements, and a statement that would change a
+        warehouse table or the schema, which the read-only transaction
+        forbids.
     """
     queries = tuple(queries)
     for name in queries:
         if not isinstance(name, str) or not QUERY_NAME.fullmatch(name):
-            raise ValueError(
+            raise WarehouseError(
                 f"a query file is named bqNN_<topic>.sql, not {name!r}")
     if len(set(queries)) != len(queries):
-        raise ValueError("a query file is requested twice")
+        raise WarehouseError("a query file is requested twice")
     if queries and warehouse.schema != QUERY_SCHEMA:
-        raise ValueError(
+        raise WarehouseError(
             f"the query files name the schema {QUERY_SCHEMA}, so they run "
             f"only when PG_SCHEMA is {QUERY_SCHEMA}")
     texts = {name: (Path(directory) / name).read_text(encoding="utf-8")
@@ -281,15 +306,16 @@ def read(warehouse, queries=(), directory=QUERY_DIRECTORY):
             cursor.execute(text, prepare=True)
             if (cursor.description is None
                     or not (cursor.statusmessage or "").startswith("SELECT ")):
-                raise ValueError(f"{name} is not one SELECT statement")
+                raise WarehouseError(f"{name} is not one SELECT statement")
             results[name] = QueryResult(
                 tuple(column.name for column in cursor.description),
                 cursor.fetchall())
         cursor.execute(END)
     for month, data in stored.items():
         if _summary_bytes(warehouse, month) != data:
-            raise ValueError(f"the validation summary of {month} changed "
-                             "during the read, so the results are discarded")
+            raise WarehouseError(
+                f"the validation summary of {month} changed during the "
+                "read, so the results are discarded")
     return Reading(months, results)
 
 
@@ -321,13 +347,14 @@ def _summary(month, data):
         accepted = summary["rows"]["accepted"]
         completed_at = summary["completedAt"]
     except (KeyError, TypeError, ValueError) as error:
-        raise ValueError(
+        raise WarehouseError(
             f"the validation summary of {month} is incomplete") from error
     if (isinstance(accepted, bool) or not isinstance(accepted, int)
             or not isinstance(completed_at, str)):
-        raise ValueError(f"the validation summary of {month} is incomplete")
+        raise WarehouseError(
+            f"the validation summary of {month} is incomplete")
     if source_month != month:
-        raise ValueError(
+        raise WarehouseError(
             f"the validation summary of {month} describes another month")
     return accepted, completed_at
 
@@ -336,24 +363,21 @@ def _certify(warehouse, summaries, counts):
     fact = f"{warehouse.schema}.fact_trip"
     extra = sorted(set(counts) - set(warehouse.months))
     if extra:
-        raise ValueError(
+        raise WarehouseError(
             f"{fact} holds rows of {', '.join(extra)}, which TAXI_MONTHS "
             "does not list. The queries read every row of the table, so "
             "list every loaded month in TAXI_MONTHS")
     checks = []
     for month in warehouse.months:
         accepted, completed_at = summaries[month]
-        if month not in counts:
-            raise ValueError(f"{fact} holds no row of {month}. Replay the "
-                             "month with --load-warehouse")
-        trips, without_date_key = counts[month]
+        trips, without_date_key = counts.get(month, (0, 0))
         if trips != accepted:
-            raise ValueError(
+            raise WarehouseError(
                 f"{fact} holds {trips} rows of {month}, not the {accepted} "
                 "accepted rows of its summary. Replay the month with "
                 "--load-warehouse")
         if without_date_key:
-            raise ValueError(
+            raise WarehouseError(
                 f"{without_date_key} rows of {month} lack the key of a date "
                 f"that {warehouse.schema}.dim_date holds. Replay the month "
                 "with --load-warehouse")

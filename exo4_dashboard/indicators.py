@@ -11,11 +11,14 @@ rows are only selected, ordered, or limited. Tables keep the values of
 psycopg, ``decimal.Decimal`` included, and only the data of a chart turns
 them into ``float``. A result that lacks a column that an indicator uses,
 holds an unexpected ``grouping`` value, or does not return exactly one row of
-a count grouping raises ``ValueError``.
+a count grouping raises ``warehouse_access.WarehouseError``, whose message
+the page shows.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
+
+import warehouse_access
 
 QUERY_FILES = (
     "bq01_daily_monthly_trips.sql",
@@ -534,7 +537,7 @@ def check(results):
 
     Raises
     ------
-    ValueError
+    warehouse_access.WarehouseError
         If a query file of ``QUERY_FILES`` has no result, if a result lacks
         a column that an indicator or a filter reads, if a ``grouping``
         value is not one that an indicator reads, or if a count grouping
@@ -543,11 +546,13 @@ def check(results):
     """
     for query in QUERY_FILES:
         if query not in results:
-            raise ValueError(f"the result of {query} is missing")
+            raise warehouse_access.WarehouseError(
+                f"the result of {query} is missing")
         result = results[query]
         for column in columns(query):
             if column not in result.columns:
-                raise ValueError(f"{query} returns no column {column}")
+                raise warehouse_access.WarehouseError(
+                    f"{query} returns no column {column}")
         expected = groupings(query)
         if not expected:
             continue
@@ -555,11 +560,12 @@ def check(results):
         found = [row[index] for row in result.rows]
         for value in found:
             if value not in expected:
-                raise ValueError(f"{query} returns the unexpected value "
-                                 f"{value!r} in the column grouping")
+                raise warehouse_access.WarehouseError(
+                    f"{query} returns the unexpected value {value!r} in the "
+                    "column grouping")
         for value, single in expected.items():
             if single and found.count(value) != 1:
-                raise ValueError(
+                raise warehouse_access.WarehouseError(
                     f"{query} returns {found.count(value)} rows of "
                     f"{value!r} in the column grouping, not one")
 
@@ -568,7 +574,8 @@ def _records(results, query, grouping, needed):
     result = results[query]
     for column in needed:
         if column not in result.columns:
-            raise ValueError(f"{query} returns no column {column}")
+            raise warehouse_access.WarehouseError(
+                f"{query} returns no column {column}")
     rows = (dict(zip(result.columns, row)) for row in result.rows)
     if grouping is None:
         return list(rows)
@@ -657,7 +664,7 @@ def select(results, indicator, grouping=None, selection=None):
 
     Raises
     ------
-    ValueError
+    warehouse_access.WarehouseError
         If the result lacks a column of the indicator or of a filter.
     """
     spec = INDICATORS[indicator]
@@ -694,15 +701,16 @@ def count(results, indicator, grouping):
 
     Raises
     ------
-    ValueError
+    warehouse_access.WarehouseError
         If the grouping does not have exactly one row.
     """
     query = INDICATORS[indicator].query
     column = "card_trips" if query == "bq08_card_tips.sql" else "trips"
     rows = _records(results, query, grouping, (column,))
     if len(rows) != 1:
-        raise ValueError(f"{query} returns {len(rows)} rows of {grouping!r} "
-                         "in the column grouping, not one")
+        raise warehouse_access.WarehouseError(
+            f"{query} returns {len(rows)} rows of {grouping!r} in the column "
+            "grouping, not one")
     return rows[0][column]
 
 

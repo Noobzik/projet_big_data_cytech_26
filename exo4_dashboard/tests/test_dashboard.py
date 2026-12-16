@@ -234,7 +234,8 @@ def test_a_failed_read_shows_no_indicator_and_is_not_cached(settings,
     def read(warehouse, queries=()):
         calls.append(tuple(queries))
         if len(calls) == 1:
-            raise ValueError("dw.fact_trip holds 3837247 rows of 2026-06")
+            raise warehouse_access.WarehouseError(
+                "dw.fact_trip holds 3837247 rows of 2026-06")
         return warehouse_access.Reading(MONTHS, synthetic())
 
     monkeypatch.setattr(warehouse_access, "read", read)
@@ -288,7 +289,7 @@ def test_failure_shows_only_its_cause(settings, monkeypatch):
              "--load-warehouse")
 
     def read(warehouse, queries=()):
-        raise ValueError(cause)
+        raise warehouse_access.WarehouseError(cause)
 
     monkeypatch.setattr(warehouse_access, "read", read)
     page = run()

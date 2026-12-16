@@ -12,9 +12,10 @@ read raises, and Streamlit caches no exception.
 
 The page shows the certification table and the indicators only when the
 read succeeds, and only the cause of the failure otherwise. A failed check
-or setting shows its own message. A database or storage error shows only
-its class and the settings to check, because the messages of psycopg and
-PyArrow can name the host, the user, the endpoint, the bucket, or a key.
+or setting, raised as ``warehouse_access.WarehouseError``, shows its own
+message. Any other error shows only its class and the settings to check,
+because the messages of psycopg, PyArrow, and the standard library can name
+the host, the user, the endpoint, the bucket, or a key.
 """
 
 import json
@@ -35,6 +36,8 @@ MISSING_SUMMARY = ("a validation summary does not exist ({}). Check S3_BUCKET "
                    "and TAXI_MONTHS, and that each month is published")
 STORAGE_ERROR = ("the data lake cannot be read ({}). Check S3_ENDPOINT, "
                  "S3_ACCESS_KEY, and S3_SECRET_KEY, and that RustFS runs")
+UNEXPECTED_ERROR = ("an unexpected error stopped the read ({}). Check the "
+                    "PG_, S3_, and TAXI_MONTHS variables")
 DATE_KEY_NOTE = ("A trip misses a required date key when the calendar holds "
                  "its pickup date and its pickup_date_key is NULL. A trip "
                  "whose pickup date is outside the calendar has no date key "
@@ -73,17 +76,19 @@ def cause(error):
     Returns
     -------
     str
-        The message of a failed check or setting, or, for a database or
-        storage error, its class and the settings to check.
+        The message of a ``WarehouseError``, or, for any other error, its
+        class and the settings to check.
     """
     name = type(error).__name__
+    if isinstance(error, warehouse_access.WarehouseError):
+        return str(error)
     if isinstance(error, psycopg.Error):
         return DATABASE_ERROR.format(name)
     if isinstance(error, FileNotFoundError):
         return MISSING_SUMMARY.format(name)
     if isinstance(error, (OSError, pa.ArrowException)):
         return STORAGE_ERROR.format(name)
-    return str(error)
+    return UNEXPECTED_ERROR.format(name)
 
 
 def query_texts():
@@ -97,7 +102,7 @@ def query_texts():
 
     Raises
     ------
-    ValueError
+    warehouse_access.WarehouseError
         If a query file does not exist.
     """
     texts = []
@@ -106,8 +111,9 @@ def query_texts():
         try:
             texts.append((name, path.read_text(encoding="utf-8")))
         except FileNotFoundError:
-            raise ValueError(f"the query file {name} does not exist in "
-                             "exo3_sql_olap/queries/") from None
+            raise warehouse_access.WarehouseError(
+                f"the query file {name} does not exist in "
+                "exo3_sql_olap/queries/") from None
     return tuple(texts)
 
 
@@ -148,7 +154,7 @@ def summaries(warehouse):
         If a validation summary does not exist.
     OSError
         If PyArrow cannot read a validation summary.
-    ValueError
+    warehouse_access.WarehouseError
         If a validation summary lacks one of these fields.
     """
     found = []
@@ -162,8 +168,8 @@ def summaries(warehouse):
             found.append((month, summary["rows"]["accepted"],
                           summary["completedAt"]))
         except (KeyError, TypeError, ValueError):
-            raise ValueError(f"the validation summary of {month} is "
-                             "incomplete") from None
+            raise warehouse_access.WarehouseError(
+                f"the validation summary of {month} is incomplete") from None
     return tuple(found)
 
 
@@ -211,7 +217,7 @@ def read_indicators(connection, months, texts, _warehouse):
 
     Raises
     ------
-    ValueError
+    warehouse_access.WarehouseError
         If the read certifies other summaries than the check of the page, if
         a query file changed during the read, or if a result lacks a column or
         a grouping of the indicators, and every error of
@@ -219,9 +225,9 @@ def read_indicators(connection, months, texts, _warehouse):
     """
     reading = warehouse_access.read(_warehouse, [name for name, _ in texts])
     if certified(reading.months) != months:
-        raise ValueError(MONTHS_CHANGED)
+        raise warehouse_access.WarehouseError(MONTHS_CHANGED)
     if query_texts() != texts:
-        raise ValueError(QUERY_CHANGED)
+        raise warehouse_access.WarehouseError(QUERY_CHANGED)
     indicators.check(reading.results)
     return reading
 
