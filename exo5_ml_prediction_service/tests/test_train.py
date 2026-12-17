@@ -20,24 +20,24 @@ from conftest import BUCKET, generated, publish, table
 MAY, JUNE, JULY = datasets.MONTHS
 INPUTS = {"contractVersion": 1, "sourceSha256": "a" * 64,
           "lookupSha256": "b" * 64}
+EPOCH = datetime(1970, 1, 1)
 
 
 @pytest.fixture
 def lake(tmp_path):
     """Publish three generated months with pickups outside their file."""
     late = table(
+        (datetime(2026, 7, 2, 8, 0), 3, 4, 2, "17.00", []),
         (datetime(2026, 7, 1, 0, 5), 1, 2, 1, "11.00", []),
         (datetime(2026, 6, 30, 23, 50), 2, 3, 1, "13.00", []),
         (datetime(2026, 8, 1, 0, 0), 2, 3, 1, "13.00", []),
         (None, 2, 3, 1, "13.00", []),
     )
+    extra = {MAY: late.slice(0, 1), JUNE: late.slice(1, 1),
+             JULY: late.slice(2)}
     for index, month in enumerate(datasets.MONTHS):
-        parts = [generated(month, 1500, index)]
-        if month == JUNE:
-            parts.append(late.slice(0, 1))
-        if month == JULY:
-            parts.append(late.slice(1))
-        publish(tmp_path, month, parts)
+        publish(tmp_path, month, [generated(month, 1500, index),
+                                  extra[month]])
     return pafs.SubTreeFileSystem(str(tmp_path), pafs.LocalFileSystem())
 
 
@@ -62,17 +62,31 @@ def reads(events):
     return [event for event in events if event[0] == "read"]
 
 
+def matches(trips, when, origin, destination, total):
+    """Count the trips with one pickup hour, pair of zones, and total."""
+    return int(((trips.date == (when - EPOCH).days)
+                & (trips.hour == when.hour)
+                & (trips.pickup_zone == origin)
+                & (trips.destination_zone == destination)
+                & (trips.total == total)).sum())
+
+
 def test_july_is_opened_only_after_the_freeze(lake, monkeypatch):
-    events = []
-    freeze = evaluation.freeze
+    events, scored = [], []
+    freeze, categories = evaluation.freeze, evaluation.categories
 
     def record_freeze(*arguments):
         selection = freeze(*arguments)
         events.append(("freeze", selection))
         return selection
 
+    def record_categories(model, trips, *arguments):
+        scored.append(trips)
+        return categories(model, trips, *arguments)
+
     record(monkeypatch, events)
     monkeypatch.setattr(evaluation, "freeze", record_freeze)
+    monkeypatch.setattr(evaluation, "categories", record_categories)
     report = train.run(lake, BUCKET)
     frozen = [i for i, event in enumerate(events) if event[0] == "freeze"]
     assert len(frozen) == 1
@@ -85,18 +99,25 @@ def test_july_is_opened_only_after_the_freeze(lake, monkeypatch):
                           ("fit", report["selection"]["candidate"]),
                           ("read", JULY)]
     assert report["selection"] == events[frozen[0]][1].as_dict()
-    assert report["reads"][1]["setAside"] == {JULY: 1}
+    assert [r["setAside"] for r in report["reads"]] == [{JULY: 1},
+                                                        {JULY: 1}]
     july = report["july"]
     assert july["reads"][2]["setAside"] == {MAY: 0, JUNE: 1}
     assert july["reads"][2]["outsideMayToJuly"] == 1
     assert july["reads"][2]["unusablePickup"] == 1
     dataset = july["dataset"][JULY]
-    assert dataset["pickups"] == 1501
-    # The July pickup of the June partition must be among the test trips.
+    assert dataset["pickups"] == 1502
     assert dataset["pickups"] == (dataset["nullTotal"]
                                   + dataset["negativeTotal"]
                                   + dataset["eligible"])
-    assert july["datasetTrips"] == dataset["eligible"]
+    # Two candidates are scored in June, then the frozen model in July.
+    assert len(scored) == 3
+    test = scored[-1]
+    # The July pickups of the May and June partitions are scored once each.
+    assert matches(test, datetime(2026, 7, 2, 8), 3, 4, 17.0) == 1
+    assert matches(test, datetime(2026, 7, 1, 0), 1, 2, 11.0) == 1
+    assert july["categories"]["internal"]["servedTrips"] == len(
+        test.of("internal"))
     assert july["model"]["trainingTrips"] == report["selection"][
         "trainingTrips"]
 
