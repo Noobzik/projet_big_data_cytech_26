@@ -34,6 +34,37 @@ def test_scores_without_a_defined_r2(observed, predicted, rmse, r2):
     assert found["r2"] is r2
 
 
+def test_large_errors_of_one_large_error():
+    # 999 errors of 1 USD, half above and half below, and one of 30 USD.
+    observed = np.zeros(1000)
+    predicted = np.where(np.arange(1000) % 2 == 0, 1.0, -1.0)
+    predicted[400] = -30.0
+    found = evaluation.large_errors(observed, predicted)
+    assert found["absoluteError"] == pytest.approx({
+        "p50": 1.0, "p90": 1.0, "p99": 1.0, "p999": 1.0 + 0.001 * 29.0,
+        "max": 30.0})
+    assert found["squaredErrorShare"] == pytest.approx({
+        "largestTrip": 900.0 / 1899.0, "largest0001": 900.0 / 1899.0,
+        "largest001": 909.0 / 1899.0})
+    # numpy.float64 subclasses float, so only the exact type proves that no
+    # NumPy scalar reaches the report.
+    assert {type(value) for part in found.values()
+            for value in part.values()} == {float}
+
+
+def test_large_errors_without_trips_or_without_error():
+    found = evaluation.large_errors([], [])
+    assert found == {
+        "absoluteError": dict.fromkeys(
+            ["p50", "p90", "p99", "p999", "max"]),
+        "squaredErrorShare": dict.fromkeys(
+            ["largestTrip", "largest0001", "largest001"])}
+    exact = evaluation.large_errors([12.5, 0.0], [12.5, 0.0])
+    assert exact["absoluteError"] == {"p50": 0.0, "p90": 0.0, "p99": 0.0,
+                                      "p999": 0.0, "max": 0.0}
+    assert exact["squaredErrorShare"] == found["squaredErrorShare"]
+
+
 def test_coverage():
     assert evaluation.coverage(0, 10) == 0.0
     assert evaluation.coverage(3, 4) == 0.75
@@ -255,6 +286,8 @@ def test_categories_count_refusals_and_both_coverages():
                                 model.predict(june.of("outbound"))])
     assert found["overall"]["rmse"] == evaluation.scores(
         pairs, estimates)["rmse"]
+    assert found["overall"]["errors"] == evaluation.large_errors(
+        pairs, estimates)
     assert len(part) == served
 
 

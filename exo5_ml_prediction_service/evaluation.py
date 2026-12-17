@@ -12,6 +12,7 @@ the same May trips.
 
 from dataclasses import dataclass
 import json
+import math
 
 import numpy as np
 
@@ -111,6 +112,54 @@ def scores(observed, predicted):
     if len(observed) >= 2 and not np.all(observed == observed[0]):
         deviation = observed - np.mean(observed)
         found["r2"] = 1.0 - squared / float(np.sum(deviation * deviation))
+    return found
+
+
+def large_errors(observed, predicted):
+    """Describe the larger errors of the same scored trips.
+
+    The figures are descriptive. They change no threshold, enable no
+    direction, and break no tie.
+
+    Parameters
+    ----------
+    observed, predicted : array_like of float
+        Observed and predicted amounts of the same trips.
+
+    Returns
+    -------
+    dict
+        ``absoluteError`` holds the quantiles ``p50``, ``p90``, ``p99``,
+        and ``p999`` of the absolute errors, with linear interpolation, and
+        their ``max``, in US dollars. ``squaredErrorShare`` holds the share
+        of the sum of squared errors carried by the largest squared error
+        (``largestTrip``), by the ``ceil(0.001 * n)`` largest
+        (``largest0001``), and by the ``ceil(0.01 * n)`` largest
+        (``largest001``) of the n trips. Every value is None without
+        trips, and every share is None when the sum is zero.
+    """
+    error = np.abs(np.asarray(observed, dtype=np.float64)
+                   - np.asarray(predicted, dtype=np.float64))
+    levels = {"p50": 0.5, "p90": 0.9, "p99": 0.99, "p999": 0.999}
+    found = {"absoluteError": dict.fromkeys([*levels, "max"]),
+             "squaredErrorShare": dict.fromkeys(
+                 ["largestTrip", "largest0001", "largest001"])}
+    if len(error) == 0:
+        return found
+    quantiles = np.quantile(error, list(levels.values()))
+    found["absoluteError"] = {name: float(value)
+                              for name, value in zip(levels, quantiles)}
+    found["absoluteError"]["max"] = float(np.max(error))
+    # Running sums of the squared errors, largest first, so that entry k - 1
+    # is the sum of the k largest and the last entry is the whole sum.
+    largest = np.cumsum(np.sort(error * error)[::-1])
+    if largest[-1] > 0:
+        # n / 1000 is exact for a multiple of 1000, unlike 0.001 * n.
+        count = {"largestTrip": 1, "largest0001": math.ceil(len(error) / 1000),
+                 "largest001": math.ceil(len(error) / 100)}
+        found["squaredErrorShare"] = {
+            name: float(largest[k - 1] / largest[-1])
+            for name, k in count.items()}
     return found
 
 
@@ -418,8 +467,9 @@ def categories(model, trips, directions, baselines):
     -------
     dict
         The columns of each category with the baseline on the same trips,
-        the overall scores of the served trips, both coverage figures with
-        their denominators, and the refusal counts by reason.
+        the overall scores of the served trips with their larger errors
+        under ``errors``, as ``large_errors`` gives them, both coverage
+        figures with their denominators, and the refusal counts by reason.
     """
     found, observed, predicted = {}, [], []
     for category in datasets.CATEGORIES:
@@ -446,10 +496,11 @@ def categories(model, trips, directions, baselines):
     for direction in datasets.DIRECTIONS:
         refusals[f"{direction}_disabled"] = (
             0 if direction in directions else groups[direction])
+    observed, predicted = np.concatenate(observed), np.concatenate(predicted)
     return {"categories": found,
             "overall": {"servedTrips": served,
-                        **scores(np.concatenate(observed),
-                                 np.concatenate(predicted))},
+                        **scores(observed, predicted),
+                        "errors": large_errors(observed, predicted)},
             "servableTrips": servable, "datasetTrips": len(trips),
             "servableCoverage": coverage(served, servable),
             "datasetCoverage": coverage(served, len(trips)),
