@@ -160,7 +160,7 @@ and Linux were not executed here. Fresh environments reused UV's download cache.
 
 This setup verifies development tools. The
 [dashboard guide](../exo4_dashboard/README.md) describes the RustFS and
-warehouse access. The [model evaluation](model-evaluation.md) describes the
-training script. Inference, packaging, and CI belong to later work.
+warehouse access. The [prediction service guide](../exo5_ml_prediction_service/README.md)
+describes the training script. Inference, packaging, and CI belong to later work.
 Training and inference remain Python scripts. No application API is introduced
 here.

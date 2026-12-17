@@ -206,9 +206,10 @@ Removing the recorded drop-off zone raises the RMSE by **6.7268 USD**.
 ## July Test
 
 After the freeze, the July test read the May and June partitions again, refitted the frozen
-model on the same 4,050,919 May trips, and only then opened the July partition. The July
-pickups of the three partitions form the test dataset. The May and June pickups of the July partition are
-counted and never used:
+model on the same 4,050,919 May trips, and only then opened the July partition. Early stopping
+ended neither the Step 1 fit of the selected model nor the refit, so both used the maximum of
+300 iterations. The July pickups of the three partitions form the test dataset. The May and June
+pickups of the July partition are counted and never used:
 
 | Partition | Rows read | Unusable pickup | Outside May to July | May pickups | June pickups | July pickups | Set aside by pickup month |
 |---|---:|---:|---:|---:|---:|---:|---|
