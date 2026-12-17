@@ -171,6 +171,15 @@ database connection and calls `read` with the twelve files only when the key of
 [D20](#decisions) changes. The [charts and filters](../exo4_dashboard/README.md#charts-and-filters)
 define the layout, the filters, the labels, and the cache.
 
+M6.2 adds `exo5_ml_prediction_service/train.py`, run with `uv run --locked python train.py`.
+Through `exo5_ml_prediction_service/cleaned_months.py`, it reads the `S3_*` variables, and it
+does not load `.env`. It reads no `TAXI_MONTHS`, because the
+[prediction specification](prediction-specification.md) fixes the three months. It writes its JSON
+report to `exo5_ml_prediction_service/build/m6-2-evaluation.json`, or to the path of `--report`,
+and saves no model in `models/`. The [model evaluation](model-evaluation.md) records the results,
+and the [prediction service guide](../exo5_ml_prediction_service/README.md) defines the run, the
+report, and the tests.
+
 The Spark JDBC URL is `jdbc:postgresql://${PG_HOST}:${PG_PORT}/${PG_DATABASE}`.
 The dashboard passes the same connection values to psycopg.
 The RustFS credentials are the development values of the local stack. `PG_PASSWORD` is read
@@ -213,9 +222,16 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 | D21 | K04 shows, for each role, bars of the geographic zones ranked by trips, not a map | The references of D10 hold no zone geometry, and a source of zone boundaries would be a new data source. |
 | D22 | A global filter selects returned rows, its options come from those rows with `(missing)` and `(unrecognized)`, every option is selected by default, and every indicator states which filters reach it | No measure is recomputed, and a reader sees which indicators a filter leaves unchanged. |
 | D23 | `exo4_dashboard/indicators.py` imports no Streamlit, `indicators.check` requires on each read every column and `grouping` value that the indicators and filters read, one row of each count grouping and of the airport `total`, and one `source_month` row per certified month with accepted trips, and names the file and the column or the grouping, and the live tests compare only returned values, or values derived by a stated operation, with the reference values | A changed query file fails the read instead of drawing a wrong chart, and a value that only the notebook measures is never compared with a query row. |
+| D24 | `exo5_ml_prediction_service` keeps its own copy of `cleaned_months.py` and its tests, the same as those of `exo4_dashboard` | Each Python component is its own UV project under D8, and no shared package holds the tested reader of I9. |
+| D25 | An eligible trip without an estimate takes the first refusal reason in this order: a missing zone key, an unmatched zone key, zone 264 at either end, and zone 265 at both ends | Each refused trip is counted once, so the refusals reconcile with the eligible trips. |
+| D26 | M6.2 opens only the May and June partitions until the selection is frozen. The July test then reads them again, requires the same receipts and May trips, refits the frozen selection on May, and opens the July partition last. The July dataset holds the July pickups of the three partitions | No June decision can depend on a July row, and the July test scores the model that the June decisions froze. |
+| D27 | The candidates are a smoothed zone-pair mean in NumPy and gradient boosting in scikit-learn on target-encoded zones, in this preference order, with settings and seed 20260501 fixed before any June score, and both read the local pickup hour and weekday as time | Two candidates of different kinds keep the comparison small, and fixed settings keep the June decisions free of tuning. |
+| D28 | An unknown passenger count is its own category in the zone-pair mean and a NaN with an indicator in gradient boosting, never zero. Gradient boosting reads the zones only through a target encoding cross-fitted on May, not as native categories | In the three files, only Flex Fare trips have an unknown count, by observation and not by rule, and cross-fitting keeps the total of a trip out of its own encoded zones. |
+| D29 | The prediction project pins NumPy 2.5.5, PyArrow 26.0.1, and scikit-learn 1.10.0 as runtime dependencies | They provide the reader, the arrays, and the models with wheels for CPython 3.14.7, and exact pins keep a run repeatable. |
+| D30 | A Step 1 group without trips fails its criterion, and Step 2 fits no extended model when no direction reaches its minimums | A group without trips gives no evidence for the count, and an extended model that no direction can enable changes no estimate. |
 
 ## Open Points
 
 These points belong to later tasks and are not resolved here.
 
-- **M6.3** defines the artifact format. **M6.2** and **M6.3** implement the input tests required for training and inference.
+- **M6.3** defines the artifact format, saves the frozen selection of the [model evaluation](model-evaluation.md#frozen-selection), applies the request rules of the specification, and implements the input tests of inference.
