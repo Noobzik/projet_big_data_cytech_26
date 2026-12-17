@@ -36,7 +36,8 @@ with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows
 with charts and filters from one certified read, verified on 15 December 2026. M5 is complete.
 M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
 M6.2 trains and compares the models on May and June, then tests the selected model once on
-July, with an RMSE of 10.0389 USD, above the 10 USD target. M6.3 is ready to start.
+July, with an RMSE of 10.0389 USD, above the 10 USD target. It was recorded on
+16 December 2026. M6.2 is complete, and M6.3 is ready to start.
 
 ## Project Structure
 
@@ -129,8 +130,8 @@ uv run --locked flake8 .
 ```
 
 These checks require no Docker services or taxi data. The dashboard declares
-PyArrow, psycopg, and Streamlit, and the prediction service has no application
-dependency yet.
+Altair, PyArrow, psycopg, and Streamlit. The prediction service declares NumPy,
+PyArrow, and scikit-learn.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 

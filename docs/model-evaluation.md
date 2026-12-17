@@ -23,9 +23,10 @@ cd exo5_ml_prediction_service
 uv run --locked python train.py
 ```
 
-It started on **16 December 2026** at 17:05:00 UTC and took **143 seconds**. It wrote
-`build/m6-2-evaluation.json`, which Git ignores, and saved no model. Another run gave the same
-decisions and the same scores.
+The run recorded here started on **17 December 2026** at 10:03:24 UTC and took **86 seconds**.
+The report goes to `build/m6-2-evaluation.json` by default, which Git ignores, and no model is
+saved. A second run gave the same report apart from `runDate` and `runSeconds`. The first recorded
+run, on 16 December 2026, gave the same decisions and the same scores.
 
 | Component | Version |
 |---|---|
@@ -35,8 +36,8 @@ decisions and the same scores.
 | scikit-learn | 1.10.0 |
 
 Each partition passed the [four reader checks](../exo2_data_ingestion/README.md#reading-a-cleaned-month)
-before and after its read. The receipts gave these inputs, the same in the June protocol and in
-the July test:
+before and after its read. The receipts gave these inputs. The May and June receipts were the
+same in the June protocol and in the July test, which alone read the July receipt:
 
 | Partition | `contractVersion` | `source.sha256` | `reference.lookupSha256` |
 |---|---:|---|---|
@@ -69,6 +70,11 @@ and never joined the June dataset. Across the three partitions, the pickups are
 4,090,823 in May, 3,837,239 in June, and 3,530,063 in July, with 68 pickups outside
 May to July, for 11,458,193 rows.
 
+The contract counts [43,888 negative totals](cleaned-data-contract.md#measured-baseline) in the
+three files. The datasets exclude 14,877, 14,310, and 14,699 of them in May, June, and July,
+43,886 in all. The other 2 belong to pickups of the June partition outside May to July, which
+enter no dataset.
+
 ## Candidates and Baselines
 
 The candidates and their preference order were fixed in `candidates.py` before any June score.
@@ -78,7 +84,7 @@ Step 1 keeps it, the passenger count.
 | Preference | Candidate | Model | Fixed settings |
 |---:|---|---|---|
 | 1 | `zone_pair_mean` | Smoothed mean of the zone pair, backed off to the additive pickup and destination zone means, then to the global mean, and scaled by a ratio for each weekday and hour, then for each passenger count with the unknown count as its own category | 20 smoothing trips at the prior value for every mean and ratio |
-| 2 | `gradient_boosting` | `HistGradientBoostingRegressor` on the hour, the weekday, and the target encodings of the pickup zone, the destination zone, and the zone pair, plus the count as NaN when unknown with an indicator | Target encoder cross fitted on 5 shuffled folds; learning rate 0.1, at most 300 iterations, 63 leaves, 100 trips per leaf, early stopping on 0.1 of the May trips after 10 iterations without gain; seed 20260501 |
+| 2 | `gradient_boosting` | `HistGradientBoostingRegressor` on the hour, the weekday, and the target encodings of the pickup zone, the destination zone, and the zone pair, plus the count as NaN when unknown with an indicator | Target encoder cross-fitted on 5 shuffled folds. Learning rate 0.1, at most 300 iterations, at most 63 leaves per tree, at least 100 trips per leaf, and early stopping on 0.1 of the May trips after 10 iterations without gain. Seed 20260501 |
 
 The constant baselines are the mean `total_amount` of the eligible May trips of each category,
 zero totals and unknown counts included:
@@ -104,9 +110,10 @@ RMSE without it, in US dollars:
 | Gradient boosting | Count absent in the source | 1,009,547 | 9.5590 | 9.7993 | -0.2403 | at most 0.25 | yes |
 | Gradient boosting | Count withheld | 2,786,674 | 11.6033 | 10.0382 | 1.5651 | at most 0.25 | no |
 
-The withheld count fails for both candidates, so **neither keeps the passenger count**. In May,
-an unknown count marks a Flex Fare trip, so a model that keeps the count prices a hidden count
-as a Flex Fare trip.
+The withheld count fails for both candidates, so **neither keeps the passenger count**. In the
+May training trips, only Flex Fare trips have an unknown count, so a hidden count takes the values
+that each model learned from those trips. The withheld comparison bounds the rise in RMSE that
+this causes. It does not check the price of a single trip.
 
 ## Step 2. Trips with One End Outside NYC
 
@@ -236,15 +243,31 @@ observed and predicted amounts:
 | July | 1,837 | 5,947 | 0 | 0 | 477 | 19,303 |
 
 The overall July RMSE is **10.0389 USD**, so the frozen model misses the target of an RMSE
-below 10 USD by 0.0389 USD. This is the result of the test: no choice was refitted, retuned, or
-run again after July was read. The constant baseline gives an RMSE of 20.6441 USD on the same
+below 10 USD by 0.0389 USD. This is the result of the test. No setting or decision was changed
+after July was read. The constant baseline gives an RMSE of 20.6441 USD on the same
 trips. The RMSE of 10.0389 USD is almost twice the MAE of 5.3536 USD, so a minority of large
 errors weighs on it, and the specification makes such a gap a reason to inspect the larger
 errors.
 
+The report describes the absolute errors of the served trips, in US dollars, and the share of the
+sum of squared errors that the largest errors carry. The June row is that of the selected model
+on the June internal trips:
+
+| Month | Served trips | Median | 90th percentile | 99th percentile | 99.9th percentile | Largest error | Share of the largest trip | Share of the largest 0.1 % | Share of the largest 1 % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| June | 3,796,221 | 3.4776 | 10.5961 | 33.5456 | 81.1883 | 6,982.2749 | 0.1291 | 0.3394 | 0.5658 |
+| July | 3,487,800 | 3.7419 | 10.7445 | 31.2147 | 82.5964 | 6,446.0155 | 0.1182 | 0.3577 | 0.5780 |
+
+Half of the July estimates are within 3.74 USD of the recorded total, and nine in ten are within
+10.74 USD. The 3,488 largest errors, 0.1 % of the served trips, carry 0.3577 of the squared
+errors, and a single trip carries 0.1182. June has the same shape. These figures describe the
+frozen model. They change no decision, and nothing was refitted from them.
+
 ## Limits
 
 The [limits](prediction-specification.md#limits) of the specification apply. `DOLocationID`
-stands in for the announced destination, and the target averages over trips paid by card and in
-cash. The scores describe the eligible trips only, and a trip refused for its zones or for a
-disabled direction receives no estimate. M6.3 owns the saved model and the inference script.
+stands in for the announced destination. The target excludes cash tips, and the models are
+fitted on the eligible trips whatever their payment type, Flex Fare, card, and cash included,
+so an estimate is not specific to one way of paying. The scores describe the eligible trips only,
+and a trip refused for its zones or for a disabled direction receives no estimate. M6.3 owns the
+saved model and the inference script.
