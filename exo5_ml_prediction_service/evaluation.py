@@ -4,12 +4,14 @@ The functions follow the evaluation protocol of the prediction
 specification. RMSE is the only selection metric, and MAE and R² describe
 the predictions. Each candidate runs Steps 1 and 2 on its own, and Step 3
 selects one model. The decisions compare unrounded scores. The selection is
-then frozen, and ``july_test`` receives that selection and nothing else from
-June. It opens the July partition only after it has refitted the frozen model
-on the same May trips.
+then frozen with the receipts of May and June, and ``july_test`` receives
+that selection and nothing else from June. It requires the same receipts
+and opens the July partition only after it has refitted the frozen model on
+the same May trips.
 """
 
 from dataclasses import dataclass
+import json
 
 import numpy as np
 
@@ -38,6 +40,9 @@ class Selection:
         Eligible May trips of the training categories.
     baselines : tuple of (str, float or None)
         Constant May baseline of each category.
+    receipts : tuple of (str, str)
+        Publication receipt of each partition read before the freeze, as
+        JSON with sorted keys. The report does not show them.
     """
 
     candidate: str
@@ -45,6 +50,7 @@ class Selection:
     directions: tuple
     training_trips: int
     baselines: tuple
+    receipts: tuple
 
     @property
     def training_categories(self):
@@ -483,7 +489,8 @@ def step3(served, june, baselines):
     return report
 
 
-def freeze(candidate, passenger_count, directions, may, baselines):
+def freeze(candidate, passenger_count, directions, may, baselines,
+           receipts):
     """Freeze the choices of June before the July test.
 
     Parameters
@@ -498,6 +505,8 @@ def freeze(candidate, passenger_count, directions, may, baselines):
         Eligible May trips, to count its training trips.
     baselines : dict of str to float or None
         Constant May baseline of each category.
+    receipts : dict of str to dict
+        Publication receipt of each partition read before the freeze.
 
     Returns
     -------
@@ -507,7 +516,9 @@ def freeze(candidate, passenger_count, directions, may, baselines):
     cohort = datasets.CATEGORIES if directions else ("internal",)
     return Selection(candidate, bool(passenger_count), tuple(directions),
                      len(may.of(*cohort)),
-                     tuple((c, baselines[c]) for c in datasets.CATEGORIES))
+                     tuple((c, baselines[c]) for c in datasets.CATEGORIES),
+                     tuple((month, json.dumps(receipt, sort_keys=True))
+                           for month, receipt in receipts.items()))
 
 
 def destination_value(selection, may, june, model):
@@ -547,11 +558,12 @@ def destination_value(selection, may, june, model):
 def july_test(selection, filesystem, bucket):
     """Test the frozen selection once on the July pickups.
 
-    The May and June partitions are read again. Their May pickups give the
-    same training trips as in June, and the frozen model is refitted on them
-    with the frozen settings. Only then is the July partition opened. The
-    July pickups of the three partitions form the test dataset, and the May
-    and June pickups of the July partition are counted and never used.
+    The May and June partitions are read again, and their receipts must be
+    those of the frozen selection. Their May pickups give the same training
+    trips as in June, and the frozen model is refitted on them with the
+    frozen settings. Only then is the July partition opened. The July
+    pickups of the three partitions form the test dataset, and the May and
+    June pickups of the July partition are counted and never used.
 
     Parameters
     ----------
@@ -565,17 +577,25 @@ def july_test(selection, filesystem, bucket):
     Returns
     -------
     dict
-        The receipts, the reads, the test dataset, the refitted model, and
-        the July columns by category and overall.
+        The inputs of each receipt, the reads, the test dataset, the
+        refitted model, and the July columns by category and overall.
 
     Raises
     ------
     ValueError
-        If the May training trips differ from the frozen count.
+        If a receipt of May or June differs from the frozen one, or if the
+        May training trips differ from the frozen count.
     """
     receipts, reads, early = datasets.read(
         (datasets.TRAINING, datasets.VALIDATION),
         (datasets.TRAINING, datasets.TEST), filesystem, bucket)
+    frozen = dict(selection.receipts)
+    for month, receipt in receipts.items():
+        # The whole receipt is compared, so a republication that keeps the
+        # three inputs of the report, such as new files or a new
+        # completedAt, also stops the test.
+        if json.dumps(receipt, sort_keys=True) != frozen.get(month):
+            raise ValueError(f"{month} changed before the July test")
     training = early[datasets.TRAINING].of(*selection.training_categories)
     if len(training) != selection.training_trips:
         raise ValueError("the May trips of the frozen selection changed")
@@ -586,7 +606,9 @@ def july_test(selection, filesystem, bucket):
     test = datasets.Trips.concatenate([early[datasets.TEST],
                                        late[datasets.TEST]])
     reads += late_reads
-    return {"receipts": {**receipts, **late_receipts}, "reads": reads,
+    return {"receipts": {month: datasets.inputs(receipt) for month, receipt
+                         in {**receipts, **late_receipts}.items()},
+            "reads": reads,
             "dataset": datasets.summary(reads, {datasets.TEST: test}),
             "model": {"trainingTrips": len(training),
                       **candidates.describe(model)},

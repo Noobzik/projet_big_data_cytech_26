@@ -252,8 +252,8 @@ def read(partitions, months, filesystem, bucket):
     Returns
     -------
     receipts : dict of str to dict
-        ``contractVersion``, ``source.sha256``, and
-        ``reference.lookupSha256`` of the receipt of each partition.
+        Publication receipt of each partition, as
+        ``cleaned_months.certified`` returns it.
     reads : list of dict
         Counts of each partition read, as ``split`` returns them.
     trips : dict of str to Trips
@@ -275,16 +275,31 @@ def read(partitions, months, filesystem, bucket):
         if cleaned_months.certified(partition, filesystem, bucket) != receipt:
             raise ValueError(f"{partition} changed while it was read")
         counts, trips = split(table, partition, months)
-        receipts[partition] = {
-            "contractVersion": receipt["contractVersion"],
-            "sourceSha256": receipt["source"]["sha256"],
-            "lookupSha256": receipt["reference"]["lookupSha256"],
-        }
+        receipts[partition] = receipt
         reads.append(counts)
         for month in months:
             parts[month].append(trips[month])
     return receipts, reads, {month: Trips.concatenate(parts[month])
                              for month in months}
+
+
+def inputs(receipt):
+    """Return the inputs of a publication receipt that the report records.
+
+    Parameters
+    ----------
+    receipt : dict
+        Publication receipt, as ``cleaned_months.certified`` returns it.
+
+    Returns
+    -------
+    dict
+        ``contractVersion``, ``source.sha256`` as ``sourceSha256``, and
+        ``reference.lookupSha256`` as ``lookupSha256``.
+    """
+    return {"contractVersion": receipt["contractVersion"],
+            "sourceSha256": receipt["source"]["sha256"],
+            "lookupSha256": receipt["reference"]["lookupSha256"]}
 
 
 def summary(reads, trips):

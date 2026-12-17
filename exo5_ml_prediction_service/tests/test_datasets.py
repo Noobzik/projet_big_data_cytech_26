@@ -178,9 +178,11 @@ def test_read_keeps_only_the_six_columns(lake, monkeypatch):
     assert datasets.COLUMNS == [
         "tpep_pickup_datetime", "PULocationID", "DOLocationID",
         "passenger_count", "total_amount", "quality_flags"]
-    assert receipts == {JUNE: {"contractVersion": 1,
-                               "sourceSha256": "a" * 64,
-                               "lookupSha256": "b" * 64}}
+    assert receipts == {JUNE: cleaned_months.certified(JUNE, filesystem,
+                                                       BUCKET)}
+    assert datasets.inputs(receipts[JUNE]) == {"contractVersion": 1,
+                                               "sourceSha256": "a" * 64,
+                                               "lookupSha256": "b" * 64}
     assert reads[0]["setAside"] == {JULY: 1}
     assert {month: len(t) for month, t in trips.items()} == {MAY: 1, JUNE: 2}
     summary = datasets.summary(reads, trips)

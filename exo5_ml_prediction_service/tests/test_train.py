@@ -1,11 +1,15 @@
 """Check the order of the reads and the report of a run on a local lake."""
 
+from dataclasses import replace
 from datetime import datetime
 import json
 
+import pyarrow as pa
 import pyarrow.fs as pafs
+import pyarrow.parquet as pq
 import pytest
 
+import candidates
 import cleaned_months
 import datasets
 import evaluation
@@ -13,6 +17,8 @@ import train
 from conftest import BUCKET, generated, publish, table
 
 MAY, JUNE, JULY = datasets.MONTHS
+INPUTS = {"contractVersion": 1, "sourceSha256": "a" * 64,
+          "lookupSha256": "b" * 64}
 
 
 @pytest.fixture
@@ -34,35 +40,62 @@ def lake(tmp_path):
     return pafs.SubTreeFileSystem(str(tmp_path), pafs.LocalFileSystem())
 
 
-def test_july_is_opened_only_after_the_freeze(lake, monkeypatch):
-    events = []
-    read_month = cleaned_months.read_month
-    freeze = evaluation.freeze
+def record(monkeypatch, events):
+    """Record the partition reads and the fits of a run in ``events``."""
+    read_month, fit = cleaned_months.read_month, candidates.fit
 
     def record_read(month, *arguments, **options):
         events.append(("read", month))
         return read_month(month, *arguments, **options)
+
+    def record_fit(candidate, *arguments):
+        events.append(("fit", candidate))
+        return fit(candidate, *arguments)
+
+    monkeypatch.setattr(cleaned_months, "read_month", record_read)
+    monkeypatch.setattr(candidates, "fit", record_fit)
+
+
+def reads(events):
+    """Return the partition reads among recorded events."""
+    return [event for event in events if event[0] == "read"]
+
+
+def test_july_is_opened_only_after_the_freeze(lake, monkeypatch):
+    events = []
+    freeze = evaluation.freeze
 
     def record_freeze(*arguments):
         selection = freeze(*arguments)
         events.append(("freeze", selection))
         return selection
 
-    monkeypatch.setattr(cleaned_months, "read_month", record_read)
+    record(monkeypatch, events)
     monkeypatch.setattr(evaluation, "freeze", record_freeze)
     report = train.run(lake, BUCKET)
     frozen = [i for i, event in enumerate(events) if event[0] == "freeze"]
     assert len(frozen) == 1
     before, after = events[:frozen[0]], events[frozen[0] + 1:]
-    assert before == [("read", MAY), ("read", JUNE)]
-    assert after == [("read", MAY), ("read", JUNE), ("read", JULY)]
+    assert reads(before) == [("read", MAY), ("read", JUNE)]
+    assert reads(after) == [("read", MAY), ("read", JUNE), ("read", JULY)]
+    # The July test refits the frozen candidate between the second read of
+    # June and the read of July, and fits nothing after it.
+    assert after[-4:] == [("read", MAY), ("read", JUNE),
+                          ("fit", report["selection"]["candidate"]),
+                          ("read", JULY)]
     assert report["selection"] == events[frozen[0]][1].as_dict()
     assert report["reads"][1]["setAside"] == {JULY: 1}
     july = report["july"]
     assert july["reads"][2]["setAside"] == {MAY: 0, JUNE: 1}
     assert july["reads"][2]["outsideMayToJuly"] == 1
     assert july["reads"][2]["unusablePickup"] == 1
-    assert july["dataset"][JULY]["pickups"] == 1501
+    dataset = july["dataset"][JULY]
+    assert dataset["pickups"] == 1501
+    # The July pickup of the June partition must be among the test trips.
+    assert dataset["pickups"] == (dataset["nullTotal"]
+                                  + dataset["negativeTotal"]
+                                  + dataset["eligible"])
+    assert july["datasetTrips"] == dataset["eligible"]
     assert july["model"]["trainingTrips"] == report["selection"][
         "trainingTrips"]
 
@@ -79,24 +112,74 @@ def test_main_writes_a_strict_json_report(lake, monkeypatch, tmp_path,
                                          "gradient_boosting"]
     assert set(report["versions"]) == {"python", "numpy", "pyarrow",
                                        "scikit-learn"}
-    assert set(report["receipts"]) == {MAY, JUNE}
-    assert set(report["july"]["receipts"]) == {MAY, JUNE, JULY}
+    assert report["receipts"] == {MAY: INPUTS, JUNE: INPUTS}
+    assert report["july"]["receipts"] == {MAY: INPUTS, JUNE: INPUTS,
+                                          JULY: INPUTS}
     assert report["runSeconds"] > 0
     printed = capsys.readouterr().out.splitlines()
     selected = report["selection"]["candidate"]
     assert printed[0].startswith(f"Selected {selected}")
     assert len(printed) == 3
+    # The baselines are the May means, never the June ones.
+    _, _, trips = datasets.read((MAY, JUNE), (MAY, JUNE), lake, BUCKET)
+    assert report["baselines"] == candidates.baselines(trips[MAY])
+    assert report["baselines"] != candidates.baselines(trips[JUNE])
 
 
-def test_a_changed_month_stops_the_test(lake, monkeypatch):
+def republish(root, month, reorder):
+    """Publish a month again with a new ``completedAt`` in its receipt.
+
+    With ``reorder``, the same rows replace the files in reverse order, and
+    both markers describe the new file, so the four reader checks pass.
+    """
+    receipt = root / BUCKET / cleaned_months.RECEIPT_KEY.format(month=month)
+    if reorder:
+        listed = json.loads(receipt.read_text())["cleaned"]["objects"]
+        paths = [root / BUCKET / entry["key"] for entry in listed]
+        rows = pa.concat_tables([pq.ParquetFile(p).read() for p in paths])
+        for path in paths:
+            path.unlink()
+        publish(root, month, [rows.take(pa.array(
+            range(rows.num_rows - 1, -1, -1)))])
+    document = json.loads(receipt.read_text())
+    document["completedAt"] = "2026-12-11T09:00:00Z"
+    receipt.write_text(json.dumps(document))
+
+
+@pytest.mark.parametrize("reorder", [False, True],
+                         ids=["new-completed-at", "new-order"])
+@pytest.mark.parametrize("month", [MAY, JUNE])
+def test_a_republished_month_stops_the_july_test(lake, tmp_path, monkeypatch,
+                                                 month, reorder):
+    events = []
     choose = train.choose
 
     def choose_then_republish(filesystem, bucket):
-        report, selection = choose(filesystem, bucket)
-        report["receipts"][JUNE] = {**report["receipts"][JUNE],
-                                    "sourceSha256": "c" * 64}
-        return report, selection
+        found = choose(filesystem, bucket)
+        republish(tmp_path, month, reorder)
+        events.append(("republished", month))
+        return found
 
+    record(monkeypatch, events)
     monkeypatch.setattr(train, "choose", choose_then_republish)
-    with pytest.raises(ValueError, match="changed before the July test"):
+    with pytest.raises(ValueError,
+                       match=f"{month} changed before the July test"):
         train.run(lake, BUCKET)
+    after = events[events.index(("republished", month)) + 1:]
+    assert after == [("read", MAY), ("read", JUNE)]
+
+
+def test_changed_may_trips_stop_the_july_test(lake, monkeypatch):
+    receipts, _, trips = datasets.read((MAY, JUNE), (MAY, JUNE), lake,
+                                       BUCKET)
+    may = trips[MAY]
+    selection = evaluation.freeze("zone_pair_mean", False, (), may,
+                                  candidates.baselines(may), receipts)
+    selection = replace(selection,
+                        training_trips=selection.training_trips + 1)
+    events = []
+    record(monkeypatch, events)
+    with pytest.raises(ValueError,
+                       match="the May trips of the frozen selection changed"):
+        evaluation.july_test(selection, lake, BUCKET)
+    assert events == [("read", MAY), ("read", JUNE)]

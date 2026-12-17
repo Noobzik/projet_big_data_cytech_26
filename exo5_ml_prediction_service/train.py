@@ -64,9 +64,11 @@ def choose(filesystem, bucket):
     step3 = evaluation.step3(served, june, baselines)
     chosen = step3["selection"]["selected"]
     model, keep, directions = served[chosen]
-    selection = evaluation.freeze(chosen, keep, directions, may, baselines)
+    selection = evaluation.freeze(chosen, keep, directions, may, baselines,
+                                  receipts)
     report = {
-        "receipts": receipts,
+        "receipts": {month: datasets.inputs(receipt)
+                     for month, receipt in receipts.items()},
         "reads": reads,
         "datasets": datasets.summary(reads, trips),
         "preferenceOrder": list(candidates.PREFERENCE),
@@ -102,15 +104,12 @@ def run(filesystem, bucket):
     Raises
     ------
     ValueError
-        If a receipt of May or June changed between the June protocol and
-        the July test.
+        From ``evaluation.july_test``, if a receipt of May or June or the
+        May training trips changed between the June protocol and the July
+        test. The July partition is then never opened.
     """
     report, selection = choose(filesystem, bucket)
-    july = evaluation.july_test(selection, filesystem, bucket)
-    for month, inputs in report["receipts"].items():
-        if july["receipts"][month] != inputs:
-            raise ValueError(f"{month} changed before the July test")
-    report["july"] = july
+    report["july"] = evaluation.july_test(selection, filesystem, bucket)
     return report
 
 

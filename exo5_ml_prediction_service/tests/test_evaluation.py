@@ -240,14 +240,22 @@ def test_categories_count_refusals_and_both_coverages():
 def test_freeze_gives_an_immutable_plain_selection():
     may = month(300, 1, 50)
     baselines = candidates.baselines(may)
-    selection = evaluation.freeze(GBM, True, ("inbound",), may, baselines)
+    receipts = {datasets.TRAINING: {"source": {"sha256": "a"},
+                                    "contractVersion": 1}}
+    selection = evaluation.freeze(GBM, True, ("inbound",), may, baselines,
+                                  receipts)
     assert selection.training_trips == len(may.of(*datasets.CATEGORIES))
+    assert selection.receipts == ((
+        datasets.TRAINING,
+        '{"contractVersion": 1, "source": {"sha256": "a"}}'),)
     with pytest.raises(FrozenInstanceError):
         selection.candidate = ZPM
     plain = json.loads(json.dumps(selection.as_dict(), allow_nan=False))
     assert plain["features"] == list(candidates.features(GBM, True, True))
     assert plain["trainingCategories"] == list(datasets.CATEGORIES)
-    internal_only = evaluation.freeze(ZPM, False, (), may, baselines)
+    assert "receipts" not in plain
+    internal_only = evaluation.freeze(ZPM, False, (), may, baselines,
+                                      receipts)
     assert internal_only.training_categories == ("internal",)
     assert internal_only.training_trips == len(may.of("internal"))
 
@@ -260,7 +268,7 @@ def test_july_test_takes_only_the_frozen_selection():
 def test_destination_value_refits_without_the_destination():
     may, june = month(1500, 1), month(600, 2)
     selection = evaluation.freeze(ZPM, False, (), may,
-                                  candidates.baselines(may))
+                                  candidates.baselines(may), {})
     model = candidates.fit(ZPM, may.of("internal"), False, True)
     found = evaluation.destination_value(selection, may, june, model)
     assert found["features"] == ["pickup_hour", "pickup_weekday",
