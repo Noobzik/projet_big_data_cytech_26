@@ -15,18 +15,19 @@ object Downloader {
     f"yellow_tripdata_$year%04d-$month%02d.parquet"
   }
 
-  /** Full download URL of the parquet file for a given month. */
-  def url(year: Int, month: Int): String = s"$BaseUrl/${fileName(year, month)}"
+  /** Full download URL of the parquet file for a given month (baseUrl is only changed by the tests). */
+  def url(year: Int, month: Int, baseUrl: String = BaseUrl): String =
+    s"$baseUrl/${fileName(year, month)}"
 
   /** Opens an HTTP stream on the parquet file of the given month. The caller must close it. */
-  def openStream(year: Int, month: Int): InputStream =
-    URI.create(url(year, month)).toURL.openStream()
+  def openStream(year: Int, month: Int, baseUrl: String = BaseUrl): InputStream =
+    URI.create(url(year, month, baseUrl)).toURL.openStream()
 
   /** Downloads the parquet file of the given month into outputDir and returns its path. */
-  def download(year: Int, month: Int, outputDir: Path): Path = {
+  def download(year: Int, month: Int, outputDir: Path, baseUrl: String = BaseUrl): Path = {
     Files.createDirectories(outputDir)
     val target = outputDir.resolve(fileName(year, month))
-    val in = openStream(year, month)
+    val in = openStream(year, month, baseUrl)
     try Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING)
     finally in.close()
     target
