@@ -30,7 +30,10 @@ CATEGORICAL_FEATURES = [
 ]
 # Seasonal traffic. Optional: a model tested on months it never saw must not use it.
 MONTH_FEATURE = ["month"]
-ENCODINGS = ("onehot", "ordinal", "route")
+ENCODINGS = ("onehot", "ordinal", "route", "groups")
+# Columns of the "groups" encoding: what an average per group of rides can use.
+GROUP_FEATURES = ["pickup_location_id", "dropoff_location_id", "rate_code_id", "hour",
+                  "is_weekend"]
 
 PAIR = ["pickup_location_id", "dropoff_location_id"]
 
@@ -203,11 +206,13 @@ def build_preprocessor(encoding, use_month=True):
 
     Parameters
     ----------
-    encoding : {"onehot", "ordinal", "route"}
+    encoding : {"onehot", "ordinal", "route", "groups"}
         - ``onehot``: scaled numbers and one-hot categories (linear models, neural nets);
         - ``ordinal``: integer categories first, in the order of ``CATEGORICAL_FEATURES``,
           then raw numbers (tree models);
-        - ``route``: only the estimated distance and duration (simple baselines).
+        - ``route``: only the estimated distance and duration (simple baselines);
+        - ``groups``: the raw zones, rate code, hour and weekend flag, as a table (averages
+          per group of rides).
     use_month : bool, optional
         Use the month of the pickup (default True). Ignored by ``route``.
 
@@ -236,6 +241,9 @@ def build_preprocessor(encoding, use_month=True):
         ])
     if encoding == "route":
         return ColumnTransformer([("route", "passthrough", ROUTE_FEATURES)])
+    if encoding == "groups":
+        return ColumnTransformer([("groups", "passthrough", GROUP_FEATURES)],
+                                 verbose_feature_names_out=False).set_output(transform="pandas")
     raise ValueError(f"unknown encoding {encoding!r}, expected one of {ENCODINGS}")
 
 
@@ -250,7 +258,7 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
     ----------
     estimator : sklearn regressor
         The model.
-    encoding : {"onehot", "ordinal", "route"}
+    encoding : {"onehot", "ordinal", "route", "groups"}
         Preprocessing, see ``build_preprocessor``.
     min_pair_count : int, optional
         See ``RouteStats``.

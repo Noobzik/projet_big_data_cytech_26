@@ -47,7 +47,7 @@ Main options of `train.py` (see `--help`):
 
 | Option | Role | Default |
 |---|---|---|
-| `--model` | registered model (`mean`, `route_linear`, `lightgbm`, ...) | required |
+| `--model` | registered model (`mean`, `route_linear`, `pair_mean`, `pair_rate_hour_mean`, `lightgbm`) | required |
 | `--param key=value` | hyperparameter of the model, repeatable (`--param alpha=0.1 --param max_iter=500`) | none |
 | `--months` | `YYYY-MM` months of the random split | the 12 months of 2024 |
 | `--evaluate-test` | also evaluate on the test part: only with the final settings | no |
@@ -123,6 +123,8 @@ Random split on 2024, 20% of each month: 4,965,887 training rides, 1,064,121 val
 | `baseline_mean`: always the mean price | 20.15 | 20.02 | 18.73 | 13.21 | 0.00 |
 | `baseline_route_linear`: linear regression on the estimated distance and duration | 9.18 | 9.06 | 7.56 | 4.48 | 0.80 |
 | same with the real distance (for comparison) | 6.86 | | | | |
+| `baseline_pair_mean`: mean price of the training rides between the same two zones | 8.08 | 7.97 | 6.60 | 3.85 | 0.84 |
+| `baseline_pair_rate_hour_mean`: same, per rate code, hour and weekend flag | 7.53 | 7.38 | 6.16 | 3.47 | 0.86 |
 | `lightgbm_final`: **the final model** | **6.11** | **5.99** | **4.50** | 2.95 | 0.91 |
 
 What to remember:
@@ -130,6 +132,27 @@ What to remember:
 - **Settings:** 14 combinations compared on the validation part (`results/tuning_lightgbm.csv`), RMSE from 6.11 to 6.23. The choice of model matters much more than its settings.
 - **Sample size:** validation RMSE of 6.17 with 10% of the rides, 6.11 with 20% and 6.07 with 40%. Doubling the sample again only brings 0.04.
 - **Where the model is wrong:** rides to zones 264 and 265 are 0.9% of the test rides but 44% of the squared error (RMSE of 42.6). Zone 265 covers everywhere outside the city, from a nearby suburb to a town 100 miles away: the model cannot know how far the ride goes. This also explains most of the error on airport rides (RMSE of 12.3, against 4.7 for the others), while JFK flat fares are predicted well (2.8).
+
+### Is the average price of a route enough?
+
+**Hypothesis.** The model only knows the two zones, the time and the rate code. One could then expect a simple average to do as well as machine learning: the price of a ride is mostly set by where it goes, so the mean price of the past rides between the same two zones (at the same hour, with the same rate) should be close to the best possible prediction.
+
+**Experiment.** Two averages were added as models (`pair_mean` and `pair_rate_hour_mean` in `models/baseline.py`) and trained and tested exactly like LightGBM: same rides, same split, same test part. A group of rides needs 20 training rides to be trusted; otherwise the average falls back to a broader group (same zones, rate code and hour, then same zones and rate code, then same zones), and finally to the mean of all the rides.
+
+**Results** (test RMSE):
+
+| Model | All rides | Known dropoff |
+|---|---|---|
+| `baseline_route_linear` (meter-like model) | 9.06 | 7.56 |
+| mean price of the pair of zones | 7.97 | 6.60 |
+| same, per rate code, hour and weekend flag | 7.38 | 6.16 |
+| LightGBM | **5.99** | **4.50** |
+
+The hypothesis is only partly true:
+
+- **The average of a route is a good predictor**, better than the meter-like model: it learns by itself the JFK flat fare, the airport fees and the usual tolls of each route.
+- **But it stops improving quickly.** Each detail added (rate code, hour, weekend flag) splits the rides into smaller groups, with fewer rides and noisier averages; adding the month brings nothing more (7.54 on validation).
+- **LightGBM makes 27% less error** when the dropoff zone is known (4.50 against 6.16). An average treats each pair of zones on its own; LightGBM learns that close zones and similar distances have similar prices, so a route with few rides benefits from the others.
 
 ### Still to be trained
 
