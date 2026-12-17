@@ -15,6 +15,26 @@ Predicts the **price of a yellow taxi ride when getting in the cab**, from the c
 - **20% sample of each month** (`--sample-frac`), about 5 million training rides. A ride stays in the same part whatever the sample size.
 - **Filters** (same rules for training and test, based on the exercise 2 README): price > 0 (removes cancellations), distance and duration > 0, card and cash payments (`--payment-types 1 2`), price ≤ $500 (`--max-price`).
 
+## Variables of the model
+
+LightGBM is trained on 11 variables, all computed from what the customer knows when getting in the cab: the two zones, the date and time, the rate code and the vendor.
+
+| # | Variable | Type | Computed from |
+|---|---|---|---|
+| 1 | `pickup_location_id` | category | pickup zone |
+| 2 | `dropoff_location_id` | category | dropoff zone |
+| 3 | `rate_code_id` | category | rate code (found from the zones by the web page) |
+| 4 | `vendor_id` | category | company of the taxi's meter |
+| 5 | `hour_band` | category | pickup time: night (0-5h), morning peak (6-9h), day (10-15h), evening peak (16-19h), evening (20-23h) |
+| 6 | `hour` | number | pickup time |
+| 7 | `day_of_week` | number | pickup date (0 = Monday) |
+| 8 | `is_weekend` | 0 or 1 | pickup date |
+| 9 | `month` | number | pickup date |
+| 10 | `est_distance` | number | median distance of the training rides between the two zones |
+| 11 | `est_duration` | number | median duration of the training rides between the two zones, in the same hour band |
+
+The target is `price = total_amount - tip_amount`. Variables 10 and 11 are learned on the training rides only; for a pair of zones with fewer than 20 training rides, they fall back to the medians of the pickup zone, then of the whole city. The time variables let the model learn the fixed surcharges: $1 from 8 PM to 6 AM, $2.50 on weekdays from 4 PM to 8 PM.
+
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` on Windows), and RustFS running (`docker compose up -d` at the root of the repo) with the 12 months of 2024 in `nyc-clean` (exercise 1 `ingest`, then exercise 2 `ingest`).
