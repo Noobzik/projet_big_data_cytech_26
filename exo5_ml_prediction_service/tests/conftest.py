@@ -7,7 +7,7 @@ import pytest
 from taxi_fare import data
 
 
-def make_trips(n=400, seed=0):
+def make_trips(n=400, seed=0, month="2024-02"):
     """Build ``n`` fake trips with the columns of nyc-clean.
 
     The price grows with the distance, so models have something to learn.
@@ -18,6 +18,8 @@ def make_trips(n=400, seed=0):
         Number of trips.
     seed : int, optional
         Random seed.
+    month : str, optional
+        Month of the pickups, ``YYYY-MM``.
 
     Returns
     -------
@@ -25,7 +27,7 @@ def make_trips(n=400, seed=0):
         Trips with the columns of ``config.SOURCE_COLUMNS``.
     """
     rng = np.random.default_rng(seed)
-    pickup = pd.Timestamp("2024-02-01") + pd.to_timedelta(
+    pickup = pd.Timestamp(f"{month}-01") + pd.to_timedelta(
         rng.integers(0, 28 * 24 * 60, n), unit="min")
     distance = rng.uniform(0.5, 15, n).round(2)
     duration = pd.to_timedelta((distance * 4 + rng.uniform(1, 10, n)).round(), unit="min")
@@ -35,7 +37,6 @@ def make_trips(n=400, seed=0):
         "vendor_id": rng.choice([1, 2], n).astype("int32"),
         "pickup_datetime": pickup,
         "dropoff_datetime": pickup + duration,
-        "passenger_count": pd.array(rng.choice([1, 2, 3, None], n), dtype="Int32"),
         "trip_distance": distance,
         "rate_code_id": rng.choice([1, 1, 1, 2, 99], n).astype("int32"),
         "pickup_location_id": rng.choice([132, 161, 236, 237], n).astype("int32"),
@@ -65,7 +66,6 @@ def request_rows():
         "pickup_location_id": [132, 236],
         "dropoff_location_id": [236, 161],
         "pickup_datetime": ["2024-04-10 08:30", "2024-04-13 23:15"],
-        "passenger_count": [1, None],
         "rate_code_id": [2, 1],
         "vendor_id": [2, 1],
     })

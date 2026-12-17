@@ -1,9 +1,13 @@
 """Every registered model trains and predicts; the scripts run end to end."""
 
+import json
+
 import numpy as np
 import pytest
 
-from taxi_fare import config, evaluation
+from conftest import make_trips
+from taxi_fare import config, data, evaluation
+from taxi_fare.features import CATEGORICAL_FEATURES
 from taxi_fare.models import REGISTRY, get_model
 from taxi_fare.validation import DataValidationError
 
@@ -33,11 +37,33 @@ def test_route_linear_beats_mean(trips):
     assert scores["route_linear"] < scores["mean"]
 
 
+def test_lightgbm_uses_the_categories(trips):
+    pipeline = get_model("lightgbm", {"n_estimators": 5}, min_pair_count=2)
+    pipeline.fit(trips, trips[config.TARGET])
+    model = pipeline.named_steps["model"]
+    used = model.booster_.dump_model()["pandas_categorical"], model.booster_.params
+    assert used[1]["categorical_column"] == list(range(len(CATEGORICAL_FEATURES)))
+
+
 def test_model_needing_actual_distance_rejects_rides_without_it(trips, request_rows):
     pipeline = get_model("route_linear", use_actual_distance=True)
     pipeline.fit(trips, trips[config.TARGET])
     with pytest.raises(DataValidationError, match="trip distance"):
         predict_script.predict(pipeline, {"use_actual_distance": True}, request_rows)
+
+
+@pytest.mark.parametrize("zone, warned", [(265, True), (264, True), (236, False)])
+def test_predict_warns_when_dropoff_is_unknown(request_rows, capsys, zone, warned):
+    request_rows["dropoff_location_id"] = zone
+    predict_script.warn_unknown_dropoff(request_rows)
+    assert ("not reliable" in capsys.readouterr().err) == warned
+
+
+def test_metrics_separate_unknown_dropoffs(trips):
+    trips.loc[:9, "dropoff_location_id"] = 265
+    groups = evaluation.segment_metrics(trips, trips[config.TARGET])["dropoff_zone"]
+    assert groups["unknown"]["n"] == 10
+    assert groups["known"]["n"] == len(trips) - 10
 
 
 def test_parse_param():
@@ -46,23 +72,51 @@ def test_parse_param():
     assert train_script.parse_param("max_depth=None") == ("max_depth", None)
 
 
-def test_train_and_predict_scripts(monkeypatch, tmp_path, raw_trips, capsys):
-    """Run train.py and predict.py on fake months, without the data lake."""
-    from taxi_fare import data
-    from conftest import make_trips
-    months = {"2024-02": raw_trips, "2024-04": make_trips(seed=1)}
-    monkeypatch.setattr(data, "load_months", lambda ms, refresh=False: months[ms[0]])
+@pytest.fixture
+def fake_months(monkeypatch, tmp_path):
+    """Replace the data lake by fake months, and write the files in a temporary folder."""
+    monkeypatch.setattr(data, "load_month", lambda year, month, refresh=False: make_trips(
+        seed=month, month=f"{year}-{month:02d}"))
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
     monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "models")
+    return tmp_path
 
-    train_script.main(["--model", "route_linear", "--train-months", "2024-02",
-                       "--test-months", "2024-04", "--min-pair-count", "2",
-                       "--run-name", "smoke"])
-    assert (tmp_path / "results" / "smoke.json").exists()
-    table = evaluation.load_results(tmp_path / "results")
+
+def _train(*options):
+    train_script.main(["--model", "route_linear", "--min-pair-count", "2",
+                       "--sample-frac", "1", "--run-name", "smoke", *options])
+    return json.loads((config.RESULTS_DIR / "smoke.json").read_text(encoding="utf-8"))
+
+
+def test_train_and_predict_scripts(fake_months, capsys):
+    """Run train.py and predict.py with the random split."""
+    result = _train("--months", "2024-02", "2024-03")
+    assert list(result["metrics"]) == ["train", "validation"]  # the test part stays unseen
+    assert set(result["metrics"]["validation"]["segments"]["month"]) == {"2024-02", "2024-03"}
+    table = evaluation.load_results(config.RESULTS_DIR)
     assert table.loc[0, "model"] == "route_linear"
 
-    predict_script.main(["--model", str(tmp_path / "models" / "smoke.joblib"),
+    predict_script.main(["--model", str(fake_months / "models" / "smoke.joblib"),
                          "--pickup-zone", "132", "--dropoff-zone", "236",
                          "--pickup-datetime", "2024-04-10 08:30"])
     assert "predicted price" in capsys.readouterr().out
+
+
+def test_train_evaluates_test_part_only_when_asked(fake_months):
+    result = _train("--months", "2024-02", "--evaluate-test")
+    assert list(result["metrics"]) == ["train", "validation", "test"]
+
+
+def test_train_split_by_time(fake_months):
+    result = _train("--train-months", "2024-02", "--test-months", "2024-03")
+    assert result["config"]["split"] == "time"
+    assert set(result["metrics"]["test"]["segments"]["month"]) == {"2024-03"}
+
+
+@pytest.mark.parametrize("options", [
+    ["--train-months", "2024-02"],
+    ["--train-months", "2024-02", "--test-months", "2024-02"],
+])
+def test_train_rejects_inconsistent_months(options):
+    with pytest.raises(SystemExit):
+        train_script.parse_args(["--model", "mean", *options])

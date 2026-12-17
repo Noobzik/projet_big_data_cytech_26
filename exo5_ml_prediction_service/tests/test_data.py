@@ -1,8 +1,9 @@
-"""Target, filters and sampling."""
+"""Target, filters, split and sampling."""
 
 import pandas as pd
 import pytest
 
+from conftest import make_trips
 from taxi_fare import config, data
 
 
@@ -49,12 +50,52 @@ def test_filter_config_to_dict():
         "payment_types": [1], "max_price": 100}
 
 
-def test_sample_fraction(trips):
-    assert len(data.sample(trips, 0.5)) == round(len(trips) * 0.5)
-    assert data.sample(trips, 1.0) is trips
+def _ids(parts):
+    return {name: set(part["id"]) for name, part in parts.items()}
+
+
+def test_split_month_shares_and_no_overlap():
+    trips = pd.DataFrame({"id": range(1000)})
+    parts = data.split_month(trips)
+    assert {name: len(part) for name, part in parts.items()} == {
+        "train": 700, "validation": 150, "test": 150}
+    ids = _ids(parts)
+    assert ids["train"] | ids["validation"] | ids["test"] == set(range(1000))
+
+
+def test_split_month_is_reproducible_and_random():
+    trips = pd.DataFrame({"id": range(1000)})
+    assert _ids(data.split_month(trips, seed=1)) == _ids(data.split_month(trips, seed=1))
+    assert _ids(data.split_month(trips, seed=1)) != _ids(data.split_month(trips, seed=2))
+
+
+def test_split_month_sampling_keeps_trips_in_the_same_part():
+    """Tuning on a small sample never trains on a trip of the final test part."""
+    trips = pd.DataFrame({"id": range(1000)})
+    full, small = _ids(data.split_month(trips)), _ids(data.split_month(trips, fraction=0.2))
+    for name in full:
+        assert small[name] < full[name]
+        assert len(small[name]) == round(len(full[name]) * 0.2)
 
 
 @pytest.mark.parametrize("fraction", [0, -0.1, 1.5])
-def test_sample_invalid_fraction(trips, fraction):
+def test_split_month_invalid_fraction(trips, fraction):
     with pytest.raises(ValueError):
-        data.sample(trips, fraction)
+        data.split_month(trips, fraction)
+
+
+def test_prepare_splits_every_month_in_every_part(monkeypatch):
+    monkeypatch.setattr(data, "load_month", lambda year, month, refresh=False: make_trips(
+        n=400 * month, month=f"{year}-{month:02d}"))
+    months = ["2024-01", "2024-02", "2024-03"]
+    for part in data.prepare_splits(months, data.FilterConfig()).values():
+        counts = part["pickup_datetime"].dt.month.value_counts()
+        # month 3 has three times the trips of month 1: same proportions in each part
+        assert set(counts.index) == {1, 2, 3}
+        assert counts[3] / counts[1] == pytest.approx(3, rel=0.15)
+
+
+def test_prepare_keeps_every_trip(monkeypatch):
+    monkeypatch.setattr(data, "load_month", lambda year, month, refresh=False: make_trips())
+    expected = data.apply_filters(data.add_target(make_trips()), data.FilterConfig())
+    assert len(data.prepare(["2024-02"], data.FilterConfig())) == len(expected)

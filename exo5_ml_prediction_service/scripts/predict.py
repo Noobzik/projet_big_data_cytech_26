@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from taxi_fare import evaluation
+from taxi_fare import config, evaluation
 from taxi_fare.validation import DataValidationError, validate_request_frame
 
 
@@ -42,7 +42,6 @@ def parse_args(argv=None):
     one.add_argument("--pickup-zone", type=int, help="taxi zone of the pickup (1-265)")
     one.add_argument("--dropoff-zone", type=int, help="taxi zone of the dropoff (1-265)")
     one.add_argument("--pickup-datetime", help='pickup time, for example "2024-04-10 08:30"')
-    one.add_argument("--passengers", type=int, help="number of passengers (default: unknown)")
     one.add_argument("--rate-code", type=int, default=1,
                      help="1 standard, 2 JFK, 3 Newark, 4 Nassau/Westchester, 5 negotiated, "
                           "6 group ride (default 1)")
@@ -126,6 +125,21 @@ def predict(pipeline, run_config, rides):
     return clean
 
 
+def warn_unknown_dropoff(rides):
+    """Warn on stderr about the rides whose dropoff zone does not say where they go.
+
+    Parameters
+    ----------
+    rides : pandas.DataFrame
+        Validated rides.
+    """
+    count = int(rides["dropoff_location_id"].isin(config.UNKNOWN_ZONES).sum())
+    if count:
+        print(f"warning: {count} of {len(rides)} ride(s) go to zone 264 (unknown) or 265 "
+              "(outside New York City): the real distance cannot be estimated, so the "
+              "predicted price is not reliable", file=sys.stderr)
+
+
 def main(argv=None):
     """Load the model, predict and print or write the result.
 
@@ -143,7 +157,6 @@ def main(argv=None):
             "pickup_location_id": args.pickup_zone,
             "dropoff_location_id": args.dropoff_zone,
             "pickup_datetime": args.pickup_datetime,
-            "passenger_count": args.passengers,
             "rate_code_id": args.rate_code,
             "vendor_id": args.vendor,
             "trip_distance": args.trip_distance,
@@ -152,6 +165,7 @@ def main(argv=None):
         result = predict(pipeline, run_config, rides)
     except DataValidationError as error:
         sys.exit(f"invalid ride: {error}")
+    warn_unknown_dropoff(result)
     if args.output is not None:
         write_rides(result, args.output)
         print(f"{len(result):,} predictions -> {args.output}")

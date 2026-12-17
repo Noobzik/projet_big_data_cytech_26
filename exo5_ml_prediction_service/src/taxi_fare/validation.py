@@ -48,17 +48,6 @@ def _check_zones(frame):
             )
 
 
-def _check_passengers(frame):
-    """Raise ``DataValidationError`` if a known passenger count is not between 1 and 6."""
-    values = frame["passenger_count"].dropna()
-    out = values[(values < 1) | (values > config.MAX_PASSENGERS)]
-    if not out.empty:
-        raise DataValidationError(
-            f"passenger_count must be between 1 and {config.MAX_PASSENGERS} "
-            f"(or empty if unknown), got {_sample(out)}"
-        )
-
-
 def validate_training_frame(trips):
     """Check the trips used to train or evaluate a model.
 
@@ -87,14 +76,13 @@ def validate_training_frame(trips):
     _check_codes(trips, "vendor_id", config.VENDOR_IDS)
     _check_codes(trips, "rate_code_id", config.RATE_CODE_IDS)
     _check_codes(trips, "payment_type_id", config.PAYMENT_TYPE_IDS)
-    _check_passengers(trips)
 
 
 def validate_request_frame(requests):
     """Check and normalise the trips given for a prediction.
 
     Only the information known when getting in the cab is used
-    (``config.REQUEST_COLUMNS``). ``passenger_count`` may be empty (unknown).
+    (``config.REQUEST_COLUMNS``).
 
     Parameters
     ----------
@@ -121,8 +109,7 @@ def validate_request_frame(requests):
         raise DataValidationError(
             "pickup_datetime must be a date like \"2024-04-10 08:30\""
         ) from error
-    for column in ("pickup_location_id", "dropoff_location_id", "rate_code_id", "vendor_id",
-                   "passenger_count"):
+    for column in ("pickup_location_id", "dropoff_location_id", "rate_code_id", "vendor_id"):
         converted = pd.to_numeric(clean[column], errors="coerce")
         if (converted.isna() & clean[column].notna()).any():
             raise DataValidationError(f"{column} must be a number")
@@ -130,5 +117,4 @@ def validate_request_frame(requests):
     _check_zones(clean)
     _check_codes(clean, "vendor_id", config.VENDOR_IDS)
     _check_codes(clean, "rate_code_id", config.RATE_CODE_IDS)
-    _check_passengers(clean)
     return clean

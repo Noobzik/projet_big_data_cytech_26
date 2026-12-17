@@ -1,111 +1,164 @@
-# Exercice 5 : prédiction du prix d'une course
+# Exercise 5: predicting the price of a ride
 
-Prédit le **prix d'une course de taxi jaune au moment de monter dans le taxi**, à partir du parquet propre de l'exo 2 (branche 1, bucket `nyc-clean`). Entraînement et inférence en scripts Python (pas de notebook), projet uv.
+Predicts the **price of a yellow taxi ride when getting in the cab**, from the clean parquet of exercise 2 (branch 1, `nyc-clean` bucket). Training and inference are Python scripts (no notebook) in a uv project.
 
-## Choix (décidés par le groupe)
+## Choices (made by the group)
 
-- **Cas d'usage :** un client monte dans le taxi et veut savoir combien il va payer. Le modèle ne reçoit que ce qui est connu à ce moment-là : zone de départ, zone d'arrivée, date et heure, nombre de passagers (facultatif), code tarifaire (2 = forfait JFK, ...), vendeur.
-- **Cible :** `price = total_amount - tip_amount`, le prix demandé par le taximètre avant le pourboire. Le pourboire est laissé au choix du client et n'est pas enregistré pour les paiements en espèces (toujours 0) : le garder ajouterait du bruit sans rapport avec la course.
-- **Distance et durée estimées, pas mesurées.** La vraie distance n'est connue qu'à l'arrivée. `RouteStats` apprend, sur les mois d'entraînement seulement, la distance et la durée médianes de chaque couple (zone de départ, zone d'arrivée), et la durée par tranche horaire (circulation). Un couple trop rare (moins de `--min-pair-count` courses) se replie sur la zone de départ, puis sur toute la ville.
-- **Jamais utilisés comme variables :** la vraie durée, le type de paiement et les composantes du prix (`fare_amount`, `extra`, `tolls_amount`, `airport_fee`, ...). Elles sont connues seulement après la course et donneraient la réponse au modèle (fuite de données).
-- **Découpage dans le temps :** entraînement sur février et mars 2024, test sur avril 2024. C'est plus proche de l'usage réel qu'un découpage aléatoire : le modèle prédit des courses futures.
-- **Filtres** (mêmes règles pour l'entraînement et le test, d'après le README de l'exo 2) : prix > 0 (retire les annulations), distance et durée > 0, paiements carte et espèces (`--payment-types 1 2`), prix ≤ 500 $ (`--max-price`).
+- **Use case:** a customer gets in the cab and wants to know how much the ride will cost. The model only receives what is known at that moment: pickup zone, dropoff zone, date and time, rate code (2 = JFK flat fare, ...) and vendor.
+- **Target:** `price = total_amount - tip_amount`, the price asked before the tip. The tip is up to the customer and is not recorded for cash payments (always 0): keeping it would add noise unrelated to the ride.
+- **Distance and duration are estimated, not measured.** The real distance is only known on arrival. `RouteStats` learns, on the training rides only, the median distance and duration of each (pickup zone, dropoff zone) pair, and the duration per hour band (traffic). A pair seen fewer than `--min-pair-count` times falls back to the pickup zone, then to the whole city.
+- **The month is a feature.** Rates did not change during 2024, but traffic depends on the season: a 2-mile ride takes 12.8 min in January and 14.6 min in December (medians), so it costs more. The pattern repeats: the average 2-mile fare, month by month, has a correlation of 0.97 between 2023 and 2024. The customer knows the month when getting in. `--no-month` removes this feature.
+- **The number of passengers is not a feature.** Yellow taxis do not charge per passenger, and the data agrees: a 2-mile ride costs $19.54 on average with 1 passenger and $19.86 with 4. In a first version of the model, it accounted for 0.02% of the total gain (LightGBM's importance measure).
+- **Never used as features:** the real distance and duration, the payment type and the parts of the price (`fare_amount`, `extra`, `tolls_amount`, `airport_fee`, ...). They are only known after the ride or would give the model the answer (data leakage).
+- **Random split inside each month of 2024:** 70% training, 15% validation, 15% test, with a fixed seed. Every month is represented in the three parts. Settings are chosen on the validation part; the test part is kept for the final settings (`--evaluate-test`).
+- **Check over time:** the chosen model is also trained from scratch on January to October and tested on November and December, to see how it does on months it has never seen. The month is left out of this run, since the model would never have seen the values 11 and 12.
+- **20% sample of each month** (`--sample-frac`), about 5 million training rides. A ride stays in the same part whatever the sample size.
+- **Filters** (same rules for training and test, based on the exercise 2 README): price > 0 (removes cancellations), distance and duration > 0, card and cash payments (`--payment-types 1 2`), price ≤ $500 (`--max-price`).
 
-## Installation
+## Setup
 
-Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` sous Windows), RustFS lancé (`docker compose up -d` à la racine) avec les mois voulus dans `nyc-clean` (exo 1 `ingest`, puis exo 2 `ingest`).
+Requirements: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` on Windows), and RustFS running (`docker compose up -d` at the root of the repo) with the 12 months of 2024 in `nyc-clean` (exercise 1 `ingest`, then exercise 2 `ingest`).
 
-Depuis `exo5_ml_prediction_service/` :
-
-```
-uv sync                       # crée .venv et installe les dépendances de uv.lock (Python 3.12 compris)
-```
-
-## Lancement
+From `exo5_ml_prediction_service/`:
 
 ```
-uv run python scripts/prepare_data.py --months 2024-02 2024-03 2024-04   # copie nyc-clean dans data/processed/exo5/
-uv run python scripts/train.py --model route_linear                       # entraîne, évalue sur avril, enregistre
-uv run python scripts/compare.py                                          # tableau de tous les essais
-uv run python scripts/predict.py --model models/baseline_route_linear.joblib \
+uv sync                       # creates .venv and installs the dependencies of uv.lock (Python 3.12 included)
+```
+
+## Usage
+
+```
+uv run python scripts/prepare_data.py --months 2024-01 2024-02 2024-03   # copies nyc-clean to data/processed/exo5/
+uv run python scripts/train.py --model route_linear                       # trains, evaluates on validation, saves
+uv run python scripts/tune_lightgbm.py --trials 14                        # hyperparameter search (about 30 min)
+uv run python scripts/compare.py                                          # table of every run
+uv run python scripts/predict.py --model models/lightgbm_final.joblib \
     --pickup-zone 132 --dropoff-zone 236 --pickup-datetime "2024-04-10 08:30" --rate-code 2
-uv run pytest                                                             # tests unitaires
-uv run flake8 src scripts tests                                           # PEP 8
+uv run streamlit run app.py                                               # web page with a map
+uv run pytest                                                             # unit tests
+uv run flake8 app.py src scripts tests                                      # PEP 8
 ```
 
-`prepare_data.py` est facultatif : `train.py` lit RustFS lui-même si un mois n'est pas encore en cache. Le cache (`data/processed/exo5/`, ignoré par git) évite de relire RustFS à chaque essai (environ 60 Mo par mois).
+Model files are not committed: train a model before using `predict.py` (see "Results" for the command of `lightgbm_final`).
 
-Options principales de `train.py` (voir `--help`) :
+`prepare_data.py` is optional: `train.py` reads RustFS itself when a month is not cached yet. The cache (`data/processed/exo5/`, ignored by git) avoids reading RustFS again for each run (about 60 MB per month).
 
-| Option | Rôle | Défaut |
+Main options of `train.py` (see `--help`):
+
+| Option | Role | Default |
 |---|---|---|
-| `--model` | modèle du registre (`mean`, `route_linear`, ...) | obligatoire |
-| `--param clé=valeur` | hyperparamètre du modèle, répétable (`--param alpha=0.1 --param max_iter=500`) | aucun |
-| `--train-months`, `--test-months` | mois `AAAA-MM` | `2024-02 2024-03`, `2024-04` |
-| `--sample-frac`, `--test-sample-frac` | part des courses utilisées, pour des essais rapides | 1 |
-| `--payment-types`, `--max-price` | filtres | `1 2`, 500 |
-| `--min-pair-count` | courses nécessaires pour se fier à un couple de zones | 20 |
-| `--encoding` | `onehot`, `ordinal` ou `route` à la place de celui du modèle | celui du modèle |
-| `--use-actual-distance` | utilise la vraie distance (comparaison pour le rapport uniquement) | non |
-| `--run-name` | nom de l'essai | modèle + date |
-| `--no-save-model` | n'écrit que les résultats | non |
+| `--model` | registered model (`mean`, `route_linear`, `lightgbm`, ...) | required |
+| `--param key=value` | hyperparameter of the model, repeatable (`--param alpha=0.1 --param max_iter=500`) | none |
+| `--months` | `YYYY-MM` months of the random split | the 12 months of 2024 |
+| `--evaluate-test` | also evaluate on the test part: only with the final settings | no |
+| `--train-months`, `--test-months` | split by time, instead of the random split | none |
+| `--sample-frac` | share of the rides of each month used | 0.2 |
+| `--payment-types`, `--max-price` | filters | `1 2`, 500 |
+| `--min-pair-count` | rides needed to trust a zone pair | 20 |
+| `--no-month` | do not use the month | no |
+| `--encoding` | `onehot`, `ordinal` or `route` instead of the model's own | the model's own |
+| `--use-actual-distance` | use the real distance (comparison for the report only) | no |
+| `--run-name` | name of the run | model + date |
+| `--no-save-model` | only write the results | no |
 
-Chaque essai écrit :
-- `results/<essai>.json` (**commité**) : configuration complète (de quoi refaire l'essai), RMSE / MAE / R² sur l'entraînement et le test, et les mêmes mesures par groupe (aéroport ou non, tranche de distance, code tarifaire) pour voir où le modèle se trompe ;
-- `models/<essai>.joblib` (ignoré par git) : le pipeline entraîné, avec sa configuration. `predict.py` n'a besoin de rien d'autre.
+Each run writes:
+- `results/<run>.json` (**committed**): the full configuration (enough to redo the run), RMSE / MAE / R² on each part, and the same metrics per group (airport or not, known dropoff zone or not, distance band, rate code, month) to see where the model is wrong;
+- `models/<run>.joblib` (ignored by git): the trained pipeline with its configuration. `predict.py` needs nothing else.
 
-`predict.py` prédit une course (options `--pickup-zone`, `--dropoff-zone`, `--pickup-datetime`, `--passengers`, `--rate-code`, `--vendor`) ou un fichier de courses (`--input courses.parquet --output predictions.parquet`, colonnes de `config.REQUEST_COLUMNS`). Une entrée invalide (zone hors 1-265, date illisible, code inconnu) est refusée avec un message clair.
+`predict.py` prices one ride (`--pickup-zone`, `--dropoff-zone`, `--pickup-datetime`, `--rate-code`, `--vendor`) or a file of rides (`--input rides.parquet --output predictions.parquet`, with the columns of `config.REQUEST_COLUMNS`). An invalid input (zone outside 1-265, unreadable date, unknown code) is refused with a clear message. For a dropoff in zone 264 (unknown) or 265 (outside New York City), it warns that the estimate is not reliable.
 
-## Organisation du code
+## Web page
 
-`src/taxi_fare/` :
+`uv run streamlit run app.py` opens a page on `localhost:8501` that prices a ride with the same code as `predict.py`. It needs `models/lightgbm_final.joblib` (see "Results" for the training command), and internet for the street background only.
 
-| Fichier | Rôle |
+- **Zones:** click them on the map (first the pickup, then the dropoff) or type their name. "Outside New York City" is only in the lists.
+- **Rate code:** found from the zones (JFK flat fare between JFK and Manhattan, Newark rate to Newark airport, Nassau or Westchester outside the city), and can be changed.
+- **Warnings:** the page says when the price is not reliable, because the ride leaves the city or because fewer than 20 training rides link the two zones.
+
+The outlines in `assets/taxi_zones.geojson` come from the official TLC map, converted by `scripts/build_zones.py`.
+
+## Code layout
+
+`src/taxi_fare/`:
+
+| File | Role |
 |---|---|
-| `config.py` | chemins, accès RustFS, colonnes, codes autorisés de la TLC (les mêmes que l'exo 2), valeurs par défaut |
-| `data.py` | lecture de `nyc-clean` (pyarrow, dossiers `year=`/`month=`), cache local, cible, filtres, échantillonnage |
-| `validation.py` | contrôle des données en entrée : à l'entraînement (`validate_training_frame`) et à l'inférence (`validate_request_frame`) |
-| `features.py` | variables de calendrier, `RouteStats`, prétraitement (`onehot`, `ordinal`, `route`) et `build_pipeline` |
-| `evaluation.py` | mesures, mesures par groupe, fichiers de résultats et de modèles |
-| `models/` | registre des modèles ; `baseline.py` contient les modèles de référence |
+| `config.py` | paths, RustFS access, columns, TLC codes allowed (same as exercise 2), default values |
+| `data.py` | reading `nyc-clean` (pyarrow, `year=`/`month=` folders), local cache, target, filters, split and sampling month by month |
+| `validation.py` | input data checks: at training (`validate_training_frame`) and at inference (`validate_request_frame`) |
+| `features.py` | calendar features, `RouteStats`, preprocessing (`onehot`, `ordinal`, `route`) and `build_pipeline` |
+| `evaluation.py` | metrics, metrics per group, results and model files |
+| `zones.py` | zones of the web page: outlines, names, rate code of a route |
+| `models/` | model registry; `baseline.py` holds the baselines, `gradient_boosting.py` holds LightGBM |
 
-`scripts/` : `prepare_data.py`, `train.py`, `compare.py`, `predict.py`. `tests/` : tests `pytest` sur des données synthétiques (pas besoin de RustFS) : contrôles des entrées à l'entraînement et à l'inférence, cible et filtres, `RouteStats` (replis, pas de fuite), entraînement et prédiction de chaque modèle du registre, scripts de bout en bout.
+`scripts/`: `prepare_data.py`, `train.py`, `tune_lightgbm.py`, `compare.py`, `predict.py`, `build_zones.py`. `app.py`: the web page. `tests/`: `pytest` tests on synthetic data (RustFS not needed): input checks at training and inference, target and filters, split (shares, no ride in two parts), `RouteStats` (fallbacks, no leakage), training and prediction of every registered model, scripts from end to end, web page.
 
-Le pipeline d'un modèle : `TimeFeatures` → `RouteStats` → prétraitement → estimateur. Il est entraîné sur les courses complètes, mais ne lit que les colonnes connues au départ pour ses variables.
+A model is a pipeline: `TimeFeatures` → `RouteStats` → preprocessing → estimator. It is trained on complete rides, but its features only use columns known at pickup.
 
-## Ajouter un modèle
+## Adding a model
 
-1. Créer `src/taxi_fare/models/<nom>.py` avec une classe :
+1. Create `src/taxi_fare/models/<name>.py` with a class:
    ```python
    class MyModel:
-       ENCODING = "ordinal"   # "onehot" (modèles linéaires), "ordinal" (arbres) ou "route"
+       ENCODING = "ordinal"   # "onehot" (linear models), "ordinal" (trees) or "route"
 
        @staticmethod
        def build_estimator(params):
            """NumpyDoc docstring."""
            return SomeRegressor(**params)
    ```
-2. L'ajouter à `REGISTRY` dans `src/taxi_fare/models/__init__.py`. Les tests l'entraînent automatiquement (`uv run pytest`).
-3. Ajouter sa bibliothèque si besoin : `uv add lightgbm` (met à jour `pyproject.toml` et `uv.lock`, à commiter).
-4. Essais rapides avec `--sample-frac 0.1`, puis entraînement complet. Comparer avec `compare.py`.
-5. Travailler sur une sous-branche, par exemple `exo5-ml-prediction/<nom>`.
+2. Add it to `REGISTRY` in `src/taxi_fare/models/__init__.py`. The tests then train it automatically (`uv run pytest`).
+3. Add its library if needed: `uv add xgboost`, for example (updates `pyproject.toml` and `uv.lock`, to be committed).
+4. Try it quickly with `--sample-frac 0.05`, then with 0.2 (default) to compare it with the other models. Choose the settings on the **validation** part (`val_rmse` in `compare.py`), then run `--evaluate-test` once.
+5. Work on a sub-branch, for example `exo5-ml-prediction-<name>`.
 
-Docstrings au format NumpyDoc ; pour générer un squelette : `uv run pyment -o numpydoc -w <fichier.py>`.
+Docstrings follow the NumpyDoc format; to generate a skeleton: `uv run pyment -o numpydoc -w <file.py>`.
 
-## Résultats (test : avril 2024, 2 986 090 courses)
+## Results
 
-Entraînement : février et mars 2024, 5 752 437 courses après filtres.
+Random split on 2024, 20% of each month: 4,965,887 training rides, 1,064,121 validation rides and 1,064,118 test rides. "Known dropoff" leaves out the rides ending in zone 264 (unknown) or 265 (outside New York City).
 
-| Essai | RMSE test | MAE test | R² test |
-|---|---|---|---|
-| `baseline_mean` : toujours le prix moyen | 19,74 | 12,64 | 0,00 |
-| `baseline_route_linear` : régression linéaire sur distance et durée estimées | **8,79** | 4,24 | 0,80 |
-| idem avec la vraie distance (`--use-actual-distance`, pour comparaison) | 6,57 | 3,26 | 0,89 |
+| Run | Validation RMSE | Test RMSE | Test RMSE, known dropoff | Test MAE | Test R² |
+|---|---|---|---|---|---|
+| `baseline_mean`: always the mean price | 20.15 | 20.02 | 18.73 | 13.21 | 0.00 |
+| `baseline_route_linear`: linear regression on the estimated distance and duration | 9.18 | 9.06 | 7.56 | 4.48 | 0.80 |
+| same with the real distance (for comparison) | 6.86 | | | | |
+| `lightgbm_final`: **the final model** | **6.11** | **5.99** | **4.50** | 2.95 | 0.91 |
 
-La référence passe déjà sous 10 de RMSE. L'erreur vient surtout des courses vers ou depuis les aéroports (RMSE ~17 sur ces courses, ~6,6 sur les autres) : c'est là que les modèles plus riches (zones, code tarifaire, heure) doivent gagner. Connaître la vraie distance ferait gagner environ 2,2 points de RMSE : c'est le prix de la contrainte « au moment de monter dans le taxi ».
+What to remember:
 
-## État
+- **Settings:** 14 combinations compared on the validation part (`results/tuning_lightgbm.csv`), RMSE from 6.11 to 6.23. The choice of model matters much more than its settings.
+- **Sample size:** validation RMSE of 6.17 with 10% of the rides, 6.11 with 20% and 6.07 with 40%. Doubling the sample again only brings 0.04.
+- **Where the model is wrong:** rides to zones 264 and 265 are 0.9% of the test rides but 44% of the squared error (RMSE of 42.6). Zone 265 covers everywhere outside the city, from a nearby suburb to a town 100 miles away: the model cannot know how far the ride goes. This also explains most of the error on airport rides (RMSE of 12.3, against 4.7 for the others), while JFK flat fares are predicted well (2.8).
 
-- Fait : projet uv, chargement et cache de `nyc-clean`, contrôles des entrées, `RouteStats`, scripts d'entraînement, de comparaison et de prédiction, modèles de référence, tests unitaires, flake8
-- En cours : un modèle par membre (choix libre)
-- À faire : choisir le modèle final, résultats et justification de la cible dans le rapport (`docs/`), front-end Streamlit (optionnel)
+### Still to be trained
+
+Two LightGBM runs have to be redone since the number of passengers was removed from the features. The files in `results/` and the scores below come from the previous version, which still used it; on `lightgbm_final`, removing it changed the RMSE by less than 0.01.
+
+| Run | Purpose | Score of the previous version |
+|---|---|---|
+| `lightgbm_no_month` | what the month brings | validation RMSE of 6.16, against 6.11 with the month |
+| `lightgbm_time_split` | months never seen: trained on January to October, tested on November and December | test RMSE of 6.31 (`baseline_route_linear_time_split`: 9.31) |
+
+### Commands of the LightGBM runs
+
+Each one takes 5 to 20 minutes depending on the computer, and needs the 12 months of 2024 in `nyc-clean` or in the local cache.
+
+```
+uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --evaluate-test --run-name lightgbm_final
+uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --no-month --run-name lightgbm_no_month
+uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --no-month --train-months 2024-01 2024-02 2024-03 2024-04 2024-05 2024-06 2024-07 2024-08 2024-09 2024-10 --test-months 2024-11 2024-12 --run-name lightgbm_time_split
+```
+
+### Limits
+
+- The settings were chosen with validation rides from the whole year, including November and December: the check over time is not fully independent. They were also chosen before the number of passengers was removed.
+- The test part was used twice: before and after removing the number of passengers. That choice was made on the taxi rates and the validation part, not on the test score.
+- The model is valid for the 2024 rates: the congestion fee (`cbd_congestion_fee`), in force since January 2025, is not included.
+
+## Status
+
+- Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, web page, unit tests, flake8
+- In progress: new training of `lightgbm_no_month` and `lightgbm_time_split`
+- To do: results and justification of the target in the report (`docs/`)
+

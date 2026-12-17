@@ -12,6 +12,7 @@ def test_time_features():
     trips = pd.DataFrame({"pickup_datetime": pd.to_datetime(
         ["2024-04-10 08:30", "2024-04-13 23:15", "2024-04-14 03:00"])})
     result = add_time_features(trips)
+    assert result["month"].tolist() == [4, 4, 4]
     assert result["hour"].tolist() == [8, 23, 3]
     assert result["day_of_week"].tolist() == [2, 5, 6]
     assert result["is_weekend"].tolist() == [0, 1, 1]
@@ -64,6 +65,19 @@ def test_preprocessor_never_uses_tip_or_duration():
     for column in ("tip_amount", "total_amount", config.DURATION, "trip_distance",
                    "payment_type_id"):
         assert column not in NUMERIC_FEATURES + CATEGORICAL_FEATURES
+
+
+@pytest.mark.parametrize("encoding", ["onehot", "ordinal"])
+@pytest.mark.parametrize("use_month", [True, False])
+def test_month_is_optional(encoding, use_month):
+    columns = [c for _, _, names in build_preprocessor(encoding, use_month).transformers
+               for c in names]
+    assert ("month" in columns) == use_month
+
+
+def test_ordinal_encoding_puts_categories_first():
+    """LightGBM finds its categorical columns by position."""
+    assert build_preprocessor("ordinal").transformers[0][2] == CATEGORICAL_FEATURES
 
 
 def test_unknown_encoding():

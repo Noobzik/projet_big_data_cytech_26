@@ -23,7 +23,6 @@ SOURCE_COLUMNS = [
     "vendor_id",
     "pickup_datetime",
     "dropoff_datetime",
-    "passenger_count",
     "trip_distance",
     "rate_code_id",
     "pickup_location_id",
@@ -38,7 +37,6 @@ REQUEST_COLUMNS = [
     "pickup_location_id",
     "dropoff_location_id",
     "pickup_datetime",
-    "passenger_count",
     "rate_code_id",
     "vendor_id",
 ]
@@ -55,10 +53,16 @@ RATE_CODE_IDS = {1, 2, 3, 4, 5, 6, 99}
 PAYMENT_TYPE_IDS = set(range(0, 7))
 MIN_LOCATION_ID = 1
 MAX_LOCATION_ID = 265
-MAX_PASSENGERS = 6
+# Dropoff zones that do not say where the ride goes: 264 unknown, 265 anywhere outside NYC.
+UNKNOWN_ZONES = {264, 265}
 
 # ---------------------------------------------------------------- defaults
 DEFAULT_PAYMENT_TYPES = (1, 2)
 DEFAULT_MAX_PRICE = 500.0
 DEFAULT_MIN_PAIR_COUNT = 20
 DEFAULT_SEED = 42
+DEFAULT_MONTHS = tuple(f"2024-{month:02d}" for month in range(1, 13))
+DEFAULT_SAMPLE_FRAC = 0.2
+
+# Share of each month given to each split (random split, see data.split_month).
+SPLIT_SHARES = {"train": 0.70, "validation": 0.15, "test": 0.15}
