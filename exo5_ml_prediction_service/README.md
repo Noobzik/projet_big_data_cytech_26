@@ -34,8 +34,9 @@ uv run python scripts/tune_lightgbm.py --trials 14                        # hype
 uv run python scripts/compare.py                                          # table of every run
 uv run python scripts/predict.py --model models/lightgbm_final.joblib \
     --pickup-zone 132 --dropoff-zone 236 --pickup-datetime "2024-04-10 08:30" --rate-code 2
+uv run streamlit run app.py                                               # web page with a map
 uv run pytest                                                             # unit tests
-uv run flake8 src scripts tests                                           # PEP 8
+uv run flake8 app.py src scripts tests                                      # PEP 8
 ```
 
 Model files are not committed: train a model before using `predict.py` (see "Results" for the command of `lightgbm_final`).
@@ -66,6 +67,16 @@ Each run writes:
 
 `predict.py` prices one ride (`--pickup-zone`, `--dropoff-zone`, `--pickup-datetime`, `--rate-code`, `--vendor`) or a file of rides (`--input rides.parquet --output predictions.parquet`, with the columns of `config.REQUEST_COLUMNS`). An invalid input (zone outside 1-265, unreadable date, unknown code) is refused with a clear message. For a dropoff in zone 264 (unknown) or 265 (outside New York City), it warns that the estimate is not reliable.
 
+## Web page
+
+`uv run streamlit run app.py` opens a page on `localhost:8501` that prices a ride with the same code as `predict.py`. It needs `models/lightgbm_final.joblib` (see "Results" for the training command), and internet for the street background only.
+
+- **Zones:** click them on the map (first the pickup, then the dropoff) or type their name. "Outside New York City" is only in the lists.
+- **Rate code:** found from the zones (JFK flat fare between JFK and Manhattan, Newark rate to Newark airport, Nassau or Westchester outside the city), and can be changed.
+- **Warnings:** the page says when the price is not reliable, because the ride leaves the city or because fewer than 20 training rides link the two zones.
+
+The outlines in `assets/taxi_zones.geojson` come from the official TLC map, converted by `scripts/build_zones.py`.
+
 ## Code layout
 
 `src/taxi_fare/`:
@@ -77,9 +88,10 @@ Each run writes:
 | `validation.py` | input data checks: at training (`validate_training_frame`) and at inference (`validate_request_frame`) |
 | `features.py` | calendar features, `RouteStats`, preprocessing (`onehot`, `ordinal`, `route`) and `build_pipeline` |
 | `evaluation.py` | metrics, metrics per group, results and model files |
+| `zones.py` | zones of the web page: outlines, names, rate code of a route |
 | `models/` | model registry; `baseline.py` holds the baselines, `gradient_boosting.py` holds LightGBM |
 
-`scripts/`: `prepare_data.py`, `train.py`, `tune_lightgbm.py`, `compare.py`, `predict.py`. `tests/`: `pytest` tests on synthetic data (RustFS not needed): input checks at training and inference, target and filters, split (shares, no ride in two parts), `RouteStats` (fallbacks, no leakage), training and prediction of every registered model, scripts from end to end.
+`scripts/`: `prepare_data.py`, `train.py`, `tune_lightgbm.py`, `compare.py`, `predict.py`, `build_zones.py`. `app.py`: the web page. `tests/`: `pytest` tests on synthetic data (RustFS not needed): input checks at training and inference, target and filters, split (shares, no ride in two parts), `RouteStats` (fallbacks, no leakage), training and prediction of every registered model, scripts from end to end, web page.
 
 A model is a pipeline: `TimeFeatures` → `RouteStats` → preprocessing → estimator. It is trained on complete rides, but its features only use columns known at pickup.
 
@@ -146,7 +158,7 @@ uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --para
 
 ## Status
 
-- Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, unit tests, flake8
+- Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, web page, unit tests, flake8
 - In progress: new training of `lightgbm_no_month` and `lightgbm_time_split`
 - To do: results and justification of the target in the report (`docs/`)
 
