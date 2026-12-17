@@ -1,0 +1,28 @@
+# Dark theme: near-black surfaces, purple for the interface, turquoise for the data.
+# Colours match dashboard/theme.py (which also styles the charts): keep them in step.
+
+[theme]
+base = "dark"
+primaryColor = "#8b5cf6"
+backgroundColor = "#0b0b12"
+secondaryBackgroundColor = "#1b1b27"
+textColor = "#ececf3"
+borderColor = "#262636"
+dataframeBorderColor = "#262636"
+dataframeHeaderBackgroundColor = "#1b1b27"
+linkColor = "#a78bfa"
+greenColor = "#34d399"
+redColor = "#f87171"
+violetColor = "#a78bfa"
+baseRadius = "0.6rem"
+paddingTop = "1.25rem"     # no header above the page
+paddingBottom = "1.5rem"   # Streamlit's default leaves 10rem of empty space at the bottom
+
+[client]
+toolbarMode = "minimal"    # no "Deploy" button or developer menu
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

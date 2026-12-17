@@ -15,5 +15,15 @@ dependencies = [
     "marimo>=0.9",            # EDA notebooks: Marimo, not Jupyter (template rule)
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "flake8>=7.0",
+]
+
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
