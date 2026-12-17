@@ -49,19 +49,12 @@ def test_training_frame_datetime_as_text(trips):
         validate_training_frame(trips)
 
 
-def test_training_frame_too_many_passengers(trips):
-    trips.loc[0, "passenger_count"] = 9
-    with pytest.raises(DataValidationError, match="passenger_count"):
-        validate_training_frame(trips)
-
-
 # ---------------------------------------------------------------- inference requests
 
 def test_valid_request_is_normalised(request_rows):
     clean = validate_request_frame(request_rows)
     assert list(clean.columns) == config.REQUEST_COLUMNS
     assert clean["pickup_datetime"].dt.hour.tolist() == [8, 23]
-    assert np.isnan(clean.loc[1, "passenger_count"])
 
 
 def test_request_ignores_extra_columns(request_rows):
@@ -95,10 +88,4 @@ def test_request_zone_not_a_number(request_rows):
 def test_request_unknown_vendor(request_rows):
     request_rows.loc[0, "vendor_id"] = 3
     with pytest.raises(DataValidationError, match="vendor_id"):
-        validate_request_frame(request_rows)
-
-
-def test_request_zero_passengers(request_rows):
-    request_rows.loc[0, "passenger_count"] = 0
-    with pytest.raises(DataValidationError, match="passenger_count"):
         validate_request_frame(request_rows)

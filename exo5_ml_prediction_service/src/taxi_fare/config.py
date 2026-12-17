@@ -23,7 +23,6 @@ SOURCE_COLUMNS = [
     "vendor_id",
     "pickup_datetime",
     "dropoff_datetime",
-    "passenger_count",
     "trip_distance",
     "rate_code_id",
     "pickup_location_id",
@@ -38,7 +37,6 @@ REQUEST_COLUMNS = [
     "pickup_location_id",
     "dropoff_location_id",
     "pickup_datetime",
-    "passenger_count",
     "rate_code_id",
     "vendor_id",
 ]
@@ -55,7 +53,8 @@ RATE_CODE_IDS = {1, 2, 3, 4, 5, 6, 99}
 PAYMENT_TYPE_IDS = set(range(0, 7))
 MIN_LOCATION_ID = 1
 MAX_LOCATION_ID = 265
-MAX_PASSENGERS = 6
+# Dropoff zones that do not say where the ride goes: 264 unknown, 265 anywhere outside NYC.
+UNKNOWN_ZONES = {264, 265}
 
 # ---------------------------------------------------------------- defaults
 DEFAULT_PAYMENT_TYPES = (1, 2)

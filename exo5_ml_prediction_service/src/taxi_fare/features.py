@@ -1,7 +1,7 @@
 """Features known when getting in the cab, and the shared preprocessing of the models.
 
-A prediction only receives ``config.REQUEST_COLUMNS``: zones, pickup time, passengers,
-rate code and vendor. The trip distance and duration are not known yet: ``RouteStats``
+A prediction only receives ``config.REQUEST_COLUMNS``: zones, pickup time, rate
+code and vendor. The trip distance and duration are not known yet: ``RouteStats``
 estimates them from the typical trips between the two zones, learned on the training data.
 """
 
@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
@@ -29,7 +28,6 @@ CATEGORICAL_FEATURES = [
     "vendor_id",
     "hour_band",
 ]
-PASSENGER_FEATURE = ["passenger_count"]
 # Seasonal traffic. Optional: a model tested on months it never saw must not use it.
 MONTH_FEATURE = ["month"]
 ENCODINGS = ("onehot", "ordinal", "route")
@@ -223,13 +221,10 @@ def build_preprocessor(encoding, use_month=True):
     ValueError
         If the encoding is unknown.
     """
-    passengers = SimpleImputer(strategy="median", add_indicator=True)
     month = MONTH_FEATURE if use_month else []
     if encoding == "onehot":
         return ColumnTransformer([
             ("numeric", StandardScaler(), NUMERIC_FEATURES),
-            ("passengers", Pipeline([("impute", passengers), ("scale", StandardScaler())]),
-             PASSENGER_FEATURE),
             ("categories", OneHotEncoder(handle_unknown="ignore"),
              CATEGORICAL_FEATURES + month),
         ])
@@ -238,7 +233,6 @@ def build_preprocessor(encoding, use_month=True):
             ("categories", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
              CATEGORICAL_FEATURES),
             ("numeric", "passthrough", NUMERIC_FEATURES + month),
-            ("passengers", passengers, PASSENGER_FEATURE),
         ])
     if encoding == "route":
         return ColumnTransformer([("route", "passthrough", ROUTE_FEATURES)])

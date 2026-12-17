@@ -52,6 +52,20 @@ def test_model_needing_actual_distance_rejects_rides_without_it(trips, request_r
         predict_script.predict(pipeline, {"use_actual_distance": True}, request_rows)
 
 
+@pytest.mark.parametrize("zone, warned", [(265, True), (264, True), (236, False)])
+def test_predict_warns_when_dropoff_is_unknown(request_rows, capsys, zone, warned):
+    request_rows["dropoff_location_id"] = zone
+    predict_script.warn_unknown_dropoff(request_rows)
+    assert ("not reliable" in capsys.readouterr().err) == warned
+
+
+def test_metrics_separate_unknown_dropoffs(trips):
+    trips.loc[:9, "dropoff_location_id"] = 265
+    groups = evaluation.segment_metrics(trips, trips[config.TARGET])["dropoff_zone"]
+    assert groups["unknown"]["n"] == 10
+    assert groups["known"]["n"] == len(trips) - 10
+
+
 def test_parse_param():
     assert train_script.parse_param("learning_rate=0.05") == ("learning_rate", 0.05)
     assert train_script.parse_param("strategy=median") == ("strategy", "median")

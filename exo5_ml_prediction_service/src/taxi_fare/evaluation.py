@@ -54,8 +54,8 @@ def segment_metrics(trips, y_pred):
     Returns
     -------
     dict
-        For each grouping (``airport``, ``distance_band``, ``rate_code_id``, ``month``),
-        the metrics of each group.
+        For each grouping (``airport``, ``dropoff_zone``, ``distance_band``, ``rate_code_id``,
+        ``month``), the metrics of each group.
     """
     y_true = trips[config.TARGET].to_numpy()
     y_pred = np.asarray(y_pred)
@@ -63,6 +63,8 @@ def segment_metrics(trips, y_pred):
                | trips["dropoff_location_id"].isin(AIRPORT_ZONES))
     groupings = {
         "airport": airport.map({True: "airport", False: "no_airport"}),
+        "dropoff_zone": trips["dropoff_location_id"].isin(config.UNKNOWN_ZONES).map(
+            {True: "unknown", False: "known"}),
         "distance_band": pd.cut(trips["trip_distance"], DISTANCE_BANDS).astype(str),
         "rate_code_id": trips["rate_code_id"].astype(str),
         "month": trips["pickup_datetime"].dt.strftime("%Y-%m"),
@@ -159,7 +161,8 @@ def load_results(results_dir=None):
     -------
     pandas.DataFrame
         One row per run: name, model, main settings, train, validation and test metrics.
-        The test metrics are empty for the runs that did not use the test part.
+        The test metrics are empty for the runs that did not use the test part. The
+        ``_known`` columns leave out the rides to ``config.UNKNOWN_ZONES``.
     """
     results_dir = results_dir or config.RESULTS_DIR
     rows = []
@@ -168,6 +171,8 @@ def load_results(results_dir=None):
         run_config = content["config"]
         train, validation, test = (content["metrics"].get(part, {}).get("overall", {})
                                    for part in ("train", "validation", "test"))
+        known = {part: content["metrics"].get(part, {}).get("segments", {})
+                 .get("dropoff_zone", {}).get("known", {}) for part in ("validation", "test")}
         rows.append({
             "run": content["run"],
             "model": run_config["model"],
@@ -178,8 +183,10 @@ def load_results(results_dir=None):
             "actual_distance": run_config.get("use_actual_distance", False),
             "train_rmse": train.get("rmse"),
             "val_rmse": validation.get("rmse"),
+            "val_rmse_known": known["validation"].get("rmse"),
             "val_mae": validation.get("mae"),
             "test_rmse": test.get("rmse"),
+            "test_rmse_known": known["test"].get("rmse"),
             "test_mae": test.get("mae"),
             "test_r2": test.get("r2"),
             "fit_seconds": run_config.get("fit_seconds"),
