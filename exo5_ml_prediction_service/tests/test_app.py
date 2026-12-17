@@ -58,18 +58,29 @@ def test_page_shows_a_price(page):
     assert not page.exception
     assert page.metric[0].value.startswith("$")
     assert "JFK flat fare" in page.expander[0].label
-    assert not page.warning
+    assert not any("DO NOT TRUST" in text.value for text in page.markdown)
 
 
 @pytest.mark.parametrize("dropoff, message", [
     (OUTSIDE_ZONE, "leaves New York City"),
-    (2, "Very few taxis"),
+    (2, "Almost no taxi"),
 ])
-def test_page_warns_about_unreliable_prices(page, dropoff, message):
+def test_page_shows_a_red_box_for_unreliable_prices(page, dropoff, message):
     page.session_state["pickup"] = JFK
     page.session_state["dropoff"] = dropoff
     page.run()
-    assert message in page.warning[0].value
+    danger = next(text.value for text in page.markdown if "DO NOT TRUST" in text.value)
+    assert message in danger
+    assert not page.metric  # the price is not shown as a normal one
+
+
+@pytest.mark.parametrize("rate, message", [(5, "negotiated"), (1, "not the usual one")])
+def test_page_shows_a_red_box_for_an_unusual_rate(page, rate, message):
+    page.session_state["pickup"] = JFK
+    page.session_state["dropoff"] = UPPER_EAST_SIDE
+    page.run()
+    page.selectbox(key="rate_2").select(rate).run()
+    assert any("DO NOT TRUST" in text.value and message in text.value for text in page.markdown)
 
 
 def test_page_without_a_model(monkeypatch, tmp_path):

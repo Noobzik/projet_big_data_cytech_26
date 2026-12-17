@@ -73,7 +73,7 @@ Each run writes:
 
 - **Zones:** click them on the map (first the pickup, then the dropoff) or type their name. "Outside New York City" is only in the lists.
 - **Rate code:** found from the zones (JFK flat fare between JFK and Manhattan, Newark rate to Newark airport, Nassau or Westchester outside the city), and can be changed.
-- **Warnings:** the page says when the price is not reliable, because the ride leaves the city or because fewer than 20 training rides link the two zones.
+- **Red box:** when the price cannot be trusted, a large red box replaces it and says why: the ride leaves the city, fewer than 20 training rides link the two zones, the fare is negotiated, or the chosen rate is not the usual one for the route.
 
 The outlines in `assets/taxi_zones.geojson` come from the official TLC map, converted by `scripts/build_zones.py`.
 
@@ -152,6 +152,7 @@ uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --para
 
 ### Limits
 
+- **Rare routes are poorly priced.** The model does not know where the zones are: it learns the distance of each route from past rides. Only 9% of the possible pairs of zones have the 20 training rides needed. For the others, it uses the typical distance of the rides leaving the pickup zone, which can be very wrong: from Bayside to College Point, it assumes 8.8 miles when the zones are 3.7 miles apart in a straight line, and the price is too high. These routes are only 1.8% of the rides inside the city, so they barely change the overall score, but their RMSE is 11.9, against 4.5 for the known routes (validation rides of October 2024). A customer choosing zones at random would often meet this case, so the web page replaces the price with a red box. Possible improvement: estimate the distance of these routes from the map.
 - The settings were chosen with validation rides from the whole year, including November and December: the check over time is not fully independent. They were also chosen before the number of passengers was removed.
 - The test part was used twice: before and after removing the number of passengers. That choice was made on the taxi rates and the validation part, not on the test score.
 - The model is valid for the 2024 rates: the congestion fee (`cbd_congestion_fee`), in force since January 2025, is not included.
