@@ -139,17 +139,19 @@ def summary(report, path):
     Returns
     -------
     str
-        The lines to print.
+        The lines to print. An undefined July score is printed ``n/a``.
     """
     selection = report["selection"]
     july = report["july"]["overall"]
+    shown = {name: "n/a" if july[name] is None else f"{july[name]:.4f}"
+             for name in ("rmse", "mae", "r2")}
     directions = ", ".join(selection["directions"]) or "none"
     count = "kept" if selection["passengerCount"] else "not kept"
     return "\n".join([
         f"Selected {selection['candidate']}, passenger count {count}, "
         f"directions enabled: {directions}.",
-        f"July: {july['servedTrips']} served trips, RMSE {july['rmse']:.4f},"
-        f" MAE {july['mae']:.4f}, R2 {july['r2']:.4f}.",
+        f"July: {july['servedTrips']} served trips, RMSE {shown['rmse']},"
+        f" MAE {shown['mae']}, R2 {shown['r2']}.",
         f"Report written to {path} in {report['runSeconds']:.0f} s.",
     ])
 

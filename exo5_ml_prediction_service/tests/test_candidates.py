@@ -103,6 +103,13 @@ def test_unknown_count_differs_from_zero(candidate):
 
 
 @pytest.mark.parametrize("candidate", candidates.PREFERENCE)
+def test_no_trip_gets_an_empty_estimate(candidate):
+    model = candidates.fit(candidate, training(), True, True)
+    found = model.predict(training().select(np.zeros(0, dtype=int)))
+    assert found.shape == (0,) and found.dtype == np.float64
+
+
+@pytest.mark.parametrize("candidate", candidates.PREFERENCE)
 def test_fits_are_repeatable(candidate):
     probe = training(200, seed=3)
     first = candidates.fit(candidate, training(), True, True).predict(probe)

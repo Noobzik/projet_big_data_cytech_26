@@ -159,12 +159,33 @@ def test_step_1_compares_the_same_trips(candidate):
     assert groups["withheld"]["trips"] == groups["supplied"]["trips"]
     assert (groups["withheld"]["rmseWithoutCount"]
             == groups["supplied"]["rmseWithoutCount"])
+    # The totals depend on the count, so hiding it must change the scores.
+    assert (groups["withheld"]["rmseWithCount"]
+            != groups["supplied"]["rmseWithCount"])
     for row in groups.values():
         assert row["difference"] == (row["rmseWithCount"]
                                      - row["rmseWithoutCount"])
     assert keep == all(row["passed"] for row in groups.values())
     assert reference.passenger_count is keep
     assert report["trainingTrips"] == len(may.of("internal"))
+
+
+@pytest.mark.parametrize("candidate", candidates.PREFERENCE)
+@pytest.mark.parametrize("known, empty", [
+    (True, {"absent"}), (False, {"supplied", "withheld"})],
+    ids=["all-counts", "no-count"])
+def test_step_1_fails_a_group_without_trips(candidate, known, empty):
+    may, june = month(600, 1), month(200, 2)
+    supplied = ~np.isnan(june.passengers)
+    june = june.select(supplied if known else ~supplied)
+    report, reference, keep = evaluation.step1(candidate, may, june)
+    for name, row in report["groups"].items():
+        assert (row["trips"] == 0) == (name in empty)
+        if name in empty:
+            assert row["rmseWithCount"] is None
+            assert row["difference"] is None
+            assert row["passed"] is False
+    assert keep is False and reference.passenger_count is False
 
 
 def test_step_2_without_enough_trips_fits_nothing(monkeypatch):
@@ -235,6 +256,22 @@ def test_categories_count_refusals_and_both_coverages():
     assert found["overall"]["rmse"] == evaluation.scores(
         pairs, estimates)["rmse"]
     assert len(part) == served
+
+
+@pytest.mark.parametrize("candidate", candidates.PREFERENCE)
+def test_an_enabled_direction_without_trips_has_no_score(candidate):
+    may, june = month(900, 1, 100), month(300, 2)
+    model = candidates.fit(candidate, may.of(*datasets.CATEGORIES), False,
+                           True)
+    found = evaluation.categories(model, june, datasets.DIRECTIONS,
+                                  candidates.baselines(may))
+    for direction in datasets.DIRECTIONS:
+        entry = found["categories"][direction]
+        assert entry["eligibleTrips"] == 0 and entry["coverage"] is None
+        assert entry["rmse"] is entry["mae"] is entry["r2"] is None
+    internal = found["categories"]["internal"]
+    assert internal["coverage"] == 1.0 and internal["rmse"] is not None
+    assert found["overall"]["servedTrips"] == len(june.of("internal"))
 
 
 def test_freeze_gives_an_immutable_plain_selection():

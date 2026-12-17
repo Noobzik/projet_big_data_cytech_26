@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import datetime
 import json
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.fs as pafs
@@ -124,6 +125,20 @@ def test_main_writes_a_strict_json_report(lake, monkeypatch, tmp_path,
     _, _, trips = datasets.read((MAY, JUNE), (MAY, JUNE), lake, BUCKET)
     assert report["baselines"] == candidates.baselines(trips[MAY])
     assert report["baselines"] != candidates.baselines(trips[JUNE])
+
+
+@pytest.mark.parametrize("scores, printed", [
+    ({"rmse": 1.5, "mae": 1.25, "r2": None},
+     "RMSE 1.5000, MAE 1.2500, R2 n/a."),
+    ({"rmse": None, "mae": None, "r2": None}, "RMSE n/a, MAE n/a, R2 n/a."),
+])
+def test_summary_prints_an_undefined_score_as_n_a(scores, printed):
+    report = {"selection": {"candidate": "zone_pair_mean",
+                            "passengerCount": False, "directions": []},
+              "july": {"overall": {"servedTrips": 1, **scores}},
+              "runSeconds": 1.0}
+    lines = train.summary(report, Path("report.json")).splitlines()
+    assert lines[1] == f"July: 1 served trips, {printed}"
 
 
 def republish(root, month, reorder):

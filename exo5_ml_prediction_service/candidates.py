@@ -332,8 +332,12 @@ class GradientBoosting:
         Returns
         -------
         numpy.ndarray of float64
-            One estimate for each trip.
+            One estimate for each trip, empty without trips.
         """
+        if len(trips) == 0:
+            # scikit-learn refuses an empty matrix, and a group or category
+            # without trips must reach the scores as an empty selection.
+            return np.empty(0, dtype=np.float64)
         encoded = self.encoder_.transform(self._zones(trips))
         return self.model_.predict(self.matrix(trips, encoded))
 
