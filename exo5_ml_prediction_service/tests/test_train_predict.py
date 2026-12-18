@@ -135,3 +135,14 @@ def test_train_split_by_time(fake_months):
 def test_train_rejects_inconsistent_months(options):
     with pytest.raises(SystemExit):
         train_script.parse_args(["--model", "mean", *options])
+
+
+def test_usual_rate_code_is_applied_at_prediction(trips, request_rows):
+    pipeline = get_model("lightgbm", {"n_estimators": 5}, min_pair_count=2,
+                         usual_rate_code=True)
+    pipeline.fit(trips, trips[config.TARGET])
+    rows = request_rows.copy()
+    changed = rows.assign(rate_code_id=5)
+    price = predict_script.predict(pipeline, {}, rows)["predicted_price"]
+    price_changed = predict_script.predict(pipeline, {}, changed)["predicted_price"]
+    assert np.allclose(price, price_changed)

@@ -1,10 +1,12 @@
 """Calendar features and route estimates."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from taxi_fare import config
+from taxi_fare import config, zones
 from taxi_fare.features import (CATEGORICAL_FEATURES, NUMERIC_FEATURES, RouteStats,
+                                UsualRateCode,
                                 add_time_features, build_preprocessor)
 
 
@@ -123,3 +125,26 @@ def test_route_estimates_can_be_left_out():
     columns = [c for _, _, names in build_preprocessor("ordinal", use_route_estimates=False)
                .transformers for c in names]
     assert "est_distance" not in columns and "est_duration" not in columns
+
+
+def test_usual_rate_codes_follow_the_rule_of_the_web_page():
+    table = zones.zone_table(zones.load_outlines())
+    manhattan = zones.manhattan_zones()
+    ids = list(range(config.MIN_LOCATION_ID, config.MAX_LOCATION_ID + 1))
+    pickup = np.repeat(ids, len(ids))
+    dropoff = np.tile(ids, len(ids))
+    found = zones.usual_rate_codes(pickup, dropoff, manhattan)
+    # zone 264 (unknown) cannot be chosen on the web page
+    checked = [(p, d) for p in (zones.JFK_ZONE, 237, 1, 265, 7) for d in ids if d != 264]
+    for p, d in checked:
+        index = (p - 1) * len(ids) + (d - 1)
+        assert found[index] == zones.suggest_rate_code(p, d, table), (p, d)
+
+
+def test_usual_rate_code_step_replaces_the_recorded_code():
+    trips = pd.DataFrame({"pickup_location_id": [132, 237, 7, 48],
+                          "dropoff_location_id": [237, 1, 265, 48],
+                          "rate_code_id": [1, 1, 1, 5]})
+    out = UsualRateCode().fit(trips).transform(trips)
+    assert out["rate_code_id"].tolist() == [2, 3, 4, 1]
+    assert trips["rate_code_id"].tolist() == [1, 1, 1, 5]

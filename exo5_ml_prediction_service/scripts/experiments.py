@@ -48,7 +48,8 @@ TRAININGS = {
     "lightgbm_no_month": ["--no-month"],
     "lightgbm_time_split": ["--no-month", *JAN_TO_OCT],
     "lightgbm_no_route_estimates": ["--no-route-estimates"],
-    "lightgbm_actual_distance": ["--use-actual-distance"],
+    "lightgbm_actual_distance": ["--use-actual-distance", "--evaluate-test"],
+    "lightgbm_usual_rate_code": ["--usual-rate-code", "--evaluate-test"],
     "lightgbm_map_fallback": ["--route-fallback", "map"],
     "lightgbm_sample_05": ["--sample-frac", "0.05"],
     "lightgbm_sample_10": ["--sample-frac", "0.1"],
@@ -450,7 +451,10 @@ def training(name):
         The experiment.
     """
     def run():
-        if not (config.RESULTS_DIR / f"{name}.json").exists():
+        done = (config.RESULTS_DIR / f"{name}.json").exists()
+        if done and "--evaluate-test" in TRAININGS[name]:
+            done = "test" in results(name)["metrics"]  # trained before the test was asked
+        if not done:
             LOG_DIR.mkdir(parents=True, exist_ok=True)
             command = [sys.executable, str(config.PROJECT_DIR / "scripts" / "train.py"),
                        *LIGHTGBM, *TRAININGS[name], "--run-name", name]

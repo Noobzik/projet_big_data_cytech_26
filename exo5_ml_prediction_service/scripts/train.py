@@ -100,6 +100,9 @@ def parse_args(argv=None):
     parser.add_argument("--no-route-estimates", dest="use_route_estimates",
                         action="store_false",
                         help="do not use the estimated distance and duration (comparison only)")
+    parser.add_argument("--usual-rate-code", action="store_true",
+                        help="replace the recorded rate code (known at the end of the ride) by "
+                             "the one found from the zones, at training and at prediction")
     parser.add_argument("--no-month", dest="use_month", action="store_false",
                         help="do not use the month as a feature")
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
@@ -165,7 +168,8 @@ def main(argv=None):
                          min_pair_count=args.min_pair_count,
                          use_actual_distance=args.use_actual_distance,
                          use_month=args.use_month, route_fallback=args.route_fallback,
-                         use_route_estimates=args.use_route_estimates)
+                         use_route_estimates=args.use_route_estimates,
+                         usual_rate_code=args.usual_rate_code)
     start = time.perf_counter()
     pipeline.fit(train, train[config.TARGET])
     fit_seconds = round(time.perf_counter() - start, 1)
@@ -187,6 +191,7 @@ def main(argv=None):
         "use_month": args.use_month,
         "route_fallback": args.route_fallback,
         "use_route_estimates": args.use_route_estimates,
+        "usual_rate_code": args.usual_rate_code,
         "seed": args.seed,
         "fit_seconds": fit_seconds,
     }

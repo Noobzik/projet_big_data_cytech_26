@@ -78,6 +78,9 @@ Main options of `train.py` (see `--help`):
 | `--no-month` | do not use the month | no |
 | `--encoding` | `onehot`, `ordinal` or `route` instead of the model's own | the model's own |
 | `--use-actual-distance` | use the real distance (comparison for the report only) | no |
+| `--usual-rate-code` | replace the recorded rate code (known at the end of the ride) by the one found from the zones, at training and at prediction | no |
+| `--route-fallback` | `pickup_zone` or `map`: first fallback of the rare pairs of zones | `pickup_zone` |
+| `--no-route-estimates` | do not use the estimated distance and duration (comparison only) | no |
 | `--run-name` | name of the run | model + date |
 | `--no-save-model` | only write the results | no |
 

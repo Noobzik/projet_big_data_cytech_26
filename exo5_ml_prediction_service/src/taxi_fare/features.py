@@ -12,7 +12,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
-from taxi_fare import config
+from taxi_fare import config, zones
 
 # Hour bands: 0 night (0-5h), 1 morning peak (6-9h), 2 day (10-15h),
 # 3 evening peak (16-19h), 4 evening (20-23h).
@@ -98,6 +98,52 @@ class TimeFeatures(BaseEstimator, TransformerMixin):
             Trips with the calendar features.
         """
         return add_time_features(X)
+
+
+class UsualRateCode(BaseEstimator, TransformerMixin):
+    """Pipeline step replacing the recorded rate code by the one found from the zones.
+
+    The TLC records the rate code in force at the end of the ride: code 4 (Nassau or
+    Westchester) is only set once the cab leaves the city, and code 5 is a price agreed with
+    the driver. Neither is known for sure when getting in the cab. This step applies the rule
+    of ``zones.suggest_rate_code`` (the one of the web page) at training and at prediction.
+    """
+
+    def fit(self, X, y=None):
+        """Read the zones of Manhattan.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Trips.
+        y : array-like, optional
+            Ignored.
+
+        Returns
+        -------
+        UsualRateCode
+            The fitted step.
+        """
+        self.manhattan_ = zones.manhattan_zones()
+        return self
+
+    def transform(self, X):
+        """Replace the rate code of each trip.
+
+        Parameters
+        ----------
+        X : pandas.DataFrame
+            Trips with the pickup and dropoff zones.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Copy of the trips with the rate code found from the zones.
+        """
+        X = X.copy()
+        X["rate_code_id"] = zones.usual_rate_codes(X["pickup_location_id"],
+                                                   X["dropoff_location_id"], self.manhattan_)
+        return X
 
 
 class RouteStats(BaseEstimator, TransformerMixin):
@@ -306,7 +352,7 @@ def build_preprocessor(encoding, use_month=True, use_route_estimates=True):
 
 def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_COUNT,
                    use_actual_distance=False, use_month=True, route_fallback="pickup_zone",
-                   use_route_estimates=True):
+                   use_route_estimates=True, usual_rate_code=False):
     """Assemble the full model: features, preprocessing and estimator.
 
     The pipeline is fitted on training trips (``data.prepare``) and predicts from the
@@ -328,13 +374,16 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
         See ``RouteStats``.
     use_route_estimates : bool, optional
         See ``build_preprocessor``.
+    usual_rate_code : bool, optional
+        Replace the recorded rate code by the one found from the zones (``UsualRateCode``).
 
     Returns
     -------
     sklearn.pipeline.Pipeline
         Unfitted pipeline.
     """
-    return Pipeline([
+    steps = [("rate_code", UsualRateCode())] if usual_rate_code else []
+    return Pipeline(steps + [
         ("time", TimeFeatures()),
         ("route", RouteStats(min_pair_count=min_pair_count,
                              use_actual_distance=use_actual_distance,
