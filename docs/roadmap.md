@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 16 December 2026, M6.3 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1, and M6.2. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 18 December 2026, M8.1 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, and M6.1 to M6.3. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,7 +14,7 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **16 December 2026**, **M1, M2, M4, M5, and tasks M3.1 to M3.3, M6.1, and M6.2 are complete**. M2 covers
+As of **18 December 2026**, **M1, M2, M4, M5, M6, and tasks M3.1 to M3.3 are complete**. M2 covers
 source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
@@ -25,9 +25,10 @@ M4 covers tasks M4.1 to M4.4.
 M5.1 selects the dashboard indicators from the cleaned Parquet, M5.2 connects the
 dashboard to the warehouse with certified, read-only reads, and M5.3 shows the indicators
 with charts and filters. M5 covers tasks M5.1 to M5.3.
-M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate, and
-M6.2 trains, compares, and tests the models as it requires.
-**M6.3 is ready to start** because its prerequisites are complete.
+M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate,
+M6.2 trains, compares, and tests the models as it requires, and M6.3 saves the tested model and
+estimates the fare of one request with it. M6 covers tasks M6.1 to M6.3.
+**M8.1 is ready to start** because its prerequisites are complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -268,9 +269,17 @@ target-encoded zones is selected. Tested once on July, the frozen model serves
 5.3536 USD, and an R² of 0.7633, against an RMSE of 20.6441 USD for the constant baseline. It
 serves 0.9944 of the servable trips and 0.9922 of the eligible trips.
 
-**M6.3 is ready to start**. It saves the frozen selection as a model artifact and delivers the
-inference script, which applies the request rules of the specification. Training and inference
-use Python scripts.
+**M6.3 is complete.** With `--save-model`, the training script saves the model that the July test
+scored as one ZIP archive with the pickled model and a manifest, and publishes it only after it
+loads back with the same estimates. The
+[inference script](../exo5_ml_prediction_service/README.md#inference), verified on
+**18 December 2026**, loads it after checking its runtime versions and its digest, applies the
+request rules of the specification to one JSON request, and returns an estimate of `total_amount`
+in USD or the first of eight refusal reasons, without RustFS, PostgreSQL, or Spark. Loaded in a
+new process, the saved model gave the same **3,487,800** July estimates as the model in memory.
+Applied to the 3,515,364 eligible July trips, the request rules served the same trips and refused
+**27,564**, as the [model evaluation](model-evaluation.md#july-test) records. Training and
+inference use Python scripts.
 
 ### M7. Optional Extensions
 
@@ -288,7 +297,7 @@ M7.1 covers optional exercise 6 using Airflow or Argo Workflows. M7.2 can use St
 |---|---|---|
 | M8.1 | Reproduce and accept the complete workflow across all three months | M2.4, M3.3, M4.4, M5.3, M6.3 |
 | M8.2 | Consolidate the final report, screenshots, results, and limitations | M8.1 |
-| M8.3 | Prepare the GitHub, source ZIP, and Teams submission package | M8.2 |
+| M8.3 | Prepare the GitHub, source ZIP, and Teams submission package, with the saved model `exo5_ml_prediction_service/models/fare-v1.zip` in the source ZIP | M8.2 |
 
 ## Transversal Activities
 

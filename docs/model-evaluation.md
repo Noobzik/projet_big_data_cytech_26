@@ -187,8 +187,9 @@ The zone-pair mean is 0.5008 USD above the minimum, beyond the 0.25 USD margin, 
 | Features | `pickup_hour`, `pickup_weekday`, `pickup_zone_encoded`, `destination_zone_encoded`, `zone_pair_encoded` |
 | Settings | Those of `gradient_boosting` above |
 
-The report stores the selection as plain values, with its settings and the three baselines, so
-M6.3 can refit and save the same model.
+The report stores the selection as plain values, with its settings and the three baselines.
+`train.py --save-model` saves the model that the July test fitted and scored, and the manifest of
+the [saved model](../exo5_ml_prediction_service/README.md#saved-model) records this selection.
 
 ## Value of the Destination
 
@@ -270,5 +271,12 @@ The [limits](prediction-specification.md#limits) of the specification apply. `DO
 stands in for the announced destination. The target excludes cash tips, and the models are
 fitted on the eligible trips whatever their payment type, Flex Fare, card, and cash included,
 so an estimate is not specific to one way of paying. The scores describe the eligible trips only,
-and a trip refused for its zones or for a disabled direction receives no estimate. M6.3 owns the
-saved model and the inference script.
+and a trip refused for its zones or for a disabled direction receives no estimate. The prediction
+service guide describes the [saved model](../exo5_ml_prediction_service/README.md#saved-model)
+and the [inference script](../exo5_ml_prediction_service/README.md#inference).
+
+No estimate is clamped, so the frozen model can return a negative amount. One of the 3,487,800
+July estimates is negative. A trip from zone 214 to zone 214, picked up on Sunday 5 July 2026
+between 21:00 and 22:00, receives -2.12 USD, while its recorded total is 7.91 USD. On the full
+grid of internal requests, 263 by 263 zones by the 168 hours of the week, 10 estimates are
+negative.
