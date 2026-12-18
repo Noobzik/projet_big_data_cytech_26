@@ -97,8 +97,8 @@ It writes the report first, then the [saved model](#saved-model), and then
 prints a fourth line with the path of the artifact. A run that stops before the
 save leaves an earlier artifact as it was. A publication that fails ends the
 script with exit status 1 after the report is written, and it also leaves an
-earlier artifact as it was. `models/` is ignored by Git, so a clone of the
-repository holds no artifact until this command runs.
+earlier artifact as it was. The repository versions the artifact at
+`models/fare-v1.zip`, and this command replaces it.
 
 On 17 December 2026, a run took 86 seconds, with a maximum resident set size of
 4.02 GB, and a second run gave the same report apart from `runDate` and
@@ -106,7 +106,8 @@ On 17 December 2026, a run took 86 seconds, with a maximum resident set size of
 took 93 seconds up to its report and 94.6 seconds for the whole command, save
 included, with a maximum resident set size of 4.06 GB. Its report was the same
 as that of 17 December apart from `runDate` and `runSeconds`, and its artifact
-is 2.8 MB.
+is 2.8 MB. The versioned artifact comes from a run of 18 December 2026 at
+23:15:50 UTC, which gave the same selection and July scores.
 
 ## Saved Model
 
@@ -164,12 +165,10 @@ changed together, is not detected.
 
 ## Inference
 
-Inference needs only the saved model. A clone of the repository holds none,
-because `models/` is ignored by Git, and `predict.py` then exits with status 1
-for any request. The source ZIP of the submission holds it at
-`exo5_ml_prediction_service/models/fare-v1.zip`. Without that archive,
-`uv run --locked python train.py --save-model` regenerates it from RustFS and
-the three certified months. Run from this directory:
+Inference needs only the saved model, which the repository versions at
+`models/fare-v1.zip`, so a clone runs `predict.py` without RustFS or a
+training run. `uv run --locked python train.py --save-model` regenerates it
+from RustFS and the three certified months. Run from this directory:
 
 ```bash
 uv run --locked python predict.py --input examples/internal.json
@@ -298,7 +297,7 @@ The tests use local files only, except those of `tests/test_live.py`.
 | `tests/test_train.py` | The order of the reads around the freeze, the refit before the July read, the July pickups of the three partitions among the scored trips, a strict JSON report, the May baselines, the summary with an undefined score, a May or June month republished before the July test, May trips that change before it, the saved model, which is the instance that July scored, with a manifest that matches the report and no extra fit, a stopped July test that saves nothing and keeps an earlier artifact, a report and a model that name the same file, refused before any read or once the report exists, a failed publication that keeps the report and an earlier artifact, and the help without a time zone database |
 | `tests/test_artifacts.py` | The same estimates after loading for each candidate with and without the count, the manifest fields, the probe, its distinct pairs of zones, each damaged archive or manifest refused before any code of the model runs, a repeated member, a model that does not unpickle or disagrees with its manifest, an estimate one unit in the last place away that publishes nothing, the archive synced beside its destination before the replacement, its mode 0600, and a failed or interrupted publication that keeps an earlier artifact or leaves none |
 | `tests/test_inference.py` | A valid request and its inputs, each refusal reason in its order, zone keys and counts never converted, malformed, skipped, and repeated pickup times, the directions of the selection, documents that are not requests, strict JSON, integers too long to convert, the largest count that a 64-bit float holds, the clock changes with only the `tzdata` package, inputs without an outcome, and the same inputs and groups as the historical trips |
-| `tests/test_predict.py` | The command in new processes without a connection or a fit, the estimate of the internal example equal to the one in memory, the refused example, the directions of the artifact, a document checked before the model, missing time zone data, and exit statuses 1 and 2 with one message and nothing printed |
+| `tests/test_predict.py` | The command in new processes without a connection or a fit, the estimate of the internal example equal to the one in memory, the refused example, both examples on the versioned artifact, the directions of the artifact, a document checked before the model, missing time zone data, and exit statuses 1 and 2 with one message and nothing printed |
 | `tests/test_live.py` | The three certified months on RustFS, their pickups per month, the 68 pickups outside May to July, their 11,458,193 rows, and the zone lookup of the reference snapshot, whose keys are those of inference and whose SHA-256 is that of the May receipt |
 | `tests/test_toolchain.py` | The runtime and the development tools |
 
@@ -310,7 +309,5 @@ the reference snapshot of M2.3 in place, run from this directory:
 uv run --locked pytest -m live
 ```
 
-On 18 December 2026, `uv run --locked pytest` passed 480 tests and deselected
-the 3 live tests. Earlier that day, the 3 live tests passed with `-m live` in
-2.65 seconds. They read only `cleaned_months.py` and `datasets.py`, which have
-not changed since.
+On 19 December 2026, `uv run --locked pytest` passed 481 tests and deselected
+the 3 live tests, and the 3 live tests passed with `-m live` in 2.90 seconds.

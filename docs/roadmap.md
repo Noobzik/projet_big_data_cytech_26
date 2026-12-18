@@ -271,7 +271,8 @@ serves 0.9944 of the servable trips and 0.9922 of the eligible trips.
 
 **M6.3 is complete.** With `--save-model`, the training script saves the model that the July test
 scored as one ZIP archive with the pickled model and a manifest, and publishes it only after it
-loads back with the same estimates. The
+loads back with the same estimates. The repository versions it at
+`exo5_ml_prediction_service/models/fare-v1.zip`. The
 [inference script](../exo5_ml_prediction_service/README.md#inference), verified on
 **18 December 2026**, loads it after checking its runtime versions and its digest, applies the
 request rules of the specification to one JSON request, and returns an estimate of `total_amount`
@@ -297,7 +298,7 @@ M7.1 covers optional exercise 6 using Airflow or Argo Workflows. M7.2 can use St
 |---|---|---|
 | M8.1 | Reproduce and accept the complete workflow across all three months | M2.4, M3.3, M4.4, M5.3, M6.3 |
 | M8.2 | Consolidate the final report, screenshots, results, and limitations | M8.1 |
-| M8.3 | Prepare the GitHub, source ZIP, and Teams submission package, with the saved model `exo5_ml_prediction_service/models/fare-v1.zip` in the source ZIP | M8.2 |
+| M8.3 | Prepare the GitHub, source ZIP, and Teams submission package | M8.2 |
 
 ## Transversal Activities
 
