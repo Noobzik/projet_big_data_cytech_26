@@ -110,6 +110,17 @@ def test_the_refused_example_gets_its_reason(saved):
                             "reason": "outbound_disabled"}
 
 
+def test_the_versioned_model_answers_the_examples():
+    run = predict("--input", INTERNAL, guard=True)
+    assert run.returncode == 0, run.stderr
+    assert printed(run) == {"status": "estimated", "estimate_usd": 98.36,
+                            "reason": None}
+    run = predict("--input", REFUSED)
+    assert run.returncode == 0, run.stderr
+    assert printed(run) == {"status": "refused", "estimate_usd": None,
+                            "reason": "outbound_disabled"}
+
+
 def test_the_directions_come_from_the_artifact(tmp_path):
     rows = [(1 + i % 5 if i % 3 != 1 else 265, 1 + i % 4, i % 24, i % 7,
              20600, 1, 10.0 + i % 9,
