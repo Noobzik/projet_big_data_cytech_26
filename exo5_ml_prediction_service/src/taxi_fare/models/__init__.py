@@ -35,7 +35,8 @@ def get_model(name, params=None, encoding=None, **route_options):
     encoding : str, optional
         Override of the model's default encoding.
     **route_options
-        ``min_pair_count``, ``use_actual_distance`` and ``use_month``, see
+        ``min_pair_count``, ``use_actual_distance``, ``use_month``, ``route_fallback`` and
+        ``use_route_estimates``, see
         ``features.build_pipeline``.
 
     Returns

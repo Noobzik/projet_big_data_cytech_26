@@ -83,3 +83,43 @@ def test_ordinal_encoding_puts_categories_first():
 def test_unknown_encoding():
     with pytest.raises(ValueError, match="unknown encoding"):
         build_preprocessor("nope")
+
+
+def test_map_fallback_uses_the_distance_between_zones():
+    """A pair never seen gets its distance from the map, not from the pickup zone."""
+    trips = pd.DataFrame({
+        "pickup_location_id": [236] * 30 + [236] * 30,
+        "dropoff_location_id": [237] * 30 + [132] * 30,
+        "hour_band": [1] * 60,
+        "trip_distance": [1.0] * 30 + [18.0] * 30,
+        config.DURATION: [6.0] * 30 + [40.0] * 30,
+    })
+    query = pd.DataFrame({"pickup_location_id": [236], "dropoff_location_id": [138],
+                          "hour_band": [1]})
+    by_zone = RouteStats(min_pair_count=20).fit(trips).transform(query)
+    by_map = RouteStats(min_pair_count=20, fallback="map").fit(trips).transform(query)
+    # Upper East Side North to LaGuardia: about 6 miles, far from the pickup zone median
+    assert by_zone["est_distance"].iloc[0] == 9.5
+    assert 4 < by_map["est_distance"].iloc[0] < 9
+    assert by_map["est_duration"].iloc[0] > 0
+
+
+def test_map_fallback_keeps_known_pairs():
+    trips = pd.DataFrame({"pickup_location_id": [236] * 30, "dropoff_location_id": [237] * 30,
+                          "hour_band": [1] * 30, "trip_distance": [1.0] * 30,
+                          config.DURATION: [6.0] * 30})
+    query = pd.DataFrame({"pickup_location_id": [236], "dropoff_location_id": [237],
+                          "hour_band": [1]})
+    result = RouteStats(fallback="map").fit(trips).transform(query)
+    assert result["est_distance"].iloc[0] == 1.0
+
+
+def test_unknown_route_fallback():
+    with pytest.raises(ValueError, match="unknown fallback"):
+        RouteStats(fallback="nope").fit(_route_trips())
+
+
+def test_route_estimates_can_be_left_out():
+    columns = [c for _, _, names in build_preprocessor("ordinal", use_route_estimates=False)
+               .transformers for c in names]
+    assert "est_distance" not in columns and "est_duration" not in columns

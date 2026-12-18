@@ -19,6 +19,7 @@ from taxi_fare import config
 HOUR_BAND_EDGES = [-1, 5, 9, 15, 19, 23]
 
 ROUTE_FEATURES = ["est_distance", "est_duration"]
+ROUTE_FALLBACKS = ("pickup_zone", "map")
 TIME_FEATURES = ["hour", "day_of_week", "is_weekend"]
 NUMERIC_FEATURES = ROUTE_FEATURES + TIME_FEATURES
 CATEGORICAL_FEATURES = [
@@ -105,7 +106,9 @@ class RouteStats(BaseEstimator, TransformerMixin):
     ``fit`` learns, on the training trips only, the median distance and duration of
     each (pickup zone, dropoff zone) pair, and the median duration of each pair in each
     hour band (traffic). Pairs seen fewer than ``min_pair_count`` times fall back to the
-    pickup zone, then to the whole city.
+    pickup zone, then to the whole city. With ``fallback="map"``, they first use the
+    distance between the centers of the two zones on the map, times the usual ratio between
+    the real and the straight-line distance, and the usual minutes per mile of the hour band.
 
     Parameters
     ----------
@@ -114,11 +117,44 @@ class RouteStats(BaseEstimator, TransformerMixin):
     use_actual_distance : bool, optional
         Use the real ``trip_distance`` instead of the estimate. Only for comparison in the
         report: the real distance is not known when getting in the cab.
+    fallback : {"pickup_zone", "map"}, optional
+        First fallback of the rare pairs (default ``"pickup_zone"``).
     """
 
-    def __init__(self, min_pair_count=config.DEFAULT_MIN_PAIR_COUNT, use_actual_distance=False):
+    def __init__(self, min_pair_count=config.DEFAULT_MIN_PAIR_COUNT, use_actual_distance=False,
+                 fallback="pickup_zone"):
         self.min_pair_count = min_pair_count
         self.use_actual_distance = use_actual_distance
+        self.fallback = fallback
+
+    @staticmethod
+    def _miles(centers, pickup, dropoff):
+        """Straight-line distance in miles between the centers of two zones (NaN if unknown)."""
+        start = centers.reindex(np.asarray(pickup)).to_numpy()
+        end = centers.reindex(np.asarray(dropoff)).to_numpy()
+        lat1, lon1, lat2, lon2 = (np.radians(a) for a in (start[:, 1], start[:, 0],
+                                                          end[:, 1], end[:, 0]))
+        half = (np.sin((lat2 - lat1) / 2) ** 2
+                + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2)
+        miles = 3958.8 * 2 * np.arcsin(np.sqrt(half))
+        miles[miles <= 0] = np.nan  # same zone: no distance to measure
+        return miles
+
+    def _fit_map(self, trips):
+        """Learn the ratio between real and straight-line distance, and minutes per mile."""
+        from taxi_fare.zones import load_outlines
+        self.centers_ = pd.DataFrame(
+            [(f["properties"]["zone_id"], f["properties"]["lon"], f["properties"]["lat"])
+             for f in load_outlines()["features"]],
+            columns=["zone_id", "lon", "lat"]).set_index("zone_id")
+        pairs = self.pair_distance_.index.to_frame(index=False)
+        line = self._miles(self.centers_, pairs["pickup_location_id"],
+                           pairs["dropoff_location_id"])
+        ratio = self.pair_distance_.to_numpy() / line
+        self.map_ratio_ = float(np.nanmedian(ratio))
+        moving = trips[trips["trip_distance"] > 0]
+        pace = moving[config.DURATION] / moving["trip_distance"]
+        self.minutes_per_mile_ = pace.groupby(moving["hour_band"]).median()
 
     @staticmethod
     def _medians(trips, keys, column, min_count):
@@ -152,6 +188,10 @@ class RouteStats(BaseEstimator, TransformerMixin):
         self.zone_duration_ = self._medians(trips, "pickup_location_id", config.DURATION, 1)
         self.global_distance_ = float(trips["trip_distance"].median())
         self.global_duration_ = float(trips[config.DURATION].median())
+        if self.fallback == "map":
+            self._fit_map(trips)
+        elif self.fallback != "pickup_zone":
+            raise ValueError(f"unknown fallback {self.fallback!r}, expected {ROUTE_FALLBACKS}")
         return self
 
     @staticmethod
@@ -163,15 +203,20 @@ class RouteStats(BaseEstimator, TransformerMixin):
             index = pd.Index(keys)
         return np.array(medians.reindex(index), dtype=float)
 
-    def _estimate(self, X, by_pair_band, by_pair, by_zone, overall):
-        """Chain the fallbacks: pair and band, then pair, then pickup zone, then city."""
+    def _estimate(self, X, by_pair_band, by_pair, by_zone, overall, by_map=None):
+        """Chain the fallbacks: pair and band, pair, map, pickup zone, then city."""
         values = np.full(len(X), np.nan)
         if by_pair_band is not None:
             values = self._lookup(by_pair_band, X[PAIR + ["hour_band"]])
-        for medians, keys in ((by_pair, X[PAIR]), (by_zone, X["pickup_location_id"])):
-            missing = np.isnan(values)
-            if missing.any():
-                values[missing] = self._lookup(medians, keys[missing])
+        missing = np.isnan(values)
+        if missing.any():
+            values[missing] = self._lookup(by_pair, X.loc[missing, PAIR])
+        missing = np.isnan(values)
+        if by_map is not None and missing.any():
+            values[missing] = by_map[missing]
+        missing = np.isnan(values)
+        if missing.any():
+            values[missing] = self._lookup(by_zone, X.loc[missing, "pickup_location_id"])
         values[np.isnan(values)] = overall
         return values
 
@@ -190,18 +235,26 @@ class RouteStats(BaseEstimator, TransformerMixin):
             Copy with ``est_distance`` and ``est_duration``.
         """
         trips = X.copy()
+        map_distance = map_duration = None
+        # models saved before this option existed have no ``fallback``: they use the default
+        if getattr(self, "fallback", "pickup_zone") == "map":
+            map_distance = self.map_ratio_ * self._miles(
+                self.centers_, trips["pickup_location_id"], trips["dropoff_location_id"])
+            pace = np.array(self.minutes_per_mile_.reindex(trips["hour_band"]), dtype=float)
+            map_duration = map_distance * pace
         if self.use_actual_distance:
             trips["est_distance"] = trips["trip_distance"].astype(float)
         else:
             trips["est_distance"] = self._estimate(
-                trips, None, self.pair_distance_, self.zone_distance_, self.global_distance_)
+                trips, None, self.pair_distance_, self.zone_distance_, self.global_distance_,
+                map_distance)
         trips["est_duration"] = self._estimate(
             trips, self.pair_band_duration_, self.pair_duration_, self.zone_duration_,
-            self.global_duration_)
+            self.global_duration_, map_duration)
         return trips
 
 
-def build_preprocessor(encoding, use_month=True):
+def build_preprocessor(encoding, use_month=True, use_route_estimates=True):
     """Turn the trip features into the matrix given to the model.
 
     Parameters
@@ -215,6 +268,9 @@ def build_preprocessor(encoding, use_month=True):
           per group of rides).
     use_month : bool, optional
         Use the month of the pickup (default True). Ignored by ``route``.
+    use_route_estimates : bool, optional
+        Use the estimated distance and duration (default True). Only for the comparison
+        in the report; ignored by ``route`` and ``groups``.
 
     Returns
     -------
@@ -227,9 +283,10 @@ def build_preprocessor(encoding, use_month=True):
         If the encoding is unknown.
     """
     month = MONTH_FEATURE if use_month else []
+    numeric = NUMERIC_FEATURES if use_route_estimates else TIME_FEATURES
     if encoding == "onehot":
         return ColumnTransformer([
-            ("numeric", StandardScaler(), NUMERIC_FEATURES),
+            ("numeric", StandardScaler(), numeric),
             ("categories", OneHotEncoder(handle_unknown="ignore"),
              CATEGORICAL_FEATURES + month),
         ])
@@ -237,7 +294,7 @@ def build_preprocessor(encoding, use_month=True):
         return ColumnTransformer([
             ("categories", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
              CATEGORICAL_FEATURES),
-            ("numeric", "passthrough", NUMERIC_FEATURES + month),
+            ("numeric", "passthrough", numeric + month),
         ])
     if encoding == "route":
         return ColumnTransformer([("route", "passthrough", ROUTE_FEATURES)])
@@ -248,7 +305,8 @@ def build_preprocessor(encoding, use_month=True):
 
 
 def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_COUNT,
-                   use_actual_distance=False, use_month=True):
+                   use_actual_distance=False, use_month=True, route_fallback="pickup_zone",
+                   use_route_estimates=True):
     """Assemble the full model: features, preprocessing and estimator.
 
     The pipeline is fitted on training trips (``data.prepare``) and predicts from the
@@ -266,6 +324,10 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
         See ``RouteStats``.
     use_month : bool, optional
         See ``build_preprocessor``.
+    route_fallback : {"pickup_zone", "map"}, optional
+        See ``RouteStats``.
+    use_route_estimates : bool, optional
+        See ``build_preprocessor``.
 
     Returns
     -------
@@ -275,7 +337,8 @@ def build_pipeline(estimator, encoding, min_pair_count=config.DEFAULT_MIN_PAIR_C
     return Pipeline([
         ("time", TimeFeatures()),
         ("route", RouteStats(min_pair_count=min_pair_count,
-                             use_actual_distance=use_actual_distance)),
-        ("preprocess", build_preprocessor(encoding, use_month)),
+                             use_actual_distance=use_actual_distance,
+                             fallback=route_fallback)),
+        ("preprocess", build_preprocessor(encoding, use_month, use_route_estimates)),
         ("model", estimator),
     ])

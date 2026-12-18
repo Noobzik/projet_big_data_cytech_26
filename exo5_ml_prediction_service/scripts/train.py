@@ -20,7 +20,7 @@ import ast
 import time
 
 from taxi_fare import config, data, evaluation
-from taxi_fare.features import ENCODINGS
+from taxi_fare.features import ENCODINGS, ROUTE_FALLBACKS
 from taxi_fare.models import REGISTRY, get_model
 from taxi_fare.validation import validate_training_frame
 
@@ -95,6 +95,11 @@ def parse_args(argv=None):
                         help="training trips needed to trust a zone pair in RouteStats")
     parser.add_argument("--use-actual-distance", action="store_true",
                         help="use the real trip distance (comparison only, not a real use case)")
+    parser.add_argument("--route-fallback", choices=ROUTE_FALLBACKS, default="pickup_zone",
+                        help="first fallback of the rare pairs of zones (default pickup_zone)")
+    parser.add_argument("--no-route-estimates", dest="use_route_estimates",
+                        action="store_false",
+                        help="do not use the estimated distance and duration (comparison only)")
     parser.add_argument("--no-month", dest="use_month", action="store_false",
                         help="do not use the month as a feature")
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
@@ -159,7 +164,8 @@ def main(argv=None):
     pipeline = get_model(args.model, params, encoding=args.encoding,
                          min_pair_count=args.min_pair_count,
                          use_actual_distance=args.use_actual_distance,
-                         use_month=args.use_month)
+                         use_month=args.use_month, route_fallback=args.route_fallback,
+                         use_route_estimates=args.use_route_estimates)
     start = time.perf_counter()
     pipeline.fit(train, train[config.TARGET])
     fit_seconds = round(time.perf_counter() - start, 1)
@@ -179,6 +185,8 @@ def main(argv=None):
         "min_pair_count": args.min_pair_count,
         "use_actual_distance": args.use_actual_distance,
         "use_month": args.use_month,
+        "route_fallback": args.route_fallback,
+        "use_route_estimates": args.use_route_estimates,
         "seed": args.seed,
         "fit_seconds": fit_seconds,
     }
