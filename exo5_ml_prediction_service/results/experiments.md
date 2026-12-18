@@ -209,11 +209,19 @@ Raw TLC files: 2023 downloaded from the TLC website (same meter rates as 2024), 
 - train: RMSE 5.883, MAE 2.904, R² 0.9143 (4,965,887 rides)
 - validation: RMSE 6.127, MAE 2.976, R² 0.9075 (1,064,121 rides)
 
-## lightgbm_actual_distance: Training lightgbm_actual_distance: --use-actual-distance.
+## lightgbm_actual_distance: Training lightgbm_actual_distance: --use-actual-distance --evaluate-test.
 
-`--use-actual-distance`, 291.5 s of fitting.
+`--use-actual-distance --evaluate-test`, 318.6 s of fitting.
 - train: RMSE 3.654, MAE 1.797, R² 0.9669 (4,965,887 rides)
 - validation: RMSE 3.877, MAE 1.862, R² 0.9630 (1,064,121 rides)
+- test: RMSE 3.813, MAE 1.855, R² 0.9637 (1,064,118 rides)
+
+## lightgbm_usual_rate_code: Training lightgbm_usual_rate_code: --usual-rate-code --evaluate-test.
+
+`--usual-rate-code --evaluate-test`, 270.0 s of fitting.
+- train: RMSE 6.676, MAE 3.073, R² 0.8896 (4,965,887 rides)
+- validation: RMSE 6.899, MAE 3.159, R² 0.8827 (1,064,121 rides)
+- test: RMSE 6.780, MAE 3.148, R² 0.8853 (1,064,118 rides)
 
 ## lightgbm_map_fallback: Training lightgbm_map_fallback: --route-fallback map.
 
@@ -258,6 +266,7 @@ Validation part (1,064,121 rides), RMSE by kind of route. Common routes have at 
 | lightgbm_no_month | 6.164 | 3.014 | 4.369 | 9.658 | 44.205 |
 | lightgbm_no_route_estimates | 6.127 | 2.976 | 4.319 | 9.640 | 44.189 |
 | lightgbm_actual_distance | 3.877 | 1.862 | 2.946 | 6.870 | 25.157 |
+| lightgbm_usual_rate_code | 6.899 | 3.159 | 4.901 | 11.409 | 48.998 |
 | lightgbm_map_fallback | 6.082 | 2.949 | 4.293 | 8.530 | 44.234 |
 | lightgbm_sample_05 | 6.263 | 3.062 | 4.389 | 11.980 | 44.284 |
 | lightgbm_sample_10 | 6.173 | 2.998 | 4.324 | 10.527 | 44.395 |

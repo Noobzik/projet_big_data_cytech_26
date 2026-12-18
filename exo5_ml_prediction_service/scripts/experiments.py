@@ -50,6 +50,8 @@ TRAININGS = {
     "lightgbm_no_route_estimates": ["--no-route-estimates"],
     "lightgbm_actual_distance": ["--use-actual-distance", "--evaluate-test"],
     "lightgbm_usual_rate_code": ["--usual-rate-code", "--evaluate-test"],
+    "lightgbm_with_tip": ["--with-tip"],
+    "lightgbm_min_pair_1": ["--min-pair-count", "1"],
     "lightgbm_map_fallback": ["--route-fallback", "map"],
     "lightgbm_sample_05": ["--sample-frac", "0.05"],
     "lightgbm_sample_10": ["--sample-frac", "0.1"],
@@ -361,6 +363,31 @@ def rate_rule():
             + md_table(table.drop(columns="same")))
 
 
+def jfk_fare_elsewhere():
+    """Point 19: rides billed at the JFK flat fare that do not touch JFK."""
+    rows = []
+    for text in MONTHS_2024:
+        rides = data.load_month(*data.parse_month(text))
+        rides = rides[rides["payment_type_id"].isin([1, 2]) & (rides["rate_code_id"] == 2)]
+        elsewhere = ~((rides["pickup_location_id"] == JFK_ZONE)
+                      | (rides["dropoff_location_id"] == JFK_ZONE))
+        rows.append(rides.assign(elsewhere=elsewhere)[["elsewhere", "trip_distance",
+                                                       "total_amount", "tip_amount"]])
+    rides = pd.concat(rows, ignore_index=True)
+    rides["price"] = rides["total_amount"] - rides["tip_amount"]
+    table = rides.groupby("elsewhere").agg(rides=("price", "size"),
+                                           median_miles=("trip_distance", "median"),
+                                           median_price=("price", "median"))
+    table.index = table.index.map({True: "neither pickup nor dropoff at JFK",
+                                   False: "pickup or dropoff at JFK"})
+    short = rides[rides["elsewhere"] & (rides["trip_distance"] < 1)]
+    return ("Card and cash rides of 2024 with rate code 2 (JFK flat fare).\n\n"
+            + md_table(table)
+            + f"\n\n- {len(short):,} of the rides away from JFK are shorter than 1 mile, "
+              f"for a median price of ${short['price'].median():.2f}: most likely a wrong rate "
+              "entered by the driver.")
+
+
 # ---------------------------------------------------------------- 15-18. final model
 
 def importance():
@@ -553,6 +580,7 @@ EXPERIMENTS = {
     "passengers": passengers,
     "spread": spread,
     "rate_rule": rate_rule,
+    "jfk_fare_elsewhere": jfk_fare_elsewhere,
     "importance": importance,
     "surcharges": surcharges,
     "precision": precision,

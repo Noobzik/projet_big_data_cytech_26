@@ -103,6 +103,9 @@ def parse_args(argv=None):
     parser.add_argument("--usual-rate-code", action="store_true",
                         help="replace the recorded rate code (known at the end of the ride) by "
                              "the one found from the zones, at training and at prediction")
+    parser.add_argument("--with-tip", action="store_true",
+                        help="predict the total with the tip instead of the price before the tip "
+                             "(comparison only, same rides)")
     parser.add_argument("--no-month", dest="use_month", action="store_false",
                         help="do not use the month as a feature")
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
@@ -159,6 +162,9 @@ def main(argv=None):
 
     print(f"[{name}] loading the trips ...")
     parts = load_parts(args, rules)
+    if args.with_tip:
+        parts = {part: trips.assign(**{config.TARGET: trips["total_amount"]})
+                 for part, trips in parts.items()}
     for part in parts.values():
         validate_training_frame(part)
     print(f"[{name}] " + ", ".join(f"{part}: {len(t):,} trips" for part, t in parts.items()))
@@ -192,6 +198,7 @@ def main(argv=None):
         "route_fallback": args.route_fallback,
         "use_route_estimates": args.use_route_estimates,
         "usual_rate_code": args.usual_rate_code,
+        "with_tip": args.with_tip,
         "seed": args.seed,
         "fit_seconds": fit_seconds,
     }

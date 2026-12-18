@@ -79,6 +79,7 @@ Main options of `train.py` (see `--help`):
 | `--encoding` | `onehot`, `ordinal` or `route` instead of the model's own | the model's own |
 | `--use-actual-distance` | use the real distance (comparison for the report only) | no |
 | `--usual-rate-code` | replace the recorded rate code (known at the end of the ride) by the one found from the zones, at training and at prediction | no |
+| `--with-tip` | predict the total with the tip instead of the price before the tip, on the same rides (comparison only) | no |
 | `--route-fallback` | `pickup_zone` or `map`: first fallback of the rare pairs of zones | `pickup_zone` |
 | `--no-route-estimates` | do not use the estimated distance and duration (comparison only) | no |
 | `--run-name` | name of the run | model + date |
@@ -189,6 +190,7 @@ The hypothesis is only partly true:
 | `lightgbm_map_fallback` | rare routes: distance from the map | 6.08 | 4.29 | **8.53** | 44.2 |
 | `lightgbm_sample_05` | 5% of the rides | 6.26 | 4.39 | 11.98 | 44.3 |
 | `lightgbm_sample_10` | 10% of the rides | 6.17 | 4.32 | 10.53 | 44.4 |
+| `lightgbm_usual_rate_code` | rate code found from the zones, at training and at prediction | 6.90 | 4.90 | 11.41 | 49.0 |
 | `lightgbm_actual_distance` | the real distance (not known when getting in) | **3.88** | 2.95 | 6.87 | 25.2 |
 
 What they show:
@@ -197,7 +199,8 @@ What they show:
 - **Months never seen:** trained from scratch on January to October (without the month), tested on November and December: test RMSE of **6.31** (`baseline_route_linear_time_split`: 9.31). On the same months, the model trained on random rides of the whole year gets 6.02 in November and 6.38 in December, against 6.03 and 6.58 here: the model holds on new months; only December loses 0.2.
 - **January 2025**, a month never seen, with the 2024 model: test RMSE of **5.65** (`baseline_route_linear`: 8.33), against 5.51 on January 2024. The congestion fee started on 5 January 2025 (on average $0.75 on the 65% of rides paying it). The model does not know it, so on these rides it predicts about $0.51 too low.
 - **The estimated distance and duration bring little** (6.13 without them). With the two zones as categories, LightGBM already learns the typical price of each route; the estimates mostly help it share what it learns between routes of similar length.
-- **Knowing the real distance would cut the error by 37%** (3.88). Within a common route, the real distance differs from the median of its route by 0.27 miles typically (about $0.79), which explains 23% of the price differences between rides of the same route. The rest of the gain comes from detours and from rides leaving the city (25.2 instead of 44.2), whose length the zones cannot tell. This is the price of predicting before the ride.
+- **Knowing the real distance would cut the error by 37%** (3.88). Within a common route, the real distance differs from the median of its route by 0.27 miles typically (about $0.79), which explains 23% of the price differences between rides of the same route. The rest of the gain comes from detours and from rides leaving the city (25.2 instead of 44.2), whose length the zones cannot tell. This is the price of predicting before the ride. On the test part (model B): **3.81**, 3.11 without the rides leaving the city.
+- **The recorded rate code carries information** (6.90 when it is replaced by the code found from the zones; test 6.78). It is the code in force at the end of the ride: negotiated prices (code 5) and rides going to Nassau or Westchester (code 4) cannot be told from the zones, so the rare routes (11.41) and the rides leaving the city (49.0) lose the most. `lightgbm_final` keeps the recorded code, as if the customer told it when getting in.
 - **The map fallback improves the rare routes** (8.53 against 9.64) without changing the others. It is not used by `lightgbm_final` yet: adopting it means training the final model again and using the test part once more (group decision).
 - **Sample size:** 6.26 with 5% of the rides, 6.17 with 10%, 6.11 with 20% (6.07 with 40% in the previous version). The rare routes gain the most from more data.
 

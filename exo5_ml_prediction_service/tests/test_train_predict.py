@@ -146,3 +146,12 @@ def test_usual_rate_code_is_applied_at_prediction(trips, request_rows):
     price = predict_script.predict(pipeline, {}, rows)["predicted_price"]
     price_changed = predict_script.predict(pipeline, {}, changed)["predicted_price"]
     assert np.allclose(price, price_changed)
+
+
+def test_with_tip_option_keeps_the_rides_and_predicts_the_total(fake_months):
+    without = _train("--months", "2024-02")
+    with_tip = _train("--months", "2024-02", "--with-tip")
+    assert with_tip["config"]["with_tip"] and not without["config"]["with_tip"]
+    for part in ("train", "validation"):
+        assert (with_tip["metrics"][part]["overall"]["n"]
+                == without["metrics"][part]["overall"]["n"])
