@@ -150,7 +150,7 @@ Random split on 2024, 20% of each month: 4,965,887 training rides, 1,064,121 val
 What to remember:
 
 - **Settings:** 14 combinations compared on the validation part (`results/tuning_lightgbm.csv`), RMSE from 6.11 to 6.23. The choice of model matters much more than its settings.
-- **Sample size:** validation RMSE of 6.17 with 10% of the rides, 6.11 with 20% and 6.07 with 40%. Doubling the sample again only brings 0.04.
+- **Sample size:** validation RMSE of 6.17 with 10% of the rides, 6.11 with 20% and 6.07 with 40% (previous version). Doubling the sample again only brings 0.04.
 - **Where the model is wrong:** rides to zones 264 and 265 are 0.9% of the test rides but 44% of the squared error (RMSE of 42.6). Zone 265 covers everywhere outside the city, from a nearby suburb to a town 100 miles away: the model cannot know how far the ride goes. This also explains most of the error on airport rides (RMSE of 12.3, against 4.7 for the others), while JFK flat fares are predicted well (2.8).
 
 ### Is the average price of a route enough?
@@ -174,14 +174,39 @@ The hypothesis is only partly true:
 - **But it stops improving quickly.** Each detail added (rate code, hour, weekend flag) splits the rides into smaller groups, with fewer rides and noisier averages; adding the month brings nothing more (7.54 on validation).
 - **LightGBM makes 27% less error** when the dropoff zone is known (4.50 against 6.16). An average treats each pair of zones on its own; LightGBM learns that close zones and similar distances have similar prices, so a route with few rides benefits from the others.
 
-### Still to be trained
+### Experiments
 
-Two LightGBM runs have to be redone since the number of passengers was removed from the features. The files in `results/` and the scores below come from the previous version, which still used it; on `lightgbm_final`, removing it changed the RMSE by less than 0.01.
+`scripts/experiments.py` runs every check below and writes its tables to [`results/experiments.md`](results/experiments.md) (one section per experiment; `--list` shows them, `--only <name>` runs one again). Every LightGBM variant uses the settings of `lightgbm_final` and changes one thing. They are compared on the same validation rides. Common routes have at least 20 training rides; rare routes have fewer and stay inside the city.
 
-| Run | Purpose | Score of the previous version |
-|---|---|---|
-| `lightgbm_no_month` | what the month brings | validation RMSE of 6.16, against 6.11 with the month |
-| `lightgbm_time_split` | months never seen: trained on January to October, tested on November and December | test RMSE of 6.31 (`baseline_route_linear_time_split`: 9.31) |
+| Run | What changes | Validation RMSE | Common routes (97.1%) | Rare routes (1.9%) | Leaving the city (0.9%) |
+|---|---|---|---|---|---|
+| `lightgbm_final` | | 6.11 | 4.29 | 9.64 | 44.2 |
+| `lightgbm_no_month` | no month variable | 6.16 | 4.37 | 9.66 | 44.2 |
+| `lightgbm_no_route_estimates` | no estimated distance and duration | 6.13 | 4.32 | 9.64 | 44.2 |
+| `lightgbm_map_fallback` | rare routes: distance from the map | 6.08 | 4.29 | **8.53** | 44.2 |
+| `lightgbm_sample_05` | 5% of the rides | 6.26 | 4.39 | 11.98 | 44.3 |
+| `lightgbm_sample_10` | 10% of the rides | 6.17 | 4.32 | 10.53 | 44.4 |
+| `lightgbm_actual_distance` | the real distance (not known when getting in) | **3.88** | 2.95 | 6.87 | 25.2 |
+
+What they show:
+
+- **The month helps a little** (6.16 without it, 6.11 with it). The monthly pattern is real and repeats: on the raw TLC files, the average fare of a 2-mile ride, month by month, has a correlation of 0.97 between 2023 and 2024, and its median duration 0.98.
+- **Months never seen:** trained from scratch on January to October (without the month), tested on November and December: test RMSE of **6.31** (`baseline_route_linear_time_split`: 9.31). On the same months, the model trained on random rides of the whole year gets 6.02 in November and 6.38 in December, against 6.03 and 6.58 here: the model holds on new months; only December loses 0.2.
+- **January 2025**, a month never seen, with the 2024 model: test RMSE of **5.65** (`baseline_route_linear`: 8.33), against 5.51 on January 2024. The congestion fee started on 5 January 2025 (on average $0.75 on the 65% of rides paying it). The model does not know it, so on these rides it predicts about $0.51 too low.
+- **The estimated distance and duration bring little** (6.13 without them). With the two zones as categories, LightGBM already learns the typical price of each route; the estimates mostly help it share what it learns between routes of similar length.
+- **Knowing the real distance would cut the error by 37%** (3.88). Within a common route, the real distance differs from the median of its route by 0.27 miles typically (about $0.79), which explains 23% of the price differences between rides of the same route. The rest of the gain comes from detours and from rides leaving the city (25.2 instead of 44.2), whose length the zones cannot tell. This is the price of predicting before the ride.
+- **The map fallback improves the rare routes** (8.53 against 9.64) without changing the others. It is not used by `lightgbm_final` yet: adopting it means training the final model again and using the test part once more (group decision).
+- **Sample size:** 6.26 with 5% of the rides, 6.17 with 10%, 6.11 with 20% (6.07 with 40% in the previous version). The rare routes gain the most from more data.
+
+Other checks (all in `results/experiments.md`):
+
+- **The 2024 rates did not change:** each month, the JFK flat fare is $70 (99.9% of JFK rate rides), the MTA tax $0.50, the improvement surcharge $1, the congestion surcharge $2.50, the airport fee $1.75 and the usual toll $6.94.
+- **The number of passengers does not change the price:** from Upper East Side South to North, $13.58 with 1 passenger, $13.79 with 4.
+- **The rate code found from the zones** (used by the web page) is the real one for 97% of JFK–Manhattan rides, 84% of rides to Newark, 98% of the other rides inside the city, but only 49% of rides leaving the city.
+- **The model learns the time surcharges:** for the same ride, a Wednesday costs $1.70 more than a Sunday during the day, and $3.30 more from 4 PM to 8 PM (the $2.50 surcharge plus traffic).
+- **What the model relies on** (share of LightGBM's gain): estimated distance 77%, rate code 9%, dropoff zone 7%, pickup zone 4%, estimated duration 3%, the time variables less than 1% together.
+- **Precision on the test part:** 51% of the predictions within $2 of the real price, 86% within $5, 97% within $10.
+- **Spotting overpriced rides:** 2% of the validation rides paid more than $10 above the prediction. The largest gaps are mostly long detours (38 miles from Midtown to Midtown), so the model points to rides worth checking, not to proven fraud.
 
 ### Commands of the LightGBM runs
 
@@ -195,14 +220,14 @@ uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --para
 
 ### Limits
 
-- **Rare routes are poorly priced.** The model does not know where the zones are: it learns the distance of each route from past rides. Only 9% of the possible pairs of zones have the 20 training rides needed. For the others, it uses the typical distance of the rides leaving the pickup zone, which can be very wrong: from Bayside to College Point, it assumes 8.8 miles when the zones are 3.7 miles apart in a straight line, and the price is too high. These routes are only 1.8% of the rides inside the city, so they barely change the overall score, but their RMSE is 11.9, against 4.5 for the known routes (validation rides of October 2024). A customer choosing zones at random would often meet this case, so the web page replaces the price with a red box. Possible improvement: estimate the distance of these routes from the map.
+- **Rare routes are poorly priced.** The model does not know where the zones are: it learns the distance of each route from past rides. Only 9% of the possible pairs of zones have the 20 training rides needed. For the others, it uses the typical distance of the rides leaving the pickup zone, which can be very wrong: from Bayside to College Point, it assumes 8.8 miles when the zones are 3.7 miles apart in a straight line, and the price is too high. These routes are only 1.8% of the rides inside the city, so they barely change the overall score, but their RMSE is 11.9, against 4.5 for the known routes (validation rides of October 2024). A customer choosing zones at random would often meet this case, so the web page replaces the price with a red box. Estimating the distance of these routes from the map (`--route-fallback map`) brings their RMSE from 9.64 to 8.53 (see Experiments); it is not used by the final model yet.
 - The settings were chosen with validation rides from the whole year, including November and December: the check over time is not fully independent. They were also chosen before the number of passengers was removed.
 - The test part was used twice: before and after removing the number of passengers. That choice was made on the taxi rates and the validation part, not on the test score.
-- The model is valid for the 2024 rates: the congestion fee (`cbd_congestion_fee`), in force since January 2025, is not included.
+- The model is valid for the 2024 rates: the congestion fee (`cbd_congestion_fee`), in force since January 2025, is not included. On January 2025, the model still gets an RMSE of 5.65, but predicts about $0.51 too low on the rides paying the fee.
 
 ## Status
 
-- Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, web page, unit tests, flake8
-- In progress: new training of `lightgbm_no_month` and `lightgbm_time_split`
+- Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, experiments (`scripts/experiments.py`), test on January 2025, web page, unit tests, flake8
+- To decide: whether the final model uses the map fallback for rare routes
 - To do: results and justification of the target in the report (`docs/`)
 
