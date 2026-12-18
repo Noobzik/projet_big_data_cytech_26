@@ -14,6 +14,8 @@ plus the rows set aside, or the read fails.
 Every eligible trip falls in one group. The three categories are internal,
 inbound, and outbound trips. A trip outside them is refused for its zones,
 under the first reason of ``REFUSALS`` that applies, and stays eligible.
+``zone_state`` and ``zone_group`` hold this rule, and inference applies the
+same functions to a request.
 """
 
 from dataclasses import dataclass, fields, replace
@@ -33,6 +35,9 @@ UNUSABLE_PICKUP = ("ambiguous_local_time:tpep_pickup_datetime",
 UNMATCHED = "unrecognized_zone:{field}"
 UNKNOWN_ZONE = 264
 OUTSIDE_NYC = 265
+# Keys of the TLC zone lookup. 1 through 263 are geographic zones, 264 is
+# Unknown, and 265 is Outside of NYC.
+ZONE_KEYS = range(1, OUTSIDE_NYC + 1)
 CATEGORIES = ("internal", "inbound", "outbound")
 DIRECTIONS = ("inbound", "outbound")
 REFUSALS = ("missing_zone_key", "unmatched_zone_key", "zone_264",
@@ -333,6 +338,73 @@ def summary(reads, trips):
     return found
 
 
+def zone_state(values, missing, unmatched):
+    """Describe one end of each trip by the state of its zone key.
+
+    Parameters
+    ----------
+    values : numpy.ndarray of int64
+        Zone keys. A missing or unmatched key may hold any value.
+    missing : numpy.ndarray of bool
+        Whether the key is missing.
+    unmatched : numpy.ndarray of bool
+        Whether a supplied key matches no zone of the lookup.
+
+    Returns
+    -------
+    dict of str to numpy.ndarray of bool
+        ``missing``, ``unmatched``, ``identified`` for a geographic zone,
+        ``outside`` for 265, and ``unknown`` for 264. A missing or
+        unmatched key is never identified, outside, or unknown.
+    """
+    known = ~missing & ~unmatched
+    return {
+        "missing": missing,
+        "unmatched": unmatched,
+        "identified": known & (values != UNKNOWN_ZONE)
+        & (values != OUTSIDE_NYC),
+        "outside": known & (values == OUTSIDE_NYC),
+        "unknown": known & (values == UNKNOWN_ZONE),
+    }
+
+
+def zone_group(origin, destination):
+    """Return the group of each trip from the states of its two ends.
+
+    The categories come first. A trip outside them takes the first reason
+    of ``REFUSALS`` that applies.
+
+    Parameters
+    ----------
+    origin, destination : dict of str to numpy.ndarray of bool
+        States of the pickup and destination zones, as ``zone_state``
+        returns them.
+
+    Returns
+    -------
+    numpy.ndarray of int64
+        Index in ``GROUPS`` of the category or of the refusal reason.
+
+    Raises
+    ------
+    ValueError
+        If a trip falls in no group.
+    """
+    conditions = [
+        origin["identified"] & destination["identified"],
+        origin["outside"] & destination["identified"],
+        origin["identified"] & destination["outside"],
+        origin["missing"] | destination["missing"],
+        origin["unmatched"] | destination["unmatched"],
+        origin["unknown"] | destination["unknown"],
+        origin["outside"] & destination["outside"],
+    ]
+    group = np.select(conditions, range(len(GROUPS)), -1)
+    if (group < 0).any():
+        raise ValueError("a trip falls in no group")
+    return group.astype(np.int64)
+
+
 def _numpy(array, fill=None):
     if fill is not None:
         array = pc.fill_null(array, fill)
@@ -349,36 +421,17 @@ def _flagged(flags, flag, rows):
 
 def _zones(table, flags, field):
     keys = table.column(field).combine_chunks()
-    missing = _numpy(keys.is_null())
-    unmatched = _flagged(flags, UNMATCHED.format(field=field), len(keys))
     values = _numpy(pc.cast(keys, pa.int64()), -1)
-    known = ~missing & ~unmatched
-    return {
-        "values": values,
-        "missing": missing,
-        "unmatched": unmatched,
-        "identified": known & (values != UNKNOWN_ZONE)
-        & (values != OUTSIDE_NYC),
-        "outside": known & (values == OUTSIDE_NYC),
-        "unknown": known & (values == UNKNOWN_ZONE),
-    }
+    # In the cleaned rows, the flag of the contract marks an unmatched key.
+    unmatched = _flagged(flags, UNMATCHED.format(field=field), len(keys))
+    return {"values": values,
+            **zone_state(values, _numpy(keys.is_null()), unmatched)}
 
 
 def _columns(table, pickup, flags, amount):
     origin = _zones(table, flags, "PULocationID")
     destination = _zones(table, flags, "DOLocationID")
-    conditions = [
-        origin["identified"] & destination["identified"],
-        origin["outside"] & destination["identified"],
-        origin["identified"] & destination["outside"],
-        origin["missing"] | destination["missing"],
-        origin["unmatched"] | destination["unmatched"],
-        origin["unknown"] | destination["unknown"],
-        origin["outside"] & destination["outside"],
-    ]
-    group = np.select(conditions, range(len(GROUPS)), -1)
-    if (group < 0).any():
-        raise ValueError("a trip falls in no group")
+    group = zone_group(origin, destination)
     days = pc.cast(pc.cast(pickup, pa.date32()), pa.int32())
     passengers = pc.cast(table.column("passenger_count").combine_chunks(),
                          pa.float64())
@@ -390,5 +443,5 @@ def _columns(table, pickup, flags, amount):
         "date": _numpy(pc.cast(days, pa.int64()), 0),
         "passengers": _numpy(passengers, np.nan),
         "total": amount,
-        "group": group.astype(np.int64),
+        "group": group,
     }
