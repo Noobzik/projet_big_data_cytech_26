@@ -24,6 +24,7 @@ from src.models import (
     train_model,
     train_multi_task_model,
     train_model_with_distance,
+    train_model_lightgbm,
     MODEL_REGISTRY,
 )
 from src.evaluation import compute_metrics, save_results
@@ -293,6 +294,21 @@ class TestModels:
             feat_train, y_train, feat_val, y_val
         )
         assert 'rmse' in metrics
+
+
+    def test_train_model_lightgbm(self):
+        """LightGBM trains on standard features."""
+        df = _generate_synthetic_df(100)
+        feat, targets, _ = prepare_features(df, fit=True)
+        feat_train = feat.iloc[:80]
+        feat_val = feat.iloc[80:]
+        y_train = targets['total_amount'].iloc[:80]
+        y_val = targets['total_amount'].iloc[80:]
+
+        model, metrics = train_model_lightgbm(feat_train, y_train, feat_val, y_val)
+        assert 'rmse' in metrics
+        assert 'mae' in metrics
+        assert 'r2' in metrics
 
     def test_save_and_load_artifact(self, tmp_path):
         """save_artifact and load_artifact round-trip."""

@@ -12,6 +12,7 @@ dependencies = [
     "scikit-learn>=1.5",
     "joblib>=1.4",
     "streamlit>=1.36",        # optional demo front-end
+    "lightgbm>=4.0",          # Gradient Boosting for fare prediction"
     "sqlalchemy>=2.0",        # database access (PostgreSQL)
     "psycopg2-binary>=2.9",   # PostgreSQL driver
 ]

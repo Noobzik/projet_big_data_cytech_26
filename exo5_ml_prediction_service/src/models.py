@@ -10,6 +10,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
+import lightgbm as lgb
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
@@ -17,6 +18,19 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 # Model registry - name -> constructor
 MODEL_REGISTRY: Dict[str, Any] = {
     'linear': lambda: LinearRegression(),
+    'lightgbm': lambda: lgb.LGBMRegressor(
+        n_estimators=200,
+        max_depth=10,
+        learning_rate=0.05,
+        min_child_samples=20,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        reg_alpha=0.1,
+        reg_lambda=0.1,
+        random_state=42,
+        n_jobs=-1,
+        verbose=-1,
+    ),
     'random_forest': lambda: RandomForestRegressor(
         n_estimators=100,
         max_depth=None,
@@ -159,6 +173,56 @@ def train_model_with_distance(
     print(f'  rf_with_distance: RMSE={metrics["rmse"]:.2f}, MAE={metrics["mae"]:.2f}, R2={metrics["r2"]:.4f}')
     return model, metrics
 
+
+
+def train_model_lightgbm(
+    features_train: pd.DataFrame,
+    target_train: pd.Series,
+    features_val: pd.DataFrame,
+    target_val: pd.Series,
+) -> Tuple[Any, Dict[str, float]]:
+    """Train a LightGBM model.
+
+    Parameters
+    ----------
+    features_train : pd.DataFrame
+        Training features.
+    target_train : pd.Series
+        Training target (total_amount).
+    features_val : pd.DataFrame
+        Validation features.
+    target_val : pd.Series
+        Validation target (total_amount).
+
+    Returns
+    -------
+    model : fitted LightGBM LGBMRegressor
+    metrics : dict with rmse, mae, r2 on validation set
+    """
+    model = lgb.LGBMRegressor(
+        n_estimators=200,
+        max_depth=10,
+        learning_rate=0.05,
+        min_child_samples=20,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        reg_alpha=0.1,
+        reg_lambda=0.1,
+        random_state=42,
+        n_jobs=-1,
+        verbose=-1,
+    )
+    model.fit(features_train, target_train)
+
+    preds = model.predict(features_val)
+    metrics = {
+        'rmse': float(np.sqrt(mean_squared_error(target_val, preds))),
+        'mae': float(mean_absolute_error(target_val, preds)),
+        'r2': float(r2_score(target_val, preds)),
+    }
+
+    print(f'  lightgbm: RMSE={metrics["rmse"]:.2f}, MAE={metrics["mae"]:.2f}, R2={metrics["r2"]:.4f}')
+    return model, metrics
 
 def save_artifact(obj: Any, path: str) -> None:
     """Save a model or preprocessing artifact with joblib."""

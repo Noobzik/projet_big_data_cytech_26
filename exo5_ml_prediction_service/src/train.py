@@ -5,7 +5,7 @@ evaluation, and artifact saving.
 
 Usage:
     python -m src.train --models linear,random_forest,multi_task
-    python -m src.train --models random_forest_with_distance --include-distance
+    python -m src.train --models random_forest_with_distance
 """
 
 import argparse
@@ -25,8 +25,10 @@ from src.models import (
     train_model,
     train_multi_task_model,
     train_model_with_distance,
+    train_model_lightgbm,
     save_artifact,
 )
+from src.tuning import tune_model
 from src.evaluation import compute_metrics, save_results
 
 
@@ -35,6 +37,7 @@ AVAILABLE_MODELS = {
     'random_forest',
     'multi_task',
     'random_forest_with_distance',
+    'lightgbm',
 }
 
 
@@ -99,8 +102,8 @@ def run_training(args):
     y_test_total = test_df[TARGET_COLUMN]
     y_test_distance = test_df.get('trip_distance', None)
 
-    # 4. Train classical models
-    print('[4/7] Training models...')
+    # 4. Train classical models with hyperparameter tuning
+    print('[4/7] Training models (with tuning)...')
     all_metrics = {}
 
     if 'linear' in selected_models:
@@ -110,14 +113,24 @@ def run_training(args):
         save_artifact(model, 'models/linear.joblib')
 
     if 'random_forest' in selected_models:
-        print('  Training random_forest...')
-        model, metrics = train_model('random_forest', feat_train, y_train_total, feat_val, y_val_total)
+        print('  Tuning random_forest...')
+        model, metrics = tune_model(
+            'random_forest', feat_train, y_train_total, feat_val, y_val_total
+        )
         all_metrics['random_forest'] = metrics
         save_artifact(model, 'models/random_forest.joblib')
 
+    if 'lightgbm' in selected_models:
+        print('  Training lightgbm...')
+        model, metrics = train_model_lightgbm(feat_train, y_train_total, feat_val, y_val_total)
+        all_metrics['lightgbm'] = metrics
+        save_artifact(model, 'models/lightgbm.joblib')
+
     if 'random_forest_with_distance' in selected_models:
-        print('  Training random_forest_with_distance...')
-        model, metrics = train_model_with_distance(feat_train, y_train_total, feat_val, y_val_total)
+        print('  Tuning random_forest_with_distance...')
+        model, metrics = tune_model(
+            'random_forest_with_distance', feat_train, y_train_total, feat_val, y_val_total
+        )
         all_metrics['random_forest_with_distance'] = metrics
         save_artifact(model, 'models/random_forest_with_distance.joblib')
 
@@ -187,9 +200,7 @@ def main():
     parser.add_argument('--output-results', default='data/results.json',
                         help='Path to save results JSON')
     parser.add_argument('--models', default='linear,random_forest,multi_task',
-                        help=f'Comma-separated list of models to train: {AVAILABLE_MODELS}')
-    parser.add_argument('--include-distance', action='store_true',
-                        help='Include trip_distance as a feature for random_forest_with_distance')
+                        help=f'Comma-separated model list: {AVAILABLE_MODELS}')
     args = parser.parse_args()
     run_training(args)
 

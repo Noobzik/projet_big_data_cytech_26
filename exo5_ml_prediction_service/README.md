@@ -28,6 +28,7 @@ Train specific models:
     uv run python -m src.train --models random_forest
     uv run python -m src.train --models multi_task
     uv run python -m src.train --models random_forest_with_distance
+    uv run python -m src.train --models lightgbm
 
 Train multiple models at once:
 
@@ -46,9 +47,10 @@ Syntax verification (small sample):
 | Model | Features | Notes |
 |-------|----------|-------|
 | linear | 8 standard features | Baseline |
-| random_forest | 8 standard features | Current best ~13.39 RMSE |
+| random_forest | 8 standard features | Tuned RF with grid search |
 | random_forest_with_distance | 8 features + trip_distance | Uses distance as input |
 | multi_task | 8 standard features -> 2 outputs | Predicts fare & distance |
+| lightgbm | 8 standard features | Gradient Boosting (faster, better) |
 
 ### CLI Arguments
 
