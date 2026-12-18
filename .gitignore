@@ -25,8 +25,5 @@ __marimo__/
 # Monthly trip files staged locally by exercise 1.
 /data/raw/
 
-# Model artifacts saved by the training of exercise 5.
-/exo5_ml_prediction_service/models/
-
 # Local credentials copied from .env.example.
 /.env
