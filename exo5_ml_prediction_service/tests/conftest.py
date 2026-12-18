@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.fs as pafs
 import pyarrow.parquet as pq
 
 import cleaned_months
@@ -108,6 +109,34 @@ def generated(month, rows, seed):
          None if i % 97 == 0 else int(origin[i]), int(destination[i]),
          None if unknown[i] else int(count[i]), f"{fare[i]:.2f}", [])
         for i in range(rows)])
+
+
+def three_months(root):
+    """Publish three generated months with pickups outside their file.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Directory that receives the bucket.
+
+    Returns
+    -------
+    pyarrow.fs.SubTreeFileSystem
+        Filesystem rooted at ``root``.
+    """
+    may, june, july = datasets.MONTHS
+    late = table(
+        (datetime(2026, 7, 2, 8, 0), 3, 4, 2, "17.00", []),
+        (datetime(2026, 7, 1, 0, 5), 1, 2, 1, "11.00", []),
+        (datetime(2026, 6, 30, 23, 50), 2, 3, 1, "13.00", []),
+        (datetime(2026, 8, 1, 0, 0), 2, 3, 1, "13.00", []),
+        (None, 2, 3, 1, "13.00", []),
+    )
+    extra = {may: late.slice(0, 1), june: late.slice(1, 1),
+             july: late.slice(2)}
+    for index, month in enumerate(datasets.MONTHS):
+        publish(root, month, [generated(month, 1500, index), extra[month]])
+    return pafs.SubTreeFileSystem(str(root), pafs.LocalFileSystem())
 
 
 def trips(*rows):
