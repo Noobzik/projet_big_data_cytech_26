@@ -28,6 +28,7 @@ from src.models import (
     MODEL_REGISTRY,
 )
 from src.evaluation import compute_metrics, save_results
+from src.predict import validate_input, predict, INFERENCE_COLUMNS
 
 
 # =============================================================================
@@ -358,3 +359,70 @@ class TestEvaluation:
         with open(path) as f:
             loaded = json.load(f)
         assert loaded == results
+
+
+
+# =============================================================================
+# Tests: predict (inference)
+# =============================================================================
+
+class TestPredict:
+    """Tests for the predict (inference) module."""
+
+    def test_validate_input_missing_column_raises(self):
+        """Validate raises ValueError when required columns are missing."""
+        df = _generate_synthetic_df()
+        df = df.drop(columns=['VendorID'])
+        with pytest.raises(ValueError, match='Missing required columns'):
+            validate_input(df)
+
+    def test_validate_input_empty_raises(self):
+        """Validate raises ValueError on empty DataFrame."""
+        with pytest.raises(ValueError, match='empty'):
+            validate_input(pd.DataFrame())
+
+    def test_validate_input_forbidden_column_raises(self):
+        """Validate rejects inputs with total_amount or trip_distance."""
+        df = _generate_synthetic_df()
+        df['total_amount'] = df['total_amount']  # explicitly add
+        with pytest.raises(ValueError, match='Forbidden'):
+            validate_input(df)
+
+    def test_validate_input_valid(self):
+        """Validate accepts a clean input DataFrame."""
+        df = _generate_synthetic_df()
+        # Remove forbidden columns for a clean input
+        df = df[[c for c in INFERENCE_COLUMNS if c in df.columns]]
+        result = validate_input(df)
+        assert result.equals(df)
+
+    def test_predict_runs_on_synthetic(self, tmp_path):
+        """predict completes and saves CSV with predictions."""
+        df = _generate_synthetic_df(50)
+        df = df[[c for c in INFERENCE_COLUMNS if c in df.columns]]
+        output = str(tmp_path / 'test_pred.csv')
+
+        results = predict(
+            df,
+            model_path='models/lightgbm.joblib',
+            preprocessing_path='models/preprocessing.joblib',
+            output_path=output,
+        )
+        assert 'predicted_amount' in results.columns
+        assert len(results) == 50
+        # All predictions should be finite numbers
+        assert results['predicted_amount'].notna().all()
+        assert np.isfinite(results['predicted_amount']).all()
+
+    def test_predict_all_finite_predictions(self):
+        """Predictions must be finite (no NaN/Inf)."""
+        df = _generate_synthetic_df(20)
+        df = df[[c for c in INFERENCE_COLUMNS if c in df.columns]]
+        results = predict(
+            df,
+            model_path='models/lightgbm.joblib',
+            preprocessing_path='models/preprocessing.joblib',
+            output_path='/tmp/test_finite.csv',
+        )
+        assert results['predicted_amount'].notna().all()
+        assert np.isfinite(results['predicted_amount']).all()

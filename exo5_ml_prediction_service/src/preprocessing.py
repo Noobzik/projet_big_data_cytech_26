@@ -4,14 +4,10 @@ from __future__ import annotations
 
 from typing import Dict, Optional, Tuple
 
-import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 
-from src.data_loader import REQUIRED_COLUMNS
 
-
-# The actual input features used by the models (after preprocessing)
 FEATURE_COLUMNS = [
     'VendorID',
     'tpep_pickup_datetime_hour',
@@ -54,7 +50,7 @@ def extract_datetime_features(df: pd.DataFrame) -> pd.DataFrame:
     dt = pd.to_datetime(result['tpep_pickup_datetime'], utc=True)
 
     result['tpep_pickup_datetime_hour'] = dt.dt.hour
-    result['tpep_pickup_datetime_weekday'] = dt.dt.day_of_week  # 0=Mon, 6=Sun
+    result['tpep_pickup_datetime_weekday'] = dt.dt.day_of_week
     result['tpep_pickup_datetime_month'] = dt.dt.month
 
     return result
@@ -83,7 +79,7 @@ def prepare_features(
         Validated DataFrame from data_loader.
     fit : bool
         If True, create and fit imputers on this data. If False, use
-        the imputers provided in fitted_imputers.
+        the imputers provided in ``fitted_imputers``.
     fitted_imputers : dict, optional
         Dictionary with keys 'passenger' and 'airport' containing already
         fitted SimpleImputer instances.  Required when fit=False.
@@ -133,8 +129,10 @@ def prepare_features(
     else:
         features = df[FEATURE_COLUMNS].copy()
 
-    # Targets
-    targets = {'total_amount': df[TARGET_COLUMN]}
+    # Targets (optional for inference when total_amount is unknown)
+    targets = {}
+    if TARGET_COLUMN in df.columns:
+        targets['total_amount'] = df[TARGET_COLUMN]
     if DISTANCE_COLUMN in df.columns:
         targets['trip_distance'] = df[DISTANCE_COLUMN]
 

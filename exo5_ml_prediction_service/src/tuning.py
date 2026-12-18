@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 import numpy as np
 import pandas as pd
@@ -79,7 +79,7 @@ def tune_random_forest(
     best_model : fitted RandomForestRegressor
     best_params : dict of hyperparameters
     """
-    best_rmse = float("inf")
+    best_rmse = float('inf')
     best_model = None
     best_params = None
 
@@ -89,15 +89,15 @@ def tune_random_forest(
         preds = model.predict(features_val)
         rmse = np.sqrt(mean_squared_error(target_val, preds))
 
-        print(f"  Grid {i+1}/{len(RF_GRID)}: depth={params['max_depth']}, "
-              f"n_est={params['n_estimators']} -> RMSE={rmse:.4f}")
+        print(f'  Grid {i+1}/{len(RF_GRID)}: depth={params["max_depth"]}, '
+              f'n_est={params["n_estimators"]} -> RMSE={rmse:.4f}')
 
         if rmse < best_rmse:
             best_rmse = rmse
             best_model = model
             best_params = params
 
-    print(f"  Best: RMSE={best_rmse:.4f}, params={best_params}")
+    print(f'  Best: RMSE={best_rmse:.4f}, params={best_params}')
     return best_model, best_params
 
 
@@ -129,29 +129,34 @@ def tune_model(
     model : fitted estimator
     metrics : dict with rmse, mae, r2
     """
-    if model_name == "random_forest":
+    if model_name == 'random_forest':
         model, best_params = tune_random_forest(
             features_train, target_train, features_val, target_val
         )
         # Save best params as attribute for reproducibility
         model.best_params = best_params
-    elif model_name == "linear":
+    elif model_name == 'linear':
         model = LinearRegression(**LINEAR_PARAMS)
         model.fit(features_train, target_train)
-    elif model_name == "random_forest_with_distance":
+    elif model_name == 'random_forest_with_distance':
         model, best_params = tune_random_forest(
             features_train, target_train, features_val, target_val
         )
         model.best_params = best_params
     else:
-        raise ValueError(f"Unknown model for tuning: {model_name}")
+        raise ValueError(f'Unknown model for tuning: {model_name}')
 
     preds = model.predict(features_val)
+    ss_res = float(((target_val - preds) ** 2).sum())
+    ss_tot = float(((target_val - target_val.mean()) ** 2).sum())
+    r2 = float(1 - ss_res / ss_tot) if ss_tot else 0.0
+
     metrics = {
-        "rmse": float(np.sqrt(mean_squared_error(target_val, preds))),
-        "mae": float((target_val - preds).abs().mean()),
-        "r2": float(1 - ((target_val - preds) ** 2).sum() / ((target_val - target_val.mean()) ** 2).sum()),
+        'rmse': float(np.sqrt(mean_squared_error(target_val, preds))),
+        'mae': float((target_val - preds).abs().mean()),
+        'r2': r2,
     }
 
-    print(f"  {model_name}: RMSE={metrics['rmse']:.2f}, MAE={metrics['mae']:.2f}, R2={metrics['r2']:.4f}")
+    print(f'  {model_name}: RMSE={metrics["rmse"]:.2f}, MAE={metrics["mae"]:.2f}')
+    print(f'  R2={metrics["r2"]:.4f}')
     return model, metrics

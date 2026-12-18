@@ -9,22 +9,16 @@ Usage:
 """
 
 import argparse
-import sys
-from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-
-# Ensure src is importable
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.data_loader import load_data, validate
 from src.preprocessing import prepare_features, create_chronological_split, TARGET_COLUMN
 from src.models import (
     train_model,
     train_multi_task_model,
-    train_model_with_distance,
     train_model_lightgbm,
     save_artifact,
 )

@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 
 import pandas as pd
-import s3fs
 
 
 # Required columns for the ML pipeline
@@ -59,7 +58,7 @@ def load_data(
     elif Path(source).is_file():
         return _load_from_file(source)
     else:
-        raise FileNotFoundError(f"No RustFS bucket or local file at: {source}")
+        raise FileNotFoundError(f'No RustFS bucket or local file at: {source}')
 
 
 def _load_from_rustfs(bucket: str, path_prefix: str) -> pd.DataFrame:
@@ -81,26 +80,19 @@ def _load_from_rustfs(bucket: str, path_prefix: str) -> pd.DataFrame:
     s3_secret_key = os.getenv('S3_SECRET_KEY', 'rustfsadmin')
     clean_path = f's3://{bucket}/{path_prefix}'
 
-    s3 = s3fs.S3FileSystem(
-        key=s3_access_key,
-        secret=s3_secret_key,
-        endpoint_url=s3_endpoint,
-        anon=False,
+    return pd.read_parquet(
+        clean_path,
+        storage_options={
+            'key': s3_access_key,
+            'secret': s3_secret_key,
+            'endpoint_url': s3_endpoint,
+        },
     )
-
-    df = pd.read_parquet(clean_path, storage_options={
-        'key': s3_access_key,
-        'secret': s3_secret_key,
-        'endpoint_url': s3_endpoint,
-    })
-
-    return df
 
 
 def _load_from_file(path: str) -> pd.DataFrame:
     """Load a local parquet file."""
-    df = pd.read_parquet(path)
-    return df
+    return pd.read_parquet(path)
 
 
 def validate(data: pd.DataFrame) -> pd.DataFrame:
