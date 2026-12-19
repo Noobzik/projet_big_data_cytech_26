@@ -14,9 +14,10 @@ M6.3 takes from it the inputs of the frozen model and the requests that receive 
 
 The service is `exo5_ml_prediction_service`. It reads the cleaned Parquet in RustFS through
 [interface I9](architecture.md#interfaces) and never reads the warehouse
-([D5](architecture.md#decisions)). Training saves the model in `exo5_ml_prediction_service/models/`,
-and the inference script loads it from there ([I10](architecture.md#interfaces),
-[D9](architecture.md#decisions)). [Exercise 5](instructions/instructions.pdf#page=3) of the
+([D5](architecture.md#decisions)). The repository versions the model that training saved in
+`exo5_ml_prediction_service/models/`, and the inference script loads it from there
+([I10](architecture.md#interfaces), [D9](architecture.md#decisions)).
+[Exercise 5](instructions/instructions.pdf#page=3) of the
 assignment asks for the price paid as the target, an RMSE below 10, and training and inference as
 Python scripts. The [published row](cleaned-data-contract.md#published-row) of the contract
 defines every field named below.

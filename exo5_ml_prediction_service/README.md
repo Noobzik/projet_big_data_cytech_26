@@ -86,7 +86,7 @@ of the served trips of each candidate in June and of the frozen model in July.
 and the path of the report. An undefined July score is printed `n/a`.
 
 Without `--save-model`, the script saves no model. With it, the script also
-saves the model that the July test fitted and scored, at `models/fare-v1.zip`
+saves the model that the July test fitted and scored, at `build/fare-v1.zip`
 or at the path given after the option. It fits no second model. When
 `--report` and `--save-model` name the same file, through equal paths or a
 symbolic or hard link, the script exits with status 2 before it reads any data.
@@ -98,7 +98,8 @@ prints a fourth line with the path of the artifact. A run that stops before the
 save leaves an earlier artifact as it was. A publication that fails ends the
 script with exit status 1 after the report is written, and it also leaves an
 earlier artifact as it was. The repository versions the artifact at
-`models/fare-v1.zip`, and this command replaces it.
+`models/fare-v1.zip`, which a run replaces only when given that path, as in
+`--save-model models/fare-v1.zip`.
 
 On 17 December 2026, a run took 86 seconds, with a maximum resident set size of
 4.02 GB, and a second run gave the same report apart from `runDate` and
@@ -167,8 +168,10 @@ changed together, is not detected.
 
 Inference needs only the saved model, which the repository versions at
 `models/fare-v1.zip`, so a clone runs `predict.py` without RustFS or a
-training run. `uv run --locked python train.py --save-model` regenerates it
-from RustFS and the three certified months. Run from this directory:
+training run. `uv run --locked python train.py --save-model models/fare-v1.zip`
+regenerates it from RustFS and the three certified months. A run with
+`--save-model` alone writes `build/fare-v1.zip`, which
+`predict.py --model build/fare-v1.zip` loads. Run from this directory:
 
 ```bash
 uv run --locked python predict.py --input examples/internal.json
@@ -281,7 +284,9 @@ On 18 December 2026, the saved model, loaded in a new process without a
 connection, gave the same 3,487,800 July estimates as the model in memory. The
 request rules, applied to a request built from each of the 3,515,364 eligible
 July trips, served 3,487,800 and refused 27,564, as the
-[model evaluation](../docs/model-evaluation.md#july-test) records.
+[model evaluation](../docs/model-evaluation.md#july-test) records. The last
+test of `tests/test_live.py` repeats this check on the versioned model and
+requires the July scores of its manifest.
 
 ## Tests
 
@@ -294,11 +299,11 @@ The tests use local files only, except those of `tests/test_live.py`.
 | `tests/test_datasets.py` | Month assignment by local pickup date, rows set aside, the wall-clock hour, weekday, and date, each exclusion, the unknown passenger count, zone categories and the first refusal reason, reconciliation, the six columns read, and a receipt that changes during a read |
 | `tests/test_candidates.py` | Features of each version, the fixed preference order and seeds, inputs outside the features never read, the unknown passenger count, an empty estimate for no trip, repeatable fits, cross-fitted target encoding, the back-off of the zone-pair mean, and the baselines |
 | `tests/test_evaluation.py` | Metrics, the larger errors with and without trips, coverage, the criteria of each June step at their boundaries, a Step 1 group without trips, an enabled direction without trips, the selection rules, the freeze with its receipts, the value of the destination, and the inputs of the July test |
-| `tests/test_train.py` | The order of the reads around the freeze, the refit before the July read, the July pickups of the three partitions among the scored trips, a strict JSON report, the May baselines, the summary with an undefined score, a May or June month republished before the July test, May trips that change before it, the saved model, which is the instance that July scored, with a manifest that matches the report and no extra fit, a stopped July test that saves nothing and keeps an earlier artifact, a report and a model that name the same file, refused before any read or once the report exists, a failed publication that keeps the report and an earlier artifact, and the help without a time zone database |
+| `tests/test_train.py` | The order of the reads around the freeze, the refit before the July read, the July pickups of the three partitions among the scored trips, a strict JSON report, the May baselines, the summary with an undefined score, a May or June month republished before the July test, May trips that change before it, the saved model, which is the instance that July scored, with a manifest that matches the report and no extra fit, a stopped July test that saves nothing and keeps an earlier artifact, a report and a model that name the same file, refused before any read or once the report exists, a failed publication that keeps the report and an earlier artifact, a save without a path that writes `build/fare-v1.zip` and keeps the versioned model, and the help without a time zone database |
 | `tests/test_artifacts.py` | The same estimates after loading for each candidate with and without the count, the manifest fields, the probe, its distinct pairs of zones, each damaged archive or manifest refused before any code of the model runs, a repeated member, a model that does not unpickle or disagrees with its manifest, an estimate one unit in the last place away that publishes nothing, the archive synced beside its destination before the replacement, its mode 0600, and a failed or interrupted publication that keeps an earlier artifact or leaves none |
 | `tests/test_inference.py` | A valid request and its inputs, each refusal reason in its order, zone keys and counts never converted, malformed, skipped, and repeated pickup times, the directions of the selection, documents that are not requests, strict JSON, integers too long to convert, the largest count that a 64-bit float holds, the clock changes with only the `tzdata` package, inputs without an outcome, and the same inputs and groups as the historical trips |
 | `tests/test_predict.py` | The command in new processes without a connection or a fit, the estimate of the internal example equal to the one in memory, the refused example, both examples on the versioned artifact, the directions of the artifact, a document checked before the model, missing time zone data, and exit statuses 1 and 2 with one message and nothing printed |
-| `tests/test_live.py` | The three certified months on RustFS, their pickups per month, the 68 pickups outside May to July, their 11,458,193 rows, and the zone lookup of the reference snapshot, whose keys are those of inference and whose SHA-256 is that of the May receipt |
+| `tests/test_live.py` | The three certified months on RustFS, their pickups per month, the 68 pickups outside May to July, their 11,458,193 rows, the zone lookup of the reference snapshot, whose keys are those of inference and whose SHA-256 is that of the May receipt, and the versioned model on every eligible July trip, with the July refusals by reason, the internal trips served with their own inputs, the July scores of its manifest, and its one negative estimate |
 | `tests/test_toolchain.py` | The runtime and the development tools |
 
 The tests of `tests/test_live.py` carry the marker `live`, which
@@ -309,5 +314,6 @@ the reference snapshot of M2.3 in place, run from this directory:
 uv run --locked pytest -m live
 ```
 
-On 19 December 2026, `uv run --locked pytest` passed 481 tests and deselected
-the 3 live tests, and the 3 live tests passed with `-m live` in 2.90 seconds.
+On 19 December 2026, `uv run --locked pytest` passed 482 tests and deselected
+the 4 live tests. The same day, before the July check of the versioned model
+existed, the 3 other live tests passed with `-m live` in 2.90 seconds.
