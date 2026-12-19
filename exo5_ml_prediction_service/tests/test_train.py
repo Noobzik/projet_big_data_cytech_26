@@ -203,8 +203,8 @@ def test_save_model_keeps_the_model_that_july_scored(lake, monkeypatch,
     fits = [event for event in events if event[0] == "fit"]
     # The July test scores the last model, and that instance is saved.
     assert len(published) == 1 and published[0] is scored[-1]
-    assert saved[3] == f"Model written to {artifacts.ARCHIVE}."
-    model, manifest = artifacts.load(tmp_path / artifacts.ARCHIVE)
+    assert saved[3] == f"Model written to {train.SAVED_MODEL}."
+    model, manifest = artifacts.load(tmp_path / train.SAVED_MODEL)
     report = json.loads((tmp_path / "with.json").read_text())
     assert manifest["selection"] == report["selection"]
     assert manifest["model"] == candidates.describe(published[0])
@@ -226,6 +226,26 @@ def test_save_model_keeps_the_model_that_july_scored(lake, monkeypatch,
     for found in (report, without):
         del found["runDate"], found["runSeconds"]
     assert report == without
+
+
+def test_save_model_without_a_path_keeps_the_versioned_model(
+        lake, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cleaned_months, "from_environment",
+                        lambda: (lake, BUCKET))
+    monkeypatch.chdir(tmp_path)
+    versioned = tmp_path / "models" / "fare-v1.zip"
+    versioned.parent.mkdir()
+    data = (PROJECT / artifacts.ARCHIVE).read_bytes()
+    versioned.write_bytes(data)
+    assert train.main(["--save-model"]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[3] == f"Model written to {Path('build', 'fare-v1.zip')}."
+    assert versioned.read_bytes() == data
+    assert list(versioned.parent.iterdir()) == [versioned]
+    built = tmp_path / "build"
+    assert sorted(path.name for path in built.iterdir()) == [
+        "fare-v1.zip", "m6-2-evaluation.json"]
+    artifacts.load(built / "fare-v1.zip")
 
 
 def test_a_stopped_july_test_saves_no_model(lake, tmp_path, monkeypatch):
@@ -272,7 +292,10 @@ def test_a_report_that_names_the_archive_stops_before_any_read(
                      "--save-model", "models/new.zip"]
     elif same == "relative-and-absolute":
         # The default archive path is relative to the working directory.
-        arguments = ["--report", str(archive), "--save-model"]
+        default = tmp_path / train.SAVED_MODEL
+        default.parent.mkdir()
+        default.write_bytes(b"earlier artifact")
+        arguments = ["--report", str(default), "--save-model"]
     elif same == "new-relative-and-absolute":
         arguments = ["--report", "models/new.zip",
                      "--save-model", str(tmp_path / "models" / "new.zip")]

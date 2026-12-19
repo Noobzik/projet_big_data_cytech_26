@@ -7,8 +7,9 @@ the three June steps, measures the value of the destination, and freezes one
 selection. It then tests the frozen model once on July and writes the JSON
 report, by default ``build/m6-2-evaluation.json``. With ``--save-model``, it
 then saves the model that July scored as the artifact of interface I10, by
-default ``models/fare-v1.zip``. The months are fixed by the specification.
-The RustFS settings come from the ``S3_*`` variables.
+default ``build/fare-v1.zip``. The versioned model ``models/fare-v1.zip``
+changes only when that path is given. The months are fixed by the
+specification. The RustFS settings come from the ``S3_*`` variables.
 """
 
 import argparse
@@ -25,6 +26,9 @@ import datasets
 import evaluation
 
 REPORT = Path("build") / "m6-2-evaluation.json"
+# A run saves its model in the ignored build directory, so it never
+# replaces the versioned artifacts.ARCHIVE unless that path is given.
+SAVED_MODEL = Path("build") / "fare-v1.zip"
 
 
 def choose(filesystem, bucket):
@@ -171,6 +175,9 @@ def summary(report, path):
 def main(argv=None):
     """Run the evaluation, write its report, and save the model on request.
 
+    ``--save-model`` without a path writes ``SAVED_MODEL``, so the
+    versioned model changes only when its path is given.
+
     Parameters
     ----------
     argv : list of str, optional
@@ -202,9 +209,11 @@ def main(argv=None):
     parser.add_argument("--report", type=Path, default=REPORT,
                         help=f"JSON report to write (default: {REPORT})")
     parser.add_argument("--save-model", type=Path, nargs="?",
-                        const=artifacts.ARCHIVE, metavar="PATH",
+                        const=SAVED_MODEL, metavar="PATH",
                         help="also save the model tested in July "
-                        f"(default path: {artifacts.ARCHIVE})")
+                        f"(default path: {SAVED_MODEL}, give "
+                        f"{artifacts.ARCHIVE} to replace the versioned "
+                        "model)")
     arguments = parser.parse_args(argv)
     # The report is written first, so one file for both would lose the
     # report to the archive, or an earlier archive to the report when the
