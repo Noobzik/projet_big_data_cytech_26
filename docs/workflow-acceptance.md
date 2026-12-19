@@ -1,23 +1,24 @@
 # End-to-End Workflow Acceptance
 
 This document records roadmap task [M8.1](roadmap.md#m8-final-delivery). It gives the commands
-that reproduce the complete workflow on the May, June, and July 2026 files, in the order I ran
-them, with the expected and the measured result of each step. Each command comes from the guide
-of its module, which explains its settings and its failures.
+that reproduce the complete workflow on the May, June, and July 2026 files, in the order they ran,
+with the expected and the measured result of each step. Each command comes from the guide of its
+module, which explains its settings and its failures.
 
-I ran the acceptance on **19 December 2026**, on an export of commit
+The acceptance ran on **19 December 2026**, on an export of commit
 `eb8cbf57f20f44220a45415f7cddfb9035c6e61d`, the merge of pull request 41 into `main`. The export
 held 316 files and nothing from a working copy. The host was an Apple M3 Max with 14 cores and
 36 GB of memory, under macOS 26.5 ARM64, with Docker Engine 29.7.2 and Docker Compose 5.5.0. It
 ran JDK 21.0.6, sbt 2.0.9, UV 0.12.17, CPython 3.14.7, and scalafmt 3.11.5. The images gave
 RustFS 1.0.0, PostgreSQL 18.6, and Spark 4.2.0 with Scala 2.13.18 and Java 21.0.11.
 
-I started the five services in a new Compose project, with new empty volumes and a new network.
+The five services started in a new Compose project, with new empty volumes and a new network.
 A local override bound their ports to 127.0.0.1, and `.env` was a copy of `.env.example` with a
 random `PG_PASSWORD`. The existing volumes of the project were never mounted. The acceptance shows
 that each exercise runs on the published output of the previous one, that a replay duplicates
 nothing, that both branches of the Spark job hold the same rows, and that the Spark cluster gives
-the results of the host. It found no blocking or major defect.
+the results of the host. It found no blocking or major defect. The July RMSE stays above the
+target of the assignment, as finding [F5](#findings) records.
 
 [![End-to-end workflow acceptance in four blocks. 1. Retrieval in exercise 1. retrieve copies the TLC files to data/raw and upload publishes them to nyc_raw, while retrieveDirect streams them from TLC to nyc_raw on the host and on the Spark cluster, and the three buckets hold identical bytes. 2. One Spark job in exercises 2 and 3. The exercise 3 scripts create the warehouse, the shared validation reads nyc_raw and the zone lookup, branch 1 writes nyc_cleaned with its receipt, branch 2 loads dw.fact_trip, and rejected rows go to the quarantine, 0 rows for these three months, with 11,458,193 rows accepted. 3. Consumers. The dashboard reads the warehouse read-only through twelve queries and shows 22 indicators, and the prediction trains on the cleaned Parquet, saves the model, and answers offline. 4. Acceptance checks. A replay adds no duplicate, the two branches are equal, the cluster equals the host, and the July RMSE of 10.0389 USD stays above the target.](diagrams/m8-1-workflow-acceptance.svg)](diagrams/m8-1-workflow-acceptance.svg)
 
@@ -37,14 +38,14 @@ the results of the host. It found no blocking or major defect.
 
 ## Suites Without Services
 
-I ran the ordinary suites in fresh environments. They use no service. Inside each Scala module:
+The ordinary suites ran in fresh environments. They use no service. Inside each Scala module:
 
 ```bash
 sbt --batch 'compile; testFull; shutdown'
 scalafmt --check
 ```
 
-From the repository root, I ran `./exo3_sql_olap/tests/runner_test.sh`. Inside each Python
+`./exo3_sql_olap/tests/runner_test.sh` ran from the repository root. Inside each Python
 project, with `marimo check` in `exo4_dashboard` only and `uv lock --check` in
 `exo5_ml_prediction_service` only:
 
@@ -86,7 +87,7 @@ the host commands below read the local profile.
 The [retrieval guide](../exo1_data_retrieval/README.md#run), the
 [publication guide](../exo1_data_retrieval/docs/publication.md#prerequisites-and-run), and the
 [direct retrieval guide](../exo1_data_retrieval/docs/direct-retrieval.md#prerequisites-and-run)
-give the host commands. I ran steps 1 to 6 from an empty `data/raw` and an empty bucket
+give the host commands. Steps 1 to 6 ran from an empty `data/raw` and an empty bucket
 `nyc-taxi`. Steps 2 and 4 repeat the command before them:
 
 ```bash
@@ -104,9 +105,10 @@ export S3_BUCKET='<empty-bucket>'
 sbt --batch 'retrieveDirect; shutdown'
 ```
 
-Before step 3, I copied the reference PDF and CSV from my kept staging and checked their SHA-256.
-The [cluster profile](../exo1_data_retrieval/docs/direct-retrieval.md#cluster-profile) gives
-steps 7 and 8, from the repository root. Step 8 repeats `spark-submit` before the jar is removed:
+Before step 3, the reference PDF and CSV were copied from a kept staging, and their SHA-256 was
+checked against the catalog. The
+[cluster profile](../exo1_data_retrieval/docs/direct-retrieval.md#cluster-profile) gives steps 7
+and 8, from the repository root. Step 8 repeats `spark-submit` before the jar is removed:
 
 ```bash
 (cd exo1_data_retrieval && sbt --batch 'package; shutdown')
@@ -118,7 +120,7 @@ docker compose exec -T -e S3_BUCKET=<empty-bucket> spark-master /opt/spark/bin/s
 docker compose exec -T -u root spark-master rm -f /tmp/exo1.jar
 ```
 
-I then ran the two integration suites of the last two rows below, inside `exo1_data_retrieval`.
+The two integration suites of the last two rows below then ran inside `exo1_data_retrieval`.
 
 | Step | Command and target | Expected | Measured | Time |
 |---|---|---|---|---|
@@ -134,8 +136,8 @@ I then ran the two integration suites of the last two rows below, inside `exo1_d
 | Suite | `sbt --batch 'testOnly nyctaxi.direct.DirectIntegrationSpec; shutdown'` | 5 tests pass | 5 passed | |
 
 The raw objects of the three buckets hold the same bytes, with the SHA-256 of the catalog
-(`9aa5a160…`, `f340c62a…`, `3260bb62…`). My first cluster submission failed with
-`Failed to load class nyctaxi.cli.RetrieveDirect`, because my copy of the jar had mode 600 and
+(`9aa5a160…`, `f340c62a…`, `3260bb62…`). The first cluster submission failed with
+`Failed to load class nyctaxi.cli.RetrieveDirect`, because the copied jar had mode 600 and
 the container user `spark` could not read it. With a readable jar, the documented command passed
 unchanged, as finding [F3](#findings) records. The integration suites left no bucket behind.
 
@@ -164,8 +166,8 @@ sbt --batch 'validate 2026-05,2026-06,2026-07 --publish-cleaned --load-warehouse
 sbt --batch 'validate 2026-06 --publish-cleaned --load-warehouse; shutdown'
 ```
 
-I ran A and B with `SPARK_MASTER=local[*]`, which I had loaded from `.env`, and C with the export
-above. The [cluster profile](../exo2_data_ingestion/README.md#cluster-profile) gives run D:
+Runs A and B used `SPARK_MASTER=local[*]`, loaded from `.env`, and run C used the export above.
+The [cluster profile](../exo2_data_ingestion/README.md#cluster-profile) gives run D:
 
 ```bash
 (cd exo2_data_ingestion && sbt --batch 'package; shutdown')
@@ -188,15 +190,15 @@ docker compose exec -T -u root spark-master rm -f /tmp/exo2.jar
 | Suite | `sbt --batch 'testOnly nyctaxi.validation.RealDataBaselineSpec; shutdown'` | 3 tests pass | 3 passed | |
 | Suite | `sbt --batch 'testOnly nyctaxi.warehouse.WarehouseIntegrationSpec; shutdown'` | 8 tests pass | 8 passed | |
 
-I ran the three explicit suites after run D, inside `exo2_data_ingestion`, as its
+The three explicit suites ran after run D, inside `exo2_data_ingestion`, as its
 [guide](../exo2_data_ingestion/README.md#tests-and-verified-platform) gives them.
 
-I checked each replay with an order-independent checksum of every row of `dw.fact_trip`, computed
-in PostgreSQL with and without `trip_id`. After run C, June held the same 3,837,248 rows with the
-same content checksum and new `trip_id` values, from 11,458,194 to 15,295,441. May and July kept
-their `trip_id` values and their content, and the eight dimension tables did not change. In
-RustFS only objects of June changed, which were its cleaned files, 5 replaced by 2, its quarantine
-file, its summary, and its receipt.
+Each replay was checked with an order-independent checksum of every row of `dw.fact_trip`,
+computed in PostgreSQL with and without `trip_id`. After run C, June held the same 3,837,248
+rows with the same content checksum and new `trip_id` values, from 11,458,194 to 15,295,441. May
+and July kept their `trip_id` values and their content, and the eight dimension tables did not
+change. In RustFS only objects of June changed, which were its cleaned files, 5 replaced by 2, its
+quarantine file, its summary, and its receipt.
 
 After run D, each month held the same row count and the same content checksum as after run A. The
 dimensions did not change, and no raw object, reference object, or exercise 1 receipt changed. The
@@ -206,8 +208,8 @@ receipt records them, as finding [F4](#findings) notes.
 
 ## Warehouse Checks
 
-After run A and after run D, I ran the
-[query check](../exo3_sql_olap/README.md#tests-and-verified-platform) from the repository root:
+After run A and after run D, the
+[query check](../exo3_sql_olap/README.md#tests-and-verified-platform) ran from the repository root:
 
 ```bash
 ./exo3_sql_olap/tests/check_results.sh
@@ -225,8 +227,8 @@ warehouse always held 11,458,193 rows. Its values below equal the
 
 ## Branch 1 Against Branch 2
 
-For each source month, I read the certified cleaned Parquet with the reader of `exo4_dashboard`
-and compared it with `dw.fact_trip` in a read-only session. The 132 comparisons found 0
+For each source month, the certified cleaned Parquet, read with the reader of `exo4_dashboard`,
+was compared with `dw.fact_trip` in a read-only session. The 132 comparisons found 0
 differences. They covered the sum and non-NULL count of the ten amounts, of five codes, and of
 the passenger count, the distance, the rows, the flagged rows (78, 85, 108), and the flag
 occurrences. They also covered the first and last pickup and drop-off, and the trips and summed
@@ -235,27 +237,27 @@ all, were equal to the cent.
 
 ## Rerun on the Published Branch
 
-On 19 December 2026, I repeated the workflow on a fresh stack using an export of
-`60b0eff1f94591e38741dfeddf57d1c8771500db`. I copied `.env.example` to `.env` and changed only
-`PG_PASSWORD`. I loaded `.env` in the shell, so both local ingestion runs used `local[2]`.
+On 19 December 2026, the workflow was repeated on a fresh stack using an export of
+`60b0eff1f94591e38741dfeddf57d1c8771500db`. `.env` was a copy of `.env.example` with only
+`PG_PASSWORD` changed. It was loaded in the shell, so both local ingestion runs used `local[2]`.
 
 The three-month load took 527 s. The June replay took 182 s without a memory error or additional
 rows. The cluster load took 314 s. The monthly content checksums of `dw.fact_trip` without
 `trip_id` and the checksums of all eight dimensions matched across both environments.
 
-After the local June replay and again after the cluster load, I compared the two branches by
-`source_month`. I reconstructed each coded value from its key or its `_unrecognized` column.
-I sorted both datasets on the remaining 23 published columns and compared every row.
+After the local June replay and again after the cluster load, the two branches were compared by
+`source_month`. Each coded value was reconstructed from its key or its `_unrecognized` column.
+Both datasets were sorted on the remaining 23 published columns, and every row was compared.
 All 11,458,193 rows matched, including duplicates.
 
-On a disposable copy of the warehouse, I increased one July tip by 0.01 USD. The comparison
+On a disposable copy of the warehouse, one July tip was increased by 0.01 USD. The comparison
 exited with status 1 and reported exactly one difference in `tip_amount`.
 
 ## Dashboard
 
-Inside `exo4_dashboard`, with the services running, I ran the commands of the
-[dashboard guide](../exo4_dashboard/README.md#running-the-dashboard), then opened the page in a
-headless browser at a width of 1440 px:
+Inside `exo4_dashboard`, with the services running, the commands of the
+[dashboard guide](../exo4_dashboard/README.md#running-the-dashboard) ran, and the page was then
+opened in a headless browser at a width of 1440 px:
 
 ```bash
 set -a; . ../.env; set +a
@@ -291,9 +293,9 @@ Report written to build/m6-2-evaluation.json in 91 s.
 Model written to build/fare-v1.zip.
 ```
 
-With every service stopped, I ran the two
-[inference](../exo5_ml_prediction_service/README.md#inference) examples on the versioned archive,
-then again with `--model build/fare-v1.zip`:
+With every service stopped, the two
+[inference](../exo5_ml_prediction_service/README.md#inference) examples ran on the versioned
+archive, then again with `--model build/fare-v1.zip`:
 
 ```bash
 uv run --locked python predict.py --input examples/internal.json
@@ -314,10 +316,13 @@ uv run --locked python predict.py --input examples/refused.json --model models/f
 
 The assignment asks for an RMSE below 10 USD. The July RMSE is 10.0389 USD, above this target.
 Nothing was tuned, and the [model evaluation](model-evaluation.md#july-test) records the test.
+The workflow therefore does not meet this target, as finding [F5](#findings) records.
+[T2](roadmap.md#t2-testing--quality) accepts another metric only when the report justifies it, so
+the M8.2 report justifies one or presents the miss as a limitation.
 
 ## Refusals
 
-I checked these refusals on disposable buckets and a disposable database.
+These refusals were checked on disposable buckets and a disposable database.
 
 | Case | Observed |
 |---|---|
@@ -333,8 +338,8 @@ I checked these refusals on disposable buckets and a disposable database.
 | Request with an unknown field | `predict.py` exit status 2, `not a request: a request has no field 'tip'` |
 | Request without destination, request to zone 264 | Exit status 0, refused with `missing_zone_key` and `zone_264` |
 
-After I restored the three altered objects, the three months of the disposable bucket were
-certified again. I dropped the disposable database, and `nyc_taxi` kept its 11,458,193 rows.
+After the three altered objects were restored, the three months of the disposable bucket were
+certified again. The disposable database was dropped, and `nyc_taxi` kept its 11,458,193 rows.
 
 ## Stop
 
@@ -345,8 +350,8 @@ docker compose down
 ```
 
 With every service stopped, `train.py` exited with status 1 and wrote no report, the dashboard
-read was refused, and `predict.py` answered as above. `docker compose down` keeps the volumes. I
-then removed the acceptance stack, and the Docker inventory was the same as before the run.
+read was refused, and `predict.py` answered as above. `docker compose down` keeps the volumes.
+The acceptance stack was then removed, and the Docker inventory was the same as before the run.
 
 ## Interfaces
 
@@ -374,11 +379,17 @@ At least one step exercised each interface of the [architecture](architecture.md
 | F2 | Minor | Lines 34-35 of `exo2_data_ingestion/src/test/scala/nyctaxi/validation/ValidationWarehouseSpec.scala` were not formatted with scalafmt 3.11.5, so `scalafmt --check` failed in exo2 | The two lines are formatted, and `scalafmt --check` passes in exo2 |
 | F3 | Observation | The cluster guides copy the jar with `cp -L` and `docker compose cp`. A jar that the container user cannot read fails with `Failed to load class`, with no hint at the cause | Both cluster guides state that the copied jar must be readable by the container user |
 | F4 | Observation | The number of cleaned files of a month depends on the Spark master. Readers follow the receipt, so no reader is affected | None |
+| F5 | Open | The July RMSE of 10.0389 USD misses the assignment target of an RMSE below 10 USD by 0.0389 USD. The acceptance reproduced the score of M6.2 and tuned nothing | None. The M8.2 report justifies another metric or presents the miss as a limitation, as [T2](roadmap.md#t2-testing--quality) requires |
 
 ## Not Covered
 
-- I did not run the Windows and PowerShell commands.
-- I checked the dashboard in one browser, at one width.
-- I did not replay `retrieve --refresh` or the Ctrl-C paths on real data. The ordinary and
+- The Windows and PowerShell commands did not run.
+- The dashboard was checked in one browser, at one width.
+- `retrieve --refresh` and the Ctrl-C paths were not replayed on real data. The ordinary and
     integration suites cover them.
-- I measured each duration once, so the times hold for this host only.
+- The reference PDF and CSV came from a kept staging. Their download from the TLC, which the
+    [source catalog](data-sources.md#reference-snapshot) describes, was not repeated.
+- The repository holds neither the replay checksums nor the branch comparisons, so this document
+    gives their results without their commands.
+- The optional orchestration of M7.1 is not covered, because commit `eb8cbf5` does not hold it.
+- Each duration was measured once, so the times hold for this host only.
