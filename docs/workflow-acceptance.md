@@ -231,7 +231,25 @@ differences. They covered the sum and non-NULL count of the ten amounts, of five
 the passenger count, the distance, the rows, the flagged rows (78, 85, 108), and the flag
 occurrences. They also covered the first and last pickup and drop-off, and the trips and summed
 `total_amount` of each pickup day and pickup zone. These 7,548, 7,137, and 7,463 groups, 22,148 in
-all, were equal to the cent. So branch 1 and branch 2 hold the same accepted rows.
+all, were equal to the cent.
+
+## Rerun on the Published Branch
+
+On 19 December 2026, I repeated the workflow on a fresh stack using an export of
+`60b0eff1f94591e38741dfeddf57d1c8771500db`. I copied `.env.example` to `.env` and changed only
+`PG_PASSWORD`. I loaded `.env` in the shell, so both local ingestion runs used `local[2]`.
+
+The three-month load took 527 s. The June replay took 182 s without a memory error or additional
+rows. The cluster load took 314 s. The monthly content checksums of `dw.fact_trip` without
+`trip_id` and the checksums of all eight dimensions matched across both environments.
+
+After the local June replay and again after the cluster load, I compared the two branches by
+`source_month`. I reconstructed each coded value from its key or its `_unrecognized` column.
+I sorted both datasets on the remaining 23 published columns and compared every row.
+All 11,458,193 rows matched, including duplicates.
+
+On a disposable copy of the warehouse, I increased one July tip by 0.01 USD. The comparison
+exited with status 1 and reported exactly one difference in `tip_amount`.
 
 ## Dashboard
 
