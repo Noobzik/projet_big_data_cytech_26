@@ -601,6 +601,9 @@ docker compose exec -T spark-master /opt/spark/bin/spark-submit \
 docker compose exec -T -u root spark-master rm -f /tmp/exo2.jar
 ```
 
+The container user must be able to read the copied jar. Otherwise `spark-submit` stops with
+`Failed to load class` and names no cause.
+
 Arguments go after the jar, as in `/tmp/exo2.jar 2026-06 --publish-cleaned`. The driver
 in `spark-master` reads the lookup, hashes the raw objects, moves the staged files, and
 writes the markers. The executors read the raw Parquet ranges, evaluate the rules, hold
