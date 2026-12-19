@@ -1,0 +1,26 @@
+[project]
+name = "nyc-taxi-orchestration"
+version = "0.1.0"
+description = "Airflow orchestration of the NYC taxi data integration."
+readme = "README.md"
+requires-python = ">=3.14.7,<3.15"
+dependencies = [
+    "apache-airflow==3.4.1",
+    "apache-airflow-providers-standard==1.22.1",
+]
+
+[dependency-groups]
+dev = [
+    "flake8==7.3.0",
+    "pytest==9.1.1",
+]
+
+[tool.uv]
+# The DAG and its tests run directly, without building a distribution.
+package = false
+required-version = "==0.12.17"
+python-preference = "only-managed"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
