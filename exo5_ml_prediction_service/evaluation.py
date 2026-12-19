@@ -7,7 +7,8 @@ selects one model. The decisions compare unrounded scores. The selection is
 then frozen with the receipts of May and June, and ``july_test`` receives
 that selection and nothing else from June. It requires the same receipts
 and opens the July partition only after it has refitted the frozen model on
-the same May trips.
+the same May trips. It returns that model beside the July report, so the
+saved model is the one that July scored.
 """
 
 from dataclasses import dataclass
@@ -627,9 +628,11 @@ def july_test(selection, filesystem, bucket):
 
     Returns
     -------
-    dict
+    report : dict
         The inputs of each receipt, the reads, the test dataset, the
         refitted model, and the July columns by category and overall.
+    model : ZonePairMean or GradientBoosting
+        The refitted model that the July columns score.
 
     Raises
     ------
@@ -657,11 +660,12 @@ def july_test(selection, filesystem, bucket):
     test = datasets.Trips.concatenate([early[datasets.TEST],
                                        late[datasets.TEST]])
     reads += late_reads
-    return {"receipts": {month: datasets.inputs(receipt) for month, receipt
-                         in {**receipts, **late_receipts}.items()},
-            "reads": reads,
-            "dataset": datasets.summary(reads, {datasets.TEST: test}),
-            "model": {"trainingTrips": len(training),
-                      **candidates.describe(model)},
-            **categories(model, test, selection.directions,
-                         dict(selection.baselines))}
+    report = {"receipts": {month: datasets.inputs(receipt) for month, receipt
+                           in {**receipts, **late_receipts}.items()},
+              "reads": reads,
+              "dataset": datasets.summary(reads, {datasets.TEST: test}),
+              "model": {"trainingTrips": len(training),
+                        **candidates.describe(model)},
+              **categories(model, test, selection.directions,
+                           dict(selection.baselines))}
+    return report, model

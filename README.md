@@ -10,8 +10,9 @@ The repository contains exercise scaffolding, a pinned Scala toolchain with
 local Spark smoke tests, a verified Docker Compose stack for RustFS,
 PostgreSQL, and a Spark cluster, both retrieval modes of exercise 1, the
 shared Spark validation, cleaned Parquet publication, and warehouse load of
-exercise 2, and the warehouse scripts and analytical queries of exercise 3. The
-remaining application code and the end-to-end pipeline are not implemented yet.
+exercise 2, the warehouse scripts and analytical queries of exercise 3, the
+dashboard of exercise 4, and the training and inference scripts of exercise 5.
+The end-to-end pipeline is not implemented yet.
 Independent UV projects provide pinned Python development tools and a verified
 Marimo smoke notebook. M1.1 development toolchain checks and M1.3 infrastructure
 checks are complete. M2.1 source identification is complete, and M2.2 stages and
@@ -37,7 +38,10 @@ with charts and filters from one certified read, verified on 15 December 2026. M
 M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
 M6.2 trains and compares the models on May and June, then tests the selected model once on
 July, with an RMSE of 10.0389 USD, above the 10 USD target. It was recorded on
-16 December 2026. M6.2 is complete, and M6.3 is ready to start.
+16 December 2026. M6.3 saves the tested model and estimates the total amount of one request
+with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
+[inference guide](exo5_ml_prediction_service/README.md#inference) gives the commands.
+M6 is complete, and M8.1 is ready to start.
 
 ## Project Structure
 
@@ -131,7 +135,7 @@ uv run --locked flake8 .
 
 These checks require no Docker services or taxi data. The dashboard declares
 Altair, PyArrow, psycopg, and Streamlit. The prediction service declares NumPy,
-PyArrow, and scikit-learn.
+PyArrow, scikit-learn, and tzdata.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 

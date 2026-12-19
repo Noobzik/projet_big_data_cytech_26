@@ -5,8 +5,10 @@ projects. Each has its own `pyproject.toml`, `.python-version`, `uv.lock`, and
 local `.venv`. The dashboard project declares Altair, PyArrow, psycopg, and
 Streamlit as runtime dependencies. Altair 6.4.0, which Streamlit 1.68.0 also
 requires, builds the charts of the dashboard. The prediction project declares
-NumPy 2.5.5, PyArrow 26.0.1, and scikit-learn 1.10.0 as runtime dependencies,
-which read the cleaned months and fit and score the models of M6.2.
+NumPy 2.5.5, PyArrow 26.0.1, scikit-learn 1.10.0, and tzdata 2026.6 as runtime
+dependencies. The first three read the cleaned months and fit and score the
+models of M6.2. tzdata gives inference the New York time zone rules when the
+system has no time zone database.
 
 ## Shared Versions
 
@@ -161,6 +163,8 @@ and Linux were not executed here. Fresh environments reused UV's download cache.
 This setup verifies development tools. The
 [dashboard guide](../exo4_dashboard/README.md) describes the RustFS and
 warehouse access. The [prediction service guide](../exo5_ml_prediction_service/README.md)
-describes the training script. Inference, packaging, and CI belong to later work.
+describes the training script and the
+[inference script](../exo5_ml_prediction_service/README.md#inference). Packaging and CI
+belong to later work.
 Training and inference remain Python scripts. No application API is introduced
 here.

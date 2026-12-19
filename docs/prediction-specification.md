@@ -14,9 +14,10 @@ M6.3 takes from it the inputs of the frozen model and the requests that receive 
 
 The service is `exo5_ml_prediction_service`. It reads the cleaned Parquet in RustFS through
 [interface I9](architecture.md#interfaces) and never reads the warehouse
-([D5](architecture.md#decisions)). Training saves the model in `exo5_ml_prediction_service/models/`,
-and the inference script loads it from there ([I10](architecture.md#interfaces),
-[D9](architecture.md#decisions)). [Exercise 5](instructions/instructions.pdf#page=3) of the
+([D5](architecture.md#decisions)). The repository versions the model that training saved in
+`exo5_ml_prediction_service/models/`, and the inference script loads it from there
+([I10](architecture.md#interfaces), [D9](architecture.md#decisions)).
+[Exercise 5](instructions/instructions.pdf#page=3) of the
 assignment asks for the price paid as the target, an RMSE below 10, and training and inference as
 Python scripts. The [published row](cleaned-data-contract.md#published-row) of the contract
 defines every field named below.
@@ -44,8 +45,11 @@ Missing or unusable local pickup date and time also mean no estimate.
 
 In a service request, the passenger count is unknown when the field is absent or holds an explicit
 null. A supplied count must be an integer of 0 or more, as in the
-[published row](cleaned-data-contract.md#published-row), and it has no upper limit. Any other
-value means no estimate. It is never converted and never read as an unknown count. A negative
+[published row](cleaned-data-contract.md#published-row), with no business upper limit. The
+models read it as a 64-bit float, so the
+[inference script](../exo5_ml_prediction_service/README.md#inference) also refuses a count that
+does not convert to a finite 64-bit float, about 1.8e308 or more. Any other value means no
+estimate. It is never converted and never read as an unknown count. A negative
 number, a number with a fractional part, a number written with a decimal point such as `2.0`, a
 string such as `"2"`, an empty string, and a boolean are all refused. The refusal holds even when
 the frozen model does not use the passenger count. This rule applies to requests only. In
