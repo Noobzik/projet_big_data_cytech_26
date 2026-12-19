@@ -111,6 +111,33 @@ services:
         networks:
             - spark-net
 
+    # Optional exercise 6 (M7.1), started only with --profile orchestration.
+    # See exo6_orchestration/README.md.
+    airflow:
+        build: ./exo6_orchestration
+        container_name: airflow
+        hostname: airflow
+        profiles: ["orchestration"]
+        depends_on:
+            - rustfs
+            - postgres
+            - spark-worker-1
+            - spark-worker-2
+        ports:
+            - "127.0.0.1:8085:8080"  # Airflow UI
+        environment:
+            <<: *cluster-env
+            TAXI_MONTHS: ${TAXI_MONTHS:-2026-05,2026-06,2026-07}
+        volumes:
+            - ./exo6_orchestration/dags:/opt/airflow/dags:ro
+            - ./exo6_orchestration/build/jobs:/opt/jobs:ro
+            - ./exo3_sql_olap:/opt/exo3_sql_olap:ro
+            - ./spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+            - airflow-home:/opt/airflow
+            - airflow-ivy:/tmp/.ivy
+        networks:
+            - spark-net
+
 networks:
     spark-net:
         driver: bridge
@@ -118,3 +145,5 @@ networks:
 volumes:
     rustfs-data:
     postgres-data:
+    airflow-home:
+    airflow-ivy:
