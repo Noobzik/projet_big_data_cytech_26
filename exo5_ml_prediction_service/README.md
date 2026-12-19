@@ -315,5 +315,5 @@ uv run --locked pytest -m live
 ```
 
 On 19 December 2026, `uv run --locked pytest` passed 482 tests and deselected
-the 4 live tests. The same day, before the July check of the versioned model
-existed, the 3 other live tests passed with `-m live` in 2.90 seconds.
+the 4 live tests, and the 4 live tests passed with `-m live` in 109.89
+seconds, of which the July check of the versioned model took 84.95 seconds.
