@@ -348,6 +348,7 @@ if view == "Overview":
                     color_discrete_sequence=[TEAL],
                 )
                 chart.update_layout(
+                    template="plotly_white",
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=320,
                     paper_bgcolor="rgba(0,0,0,0)",
@@ -359,7 +360,7 @@ if view == "Overview":
                 )
                 st.plotly_chart(
                     chart,
-                    use_container_width=True,
+                    use_container_width=True, theme=None,
                     config={"displayModeBar": False},
                 )
             with right:
@@ -377,6 +378,7 @@ if view == "Overview":
                         color_discrete_sequence=[CORAL],
                     )
                     chart.update_layout(
+                        template="plotly_white",
                         margin=dict(l=0, r=0, t=10, b=0),
                         height=320,
                         paper_bgcolor="rgba(0,0,0,0)",
@@ -390,7 +392,7 @@ if view == "Overview":
                     )
                     st.plotly_chart(
                         chart,
-                        use_container_width=True,
+                        use_container_width=True, theme=None,
                         config={"displayModeBar": False},
                     )
             st.markdown(
@@ -403,6 +405,7 @@ if view == "Overview":
                     hourly, x="hour", y="trips", color_discrete_sequence=[TEAL]
                 )
                 chart.update_layout(
+                    template="plotly_white",
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=300,
                     paper_bgcolor="rgba(0,0,0,0)",
@@ -414,7 +417,7 @@ if view == "Overview":
                 )
                 st.plotly_chart(
                     chart,
-                    use_container_width=True,
+                    use_container_width=True, theme=None,
                     config={"displayModeBar": False},
                 )
     elif metrics is not None:
@@ -476,6 +479,7 @@ elif view == "Urban toll":
             toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL]
         )
         chart.update_layout(
+            template="plotly_white",
             margin=dict(l=0, r=0, t=20, b=0),
             height=350,
             paper_bgcolor="rgba(0,0,0,0)",
@@ -486,7 +490,8 @@ elif view == "Urban toll":
             hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
         )
         st.plotly_chart(
-            chart, use_container_width=True, config={"displayModeBar": False}
+            chart, use_container_width=True, theme=None,
+            config={"displayModeBar": False},
         )
         toll["zone_trips_per_observed_day"] = (
             toll["zone_trips"] / toll["observed_days"]
@@ -590,8 +595,14 @@ elif view == "Taxi zones":
             map_style="white-bg", center={"lat": 40.71, "lon": -73.94},
             zoom=9, height=610,
         )
-        chart.update_layout(margin=dict(l=0, r=0, t=0, b=0))
-        st.plotly_chart(chart, use_container_width=True)
+        chart.update_layout(
+            template="plotly_white",
+            margin=dict(l=0, r=0, t=0, b=0),
+            paper_bgcolor=SURFACE,
+            font=dict(color=INK),
+            hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
+        )
+        st.plotly_chart(chart, use_container_width=True, theme=None)
         st.caption("All loaded pickups. Zone boundaries: NYC TLC.")
     elif counts is not None:
         st.info("No validated pickups to map yet.")
