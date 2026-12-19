@@ -28,6 +28,7 @@ object Main {
     val monthEnd = monthStart.plusMonths(1)
 
     df
+      .na.drop(Seq("passenger_count", "RatecodeID", "store_and_fwd_flag"))
       .filter(col("VendorID").isin(1, 2, 6, 7))
       .filter(col("RatecodeID").isin(1, 2, 3, 4, 5, 6, 99))
       .filter(col("payment_type").isin(1,2,3,4,5,6))
