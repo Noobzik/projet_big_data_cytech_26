@@ -41,6 +41,9 @@ commands below. The first builds download sbt, the Maven and Python dependencies
 and can take several minutes. The complete workflow also downloads about 200 MB of trip files
 from TLC.
 
+Step 5 of the complete workflow also needs a `curl` that supports `--aws-sigv4`, which
+`check_results.sh` uses to read the validation summaries from RustFS.
+
 ### Checks Without Services
 
 These checks need no Docker service and no taxi data. From the repository root:
@@ -65,14 +68,20 @@ done
 The steps run in this order, from the repository root unless a command enters a module. Each
 step uses the output of the previous one.
 
-1. Start the services. Copy the template, set a password of your choice for `PG_PASSWORD`
-    in `.env`, then start the stack. The services use the fixed container names `rustfs`,
-    `postgres`, `spark-master`, `spark-worker-1`, and `spark-worker-2`, and the ports 9000,
-    9001, 5432, 7077, 8080, 8081, and 8082, so other containers with these names must be
-    removed first:
+1. Start the services. Copy the template unless `.env` already exists, set `PG_PASSWORD` in
+    `.env` to letters and digits only, without quotes, then start the stack. Compose and the
+    `sed` command of steps 4 and 6 read a quoted value differently, and they agree on such a
+    password. The services use the fixed container names `rustfs`, `postgres`,
+    `spark-master`, `spark-worker-1`, and `spark-worker-2`, and the ports 9000, 9001, 5432,
+    7077, 8080, 8081, and 8082. Do not remove a container of another project that uses one
+    of them. Stop a container that publishes one of these ports for the time of the test.
+    For a name already taken, a local Compose override renames the containers of this
+    project, as the
+    [publication guide](exo1_data_retrieval/docs/publication.md#prerequisites-and-run)
+    describes:
 
     ```bash
-    cp .env.example .env
+    test -e .env || cp .env.example .env
     ```
 
     ```bash
@@ -126,7 +135,7 @@ step uses the output of the previous one.
 
     ```bash
     cd exo4_dashboard
-    set -a; . ../.env; set +a
+    export PG_PASSWORD="$(sed -n 's/^PG_PASSWORD=//p' ../.env)"
     uv run --locked streamlit run dashboard.py --server.headless true
     ```
 
@@ -145,10 +154,12 @@ step uses the output of the previous one.
 
     `predict.py` prints `{"status": "estimated", "estimate_usd": 98.36, "reason": null}` and
     needs no service. `train.py` takes about 90 seconds and 4 GB of memory, and prints
-    `July: 3487800 served trips, RMSE 10.0389, MAE 5.3536, R2 0.7633.`
+    `July: 3487800 served trips, RMSE 10.0389, MAE 5.3536, R2 0.7633.` Stop the page
+    with Ctrl+C, then return to the repository root.
 
-8. Optional exercise 6. Run the Airflow DAG, as the [orchestration](#orchestration) section
-    gives.
+8. Optional exercise 6. From the repository root, build the jars of exercises 1 and 2, start
+    the `airflow` service, and unpause the DAG, as the
+    [orchestration guide](exo6_orchestration/README.md#run) gives.
 
 9. Stop the services. `docker compose down` keeps the RustFS and PostgreSQL volumes, and
     `docker compose down -v` also removes them.
