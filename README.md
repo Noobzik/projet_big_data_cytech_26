@@ -77,8 +77,8 @@ step uses the output of the previous one.
     Set `PG_PASSWORD` in `.env` to letters and digits only, without quotes. Compose removes
     quotes and expands `$` in `.env`, and the `sed` command of steps 4 and 6 does neither, so
     both read the same value only for such a password. The PostgreSQL volume keeps the
-    password it was created with, so change the password only after `docker compose down -v`.
-    Then start the stack:
+    password it was created with. If the volume already exists, keep its current password. Do
+    not remove the project volumes to change a password. Then start the stack:
 
     ```bash
     docker compose up -d
