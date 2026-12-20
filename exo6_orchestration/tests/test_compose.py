@@ -36,7 +36,7 @@ def test_airflow_receives_the_cluster_environment_and_the_months():
     environment = compose["services"]["airflow"]["environment"]
     assert environment == {
         **compose["x-cluster-env"],
-        "TAXI_MONTHS": "${TAXI_MONTHS:-2026-05,2026-06,2026-07}",
+        "TAXI_MONTHS": "${TAXI_MONTHS-2026-05,2026-06,2026-07}",
     }
     assert compose["x-cluster-env"]["SPARK_MASTER"] == (
         "spark://spark-master:7077")
