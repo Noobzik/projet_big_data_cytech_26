@@ -194,11 +194,23 @@ The three explicit suites ran after run D, inside `exo2_data_ingestion`, as its
 [guide](../exo2_data_ingestion/README.md#tests-and-verified-platform) gives them.
 
 Each replay was checked with an order-independent checksum of every row of `dw.fact_trip`,
-computed in PostgreSQL with and without `trip_id`. After run C, June held the same 3,837,248
-rows with the same content checksum and new `trip_id` values, from 11,458,194 to 15,295,441. May
-and July kept their `trip_id` values and their content, and the eight dimension tables did not
-change. In RustFS only objects of June changed, which were its cleaned files, 5 replaced by 2, its
-quarantine file, its summary, and its receipt.
+computed in PostgreSQL with and without `trip_id`, and of every row of the eight dimension
+tables. [`verification/checksums.sql`](verification/checksums.sql) holds the query, which ran
+from the repository root after runs A, C, and D:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -X -q -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < docs/verification/checksums.sql
+```
+
+It prints one line per source month, with its rows, its lowest and highest `trip_id`, its
+content checksum without `trip_id`, and its checksum with `trip_id`, then one line with the
+checksum of each dimension table. Two outputs with the same counts and the same content
+checksums hold the same rows.
+
+After run C, June held the same 3,837,248 rows with the same content checksum and new `trip_id`
+values, from 11,458,194 to 15,295,441. May and July kept their `trip_id` values and their content,
+and the eight dimension tables did not change. In RustFS only objects of June changed, which were
+its cleaned files, 5 replaced by 2, its quarantine file, its summary, and its receipt.
 
 After run D, each month held the same row count and the same content checksum as after run A. The
 dimensions did not change, and no raw object, reference object, or exercise 1 receipt changed. The
@@ -235,20 +247,51 @@ occurrences. They also covered the first and last pickup and drop-off, and the t
 `total_amount` of each pickup day and pickup zone. These 7,548, 7,137, and 7,463 groups, 22,148 in
 all, were equal to the cent.
 
+[`verification/branches.py`](verification/branches.py) makes these comparisons. It ran inside
+`exo4_dashboard`, with the services running:
+
+```bash
+set -a; . ../.env; set +a
+PYTHONPATH="$PWD" uv run --locked python ../docs/verification/branches.py
+```
+
+It prints one line per month, then `checks 132 failed 0`, and exits with status 1 when a
+comparison differs.
+
 ## Rerun on the Published Branch
 
-On 19 December 2026, the workflow was repeated on a fresh stack using an export of
+On 19 December 2026, the whole workflow was repeated on a fresh stack using an export of
 `60b0eff1f94591e38741dfeddf57d1c8771500db`. `.env` was a copy of `.env.example` with only
 `PG_PASSWORD` changed. It was loaded in the shell, so both local ingestion runs used `local[2]`.
+
+Every step of this document ran again. They are the suites without services, the eight steps
+of exercise 1 with a new download of the three months from the TLC, the exercise 3 scripts and
+their checks, the three-month load, the June replay, and the cluster load of exercise 2, the
+explicit suites, the warehouse checks, the 132 branch comparisons, the dashboard page with its
+22 indicators, the training with `--save-model`, the offline inference, and the refusals. Each
+gave the result recorded in its section, with two differences that the fixes explain.
+`scalafmt --check` passed in both modules, and the host wrote 2 cleaned files per month with
+`local[2]`.
 
 The three-month load took 527 s. The June replay took 182 s without a memory error or additional
 rows. The cluster load took 314 s. The monthly content checksums of `dw.fact_trip` without
 `trip_id` and the checksums of all eight dimensions matched across both environments.
 
-After the local June replay and again after the cluster load, the two branches were compared by
-`source_month`. Each coded value was reconstructed from its key or its `_unrecognized` column.
-Both datasets were sorted on the remaining 23 published columns, and every row was compared.
-All 11,458,193 rows matched, including duplicates.
+After the local June replay and again after the cluster load,
+[`verification/rows.py`](verification/rows.py) compared the two branches by `source_month`. It
+ran inside `exo4_dashboard`, with the services running:
+
+```bash
+set -a; . ../.env; set +a
+PYTHONPATH="$PWD" uv run --locked python ../docs/verification/rows.py
+```
+
+Each coded value was reconstructed from its key or its `_unrecognized` column. Both datasets
+were sorted on the 23 published columns other than `source_month`, and every row was compared.
+All 11,458,193 rows matched, including duplicates. The script prints one line per month that
+ends with `EQUAL` or `DIFFERENT`, then `months that differ 0`, and exits with status 1 when a
+month differs. It exports each month to a temporary CSV file, in the directory given as an
+optional argument, and holds both branches in memory, 5.6 GB at its peak on this host.
 
 On a disposable copy of the warehouse, one July tip was increased by 0.01 USD. The comparison
 exited with status 1 and reported exactly one difference in `tip_amount`.
@@ -389,7 +432,5 @@ At least one step exercised each interface of the [architecture](architecture.md
     integration suites cover them.
 - The reference PDF and CSV came from a kept staging. Their download from the TLC, which the
     [source catalog](data-sources.md#reference-snapshot) describes, was not repeated.
-- The repository holds neither the replay checksums nor the branch comparisons, so this document
-    gives their results without their commands.
 - The optional orchestration of M7.1 is not covered, because commit `eb8cbf5` does not hold it.
 - Each duration was measured once, so the times hold for this host only.
