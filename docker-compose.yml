@@ -84,6 +84,8 @@ services:
       dockerfile: Dockerfile
     container_name: nyc-taxi-dashboard
     hostname: dashboard
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

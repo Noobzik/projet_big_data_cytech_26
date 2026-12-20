@@ -29,6 +29,17 @@ La copie aplatie est la plus rapide sur cette requête, mais doit être construi
 
 Les 263 géométries proviennent des [limites officielles TLC](https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip), converties en WGS84 et simplifiées pour le navigateur. Les identifiants sans polygone ne sont pas affectés à un quartier arbitraire.
 
-Le formulaire de devis appelle le service de l'exercice 5. Le test du formulaire valide le corps de la requête et l'affichage du montant avec une réponse simulée. Le navigateur a également vérifié le cas où le service ne répond pas. Aucun de ces tests ne constitue une prédiction réelle du modèle.
+Le formulaire de devis appelle le service de l'exercice 5. Le test local du formulaire valide le corps de la requête et l'affichage du montant avec une réponse simulée. Le navigateur a également vérifié le cas où le service ne répond pas. Ces tests locaux ne constituent pas une prédiction réelle du modèle.
+
+Une validation complémentaire a été rapportée par le relecteur de la [PR #15](https://github.com/amasmoudi-tech/projet-big-data-groupe/pull/15), qu'il a approuvée et fusionnée : sur trois mois de données, la carte et le formulaire fonctionnent avec l'API réelle. Le devis obtenu pour Midtown → JFK est de **80,40 $**. Ce résultat décrit la requête testée, pas un tarif garanti pour ce trajet. Cette validation ne change pas le périmètre des mesures et des benchmarks ci-dessus, limité à janvier 2025.
+
+## Limites signalées lors de la revue
+
+Le relecteur a laissé trois remarques non bloquantes. Les deux points détaillés dans son message sont :
+
+- **Vitesse moyenne sensible aux valeurs aberrantes.** L'indicateur utilise désormais la médiane calculée par PostgreSQL sur les courses en zone de congestion dont la durée est positive. Chaque période et le KPI global sont calculés directement sur leurs courses respectives, sans moyenner les médianes. La médiane de **9,3 mph** rapportée par le relecteur reste propre à son jeu de validation ; elle n'est ni codée en dur ni présentée comme une nouvelle mesure de janvier.
+- **Accès à l'API depuis Linux.** Le mapping Compose `extra_hosts: ["host.docker.internal:host-gateway"]` est ajouté au service dashboard pour joindre l'API lorsqu'elle tourne sur la machine hôte.
+
+Ces deux corrections sont implémentées localement. Le contrôle flake8 et la validation de la configuration Compose avec `.env.example` passent. La vérification sur les données et le test réseau dans le conteneur restent à réaliser : le moteur Docker Linux n'était pas démarré lors du contrôle. Les mesures et captures antérieures ne sont pas une validation du nouveau KPI. Le contenu de la troisième remarque reste à consulter dans la revue.
 
 **Suite du rapport :** [Exercice 5 — prédiction du prix et MLOps, contribution de Jawad](rapport-p4-ml-mlops.md).
