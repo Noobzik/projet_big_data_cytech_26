@@ -1,0 +1,2 @@
+# The reference snapshot keeps the original bytes that its SHA-256 pins, CRLF included.
+/data/reference/** -text

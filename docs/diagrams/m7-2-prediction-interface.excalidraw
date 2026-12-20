@@ -1,0 +1,1410 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [
+    {
+      "type": "text",
+      "id": "title",
+      "x": 316.28,
+      "y": 0,
+      "width": 573.44,
+      "height": 40,
+      "text": "M7.2 interactive prediction page",
+      "originalText": "M7.2 interactive prediction page",
+      "fontSize": 32,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "form",
+      "x": 0,
+      "y": 90,
+      "width": 338,
+      "height": 500,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "transparent",
+      "strokeColor": "#adb5bd",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": [
+        {
+          "id": "form--request",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "form-label",
+      "x": 16,
+      "y": 100,
+      "width": 224.00000000000003,
+      "height": 20,
+      "text": "1. Form on 127.0.0.1:8502",
+      "originalText": "1. Form on 127.0.0.1:8502",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": []
+    },
+    {
+      "type": "rectangle",
+      "id": "pickup",
+      "x": 24,
+      "y": 140,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "strokeColor": "#1864ab",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-pickup"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "pickup-name",
+      "x": 56.999999999999986,
+      "y": 144.5,
+      "width": 224.00000000000003,
+      "height": 25,
+      "text": "Pickup date and time",
+      "originalText": "Pickup date and time",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-pickup"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "pickup-detail",
+      "x": 48.03999999999999,
+      "y": 175.5,
+      "width": 241.92000000000002,
+      "height": 40,
+      "text": "New York wall clock, to the\nminute, never converted",
+      "originalText": "New York wall clock, to the\nminute, never converted",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-pickup"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "zones",
+      "x": 24,
+      "y": 250,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "strokeColor": "#1864ab",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-zones"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "zones-name",
+      "x": 118.6,
+      "y": 254.5,
+      "width": 100.80000000000001,
+      "height": 25,
+      "text": "Zone keys",
+      "originalText": "Zone keys",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-zones"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "zones-detail",
+      "x": 65.96,
+      "y": 285.5,
+      "width": 206.08,
+      "height": 40,
+      "text": "pickup and destination,\n1 to 265, without names",
+      "originalText": "pickup and destination,\n1 to 265, without names",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-zones"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "count",
+      "x": 24,
+      "y": 360,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "strokeColor": "#1864ab",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-count"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "count-name",
+      "x": 84.99999999999999,
+      "y": 364.5,
+      "width": 168.00000000000003,
+      "height": 25,
+      "text": "Passenger count",
+      "originalText": "Passenger count",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-count"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "count-detail",
+      "x": 43.55999999999999,
+      "y": 395.5,
+      "width": 250.88000000000002,
+      "height": 40,
+      "text": "typed text, never converted,\nor unknown sent as null",
+      "originalText": "typed text, never converted,\nor unknown sent as null",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-count"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "no-upload",
+      "x": 24,
+      "y": 470,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#f1f3f5",
+      "strokeColor": "#495057",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-no-upload"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "no-upload-name",
+      "x": 68.19999999999999,
+      "y": 474.5,
+      "width": 201.60000000000002,
+      "height": 25,
+      "text": "No upload, no path",
+      "originalText": "No upload, no path",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-no-upload"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "no-upload-detail",
+      "x": 61.47999999999999,
+      "y": 505.5,
+      "width": 215.04000000000002,
+      "height": 40,
+      "text": "a pickled model executes\ncode when it loads",
+      "originalText": "a pickled model executes\ncode when it loads",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-no-upload"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "path",
+      "x": 434,
+      "y": 90,
+      "width": 338,
+      "height": 500,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "transparent",
+      "strokeColor": "#adb5bd",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "path-label",
+      "x": 450,
+      "y": 100,
+      "width": 277.76000000000005,
+      "height": 20,
+      "text": "2. Same code path as predict.py",
+      "originalText": "2. Same code path as predict.py",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": []
+    },
+    {
+      "type": "rectangle",
+      "id": "request",
+      "x": 458,
+      "y": 140,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#d0bfff",
+      "strokeColor": "#5f3dc4",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-request"
+      ],
+      "boundElements": [
+        {
+          "id": "form--request",
+          "type": "arrow"
+        },
+        {
+          "id": "request--estimate-call",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "request-name",
+      "x": 563.8,
+      "y": 144.5,
+      "width": 78.4,
+      "height": 25,
+      "text": "Request",
+      "originalText": "Request",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-request"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "request-detail",
+      "x": 499.96,
+      "y": 175.5,
+      "width": 206.08,
+      "height": 40,
+      "text": "exactly the four fields\nof inference.FIELDS",
+      "originalText": "exactly the four fields\nof inference.FIELDS",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-request"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "estimate-call",
+      "x": 458,
+      "y": 250,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#d0bfff",
+      "strokeColor": "#5f3dc4",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-estimate-call"
+      ],
+      "boundElements": [
+        {
+          "id": "request--estimate-call",
+          "type": "arrow"
+        },
+        {
+          "id": "load--estimate-call",
+          "type": "arrow"
+        },
+        {
+          "id": "estimate-call--output",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "estimate-call-name",
+      "x": 502.2,
+      "y": 254.5,
+      "width": 201.60000000000002,
+      "height": 25,
+      "text": "inference.estimate",
+      "originalText": "inference.estimate",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-estimate-call"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "estimate-call-detail",
+      "x": 486.52,
+      "y": 285.5,
+      "width": 232.96000000000004,
+      "height": 40,
+      "text": "request, model, and the\ndirections of the manifest",
+      "originalText": "request, model, and the\ndirections of the manifest",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-estimate-call"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "load",
+      "x": 458,
+      "y": 360,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#d0bfff",
+      "strokeColor": "#5f3dc4",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-load"
+      ],
+      "boundElements": [
+        {
+          "id": "load--estimate-call",
+          "type": "arrow"
+        },
+        {
+          "id": "archive--load",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "load-name",
+      "x": 524.6,
+      "y": 364.5,
+      "width": 156.8,
+      "height": 25,
+      "text": "artifacts.load",
+      "originalText": "artifacts.load",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-load"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "load-detail",
+      "x": 477.56,
+      "y": 395.5,
+      "width": 250.88000000000002,
+      "height": 40,
+      "text": "kept by st.cache_resource,\nkeyed by the archive SHA-256",
+      "originalText": "kept by st.cache_resource,\nkeyed by the archive SHA-256",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-load"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "archive",
+      "x": 458,
+      "y": 470,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "strokeColor": "#087f5b",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-archive"
+      ],
+      "boundElements": [
+        {
+          "id": "archive--load",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "archive-name",
+      "x": 502.2,
+      "y": 474.5,
+      "width": 201.60000000000002,
+      "height": 25,
+      "text": "models/fare-v1.zip",
+      "originalText": "models/fare-v1.zip",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-archive"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "archive-detail",
+      "x": 486.52,
+      "y": 505.5,
+      "width": 232.96000000000004,
+      "height": 40,
+      "text": "beside app.py, every check\nof I10 before unpickling",
+      "originalText": "beside app.py, every check\nof I10 before unpickling",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-archive"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "output",
+      "x": 868,
+      "y": 90,
+      "width": 338,
+      "height": 500,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "transparent",
+      "strokeColor": "#adb5bd",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "roughness": 1,
+      "groupIds": [],
+      "boundElements": [
+        {
+          "id": "estimate-call--output",
+          "type": "arrow"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "output-label",
+      "x": 884,
+      "y": 100,
+      "width": 125.44000000000001,
+      "height": 20,
+      "text": "3. Page output",
+      "originalText": "3. Page output",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": []
+    },
+    {
+      "type": "rectangle",
+      "id": "estimate",
+      "x": 892,
+      "y": 140,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "strokeColor": "#2b8a3e",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-estimate"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "estimate-name",
+      "x": 992.2,
+      "y": 144.5,
+      "width": 89.60000000000001,
+      "height": 25,
+      "text": "Estimate",
+      "originalText": "Estimate",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-estimate"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "estimate-detail",
+      "x": 911.56,
+      "y": 175.5,
+      "width": 250.88000000000002,
+      "height": 40,
+      "text": "rounded to the cent, 98.36\nUSD for the internal example",
+      "originalText": "rounded to the cent, 98.36\nUSD for the internal example",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-estimate"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "refusal",
+      "x": 892,
+      "y": 250,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#ffc9c9",
+      "strokeColor": "#c92a2a",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-refusal"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "refusal-name",
+      "x": 958.6,
+      "y": 254.5,
+      "width": 156.8,
+      "height": 25,
+      "text": "Refusal reason",
+      "originalText": "Refusal reason",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-refusal"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "refusal-detail",
+      "x": 920.52,
+      "y": 285.5,
+      "width": 232.96000000000004,
+      "height": 40,
+      "text": "six reasons from the form,\nwithout an amount",
+      "originalText": "six reasons from the form,\nwithout an amount",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-refusal"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "error",
+      "x": 892,
+      "y": 360,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#ffc9c9",
+      "strokeColor": "#c92a2a",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-error"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "error-name",
+      "x": 1009,
+      "y": 364.5,
+      "width": 56.00000000000001,
+      "height": 25,
+      "text": "Error",
+      "originalText": "Error",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-error"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "error-detail",
+      "x": 916.04,
+      "y": 395.5,
+      "width": 241.92000000000002,
+      "height": 40,
+      "text": "unusable archive or no time\nzone data, no amount",
+      "originalText": "unusable archive or no time\nzone data, no amount",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-error"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "facts",
+      "x": 892,
+      "y": 470,
+      "width": 290,
+      "height": 80,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#f1f3f5",
+      "strokeColor": "#495057",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-facts"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "facts-name",
+      "x": 958.6,
+      "y": 474.5,
+      "width": 156.8,
+      "height": 25,
+      "text": "Manifest facts",
+      "originalText": "Manifest facts",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-facts"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "facts-detail",
+      "x": 916.04,
+      "y": 505.5,
+      "width": 241.92000000000002,
+      "height": 40,
+      "text": "RMSE 10.0389 USD misses the\n10 USD target, no direction",
+      "originalText": "RMSE 10.0389 USD misses the\n10 USD target, no direction",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-facts"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "arrow",
+      "id": "form--request",
+      "x": 338,
+      "y": 180,
+      "width": 120,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          120,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "form",
+        "fixedPoint": [
+          1,
+          0.18
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "request",
+        "fixedPoint": [
+          0,
+          0.5
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "arrow",
+      "id": "request--estimate-call",
+      "x": 603,
+      "y": 220,
+      "width": 0,
+      "height": 30,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          30
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "request",
+        "fixedPoint": [
+          0.5,
+          1
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "estimate-call",
+        "fixedPoint": [
+          0.5,
+          0
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "arrow",
+      "id": "load--estimate-call",
+      "x": 603,
+      "y": 360,
+      "width": 0,
+      "height": 30,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -30
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "load",
+        "fixedPoint": [
+          0.5,
+          0
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "estimate-call",
+        "fixedPoint": [
+          0.5,
+          1
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "arrow",
+      "id": "archive--load",
+      "x": 603,
+      "y": 470,
+      "width": 0,
+      "height": 30,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -30
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "archive",
+        "fixedPoint": [
+          0.5,
+          0
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "load",
+        "fixedPoint": [
+          0.5,
+          1
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "arrow",
+      "id": "estimate-call--output",
+      "x": 748,
+      "y": 290,
+      "width": 120,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          120,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "estimate-call",
+        "fixedPoint": [
+          1,
+          0.5
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "output",
+        "fixedPoint": [
+          0,
+          0.4
+        ],
+        "focus": 0,
+        "gap": 4
+      },
+      "boundElements": []
+    },
+    {
+      "type": "rectangle",
+      "id": "offline",
+      "x": 0,
+      "y": 630,
+      "width": 1206,
+      "height": 86,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#f1f3f5",
+      "strokeColor": "#495057",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-offline"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "offline-name",
+      "x": 205.39999999999998,
+      "y": 642,
+      "width": 795.2,
+      "height": 25,
+      "text": "Offline: no RustFS, PostgreSQL, Spark, network, or environment variable",
+      "originalText": "Offline: no RustFS, PostgreSQL, Spark, network, or environment variable",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-offline"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "text",
+      "id": "offline-detail",
+      "x": 307.32,
+      "y": 672,
+      "width": 591.36,
+      "height": 40,
+      "text": "missing_zone_key and unmatched_zone_key cannot come from the form,\nand predict.py and its tests cover them",
+      "originalText": "missing_zone_key and unmatched_zone_key cannot come from the form,\nand predict.py and its tests cover them",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#495057",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-offline"
+      ],
+      "textAlign": "center"
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-1",
+      "x": 0,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#a5d8ff",
+      "strokeColor": "#1864ab",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-1"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-1-text",
+      "x": 32,
+      "y": 757,
+      "width": 89.60000000000001,
+      "height": 20,
+      "text": "Form input",
+      "originalText": "Form input",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-1"
+      ]
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-2",
+      "x": 149.60000000000002,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#d0bfff",
+      "strokeColor": "#5f3dc4",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-2"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-2-text",
+      "x": 181.60000000000002,
+      "y": 757,
+      "width": 107.52000000000001,
+      "height": 20,
+      "text": "Code of exo5",
+      "originalText": "Code of exo5",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-2"
+      ]
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-3",
+      "x": 317.12,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#c3fae8",
+      "strokeColor": "#087f5b",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-3"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-3-text",
+      "x": 349.12,
+      "y": 757,
+      "width": 98.56,
+      "height": 20,
+      "text": "Stored data",
+      "originalText": "Stored data",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-3"
+      ]
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-4",
+      "x": 475.68,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#b2f2bb",
+      "strokeColor": "#2b8a3e",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-4"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-4-text",
+      "x": 507.68,
+      "y": 757,
+      "width": 71.68,
+      "height": 20,
+      "text": "Estimate",
+      "originalText": "Estimate",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-4"
+      ]
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-5",
+      "x": 607.36,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#ffc9c9",
+      "strokeColor": "#c92a2a",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-5"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-5-text",
+      "x": 639.36,
+      "y": 757,
+      "width": 143.36,
+      "height": 20,
+      "text": "Refusal or error",
+      "originalText": "Refusal or error",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-5"
+      ]
+    },
+    {
+      "type": "rectangle",
+      "id": "legend-6",
+      "x": 810.72,
+      "y": 756,
+      "width": 22,
+      "height": 22,
+      "roundness": {
+        "type": 3
+      },
+      "backgroundColor": "#f1f3f5",
+      "strokeColor": "#495057",
+      "fillStyle": "solid",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "groupIds": [
+        "g-legend-6"
+      ],
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-6-text",
+      "x": 842.72,
+      "y": 757,
+      "width": 143.36,
+      "height": 20,
+      "text": "Manifest or rule",
+      "originalText": "Manifest or rule",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": [
+        "g-legend-6"
+      ]
+    },
+    {
+      "type": "arrow",
+      "id": "legend-arrow",
+      "x": 1014.08,
+      "y": 767,
+      "width": 48,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          48,
+          0
+        ]
+      ],
+      "strokeColor": "#495057",
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "roundness": null,
+      "endArrowhead": "arrow",
+      "startBinding": null,
+      "endBinding": null,
+      "boundElements": []
+    },
+    {
+      "type": "text",
+      "id": "legend-arrow-text",
+      "x": 1074.08,
+      "y": 757,
+      "width": 80.64000000000001,
+      "height": 20,
+      "text": "Passed to",
+      "originalText": "Passed to",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "strokeColor": "#1e1e1e",
+      "roughness": 1,
+      "autoResize": true,
+      "groupIds": []
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#ffffff"
+  },
+  "files": {}
+}
