@@ -25,10 +25,14 @@ MONTHS = ("2026-05", "2026-06", "2026-07")
 MONEY = ["fare_amount", "extra", "mta_tax", "tip_amount", "tolls_amount",
          "improvement_surcharge", "total_amount", "congestion_surcharge",
          "airport_fee", "cbd_congestion_fee"]
-# Cleaned column, then the warehouse key column that holds the same code.
-CODES = {"VendorID": "vendor_id", "RatecodeID": "ratecode_id",
-         "payment_type": "payment_type", "PULocationID": "pu_location_id",
-         "DOLocationID": "do_location_id",
+# A code that the contract flagged is kept in its _unrecognized column.
+KEPT = "coalesce({0}, {0}_unrecognized)"
+# Cleaned column, then the warehouse expression that holds the same value.
+CODES = {"VendorID": KEPT.format("vendor_id"),
+         "RatecodeID": KEPT.format("ratecode_id"),
+         "payment_type": KEPT.format("payment_type"),
+         "PULocationID": KEPT.format("pu_location_id"),
+         "DOLocationID": KEPT.format("do_location_id"),
          "passenger_count": "passenger_count"}
 # The warehouse aggregates, in the order in which the checks consume them.
 AGGREGATES = ", ".join(
@@ -39,12 +43,14 @@ AGGREGATES = ", ".join(
        "coalesce(sum(cardinality(quality_flags)), 0)",
        "min(tpep_pickup_datetime)", "max(tpep_pickup_datetime)",
        "min(tpep_dropoff_datetime)", "max(tpep_dropoff_datetime)",
-       "count(request_source)", "count(store_and_fwd_flag)"])
+       "count(request_source)",
+       f"count({KEPT.format('store_and_fwd_flag')})"])
 AGGREGATE_QUERY = (f"SELECT {AGGREGATES} FROM dw.fact_trip "
                    "WHERE source_month = %s")
 GROUP_QUERY = ("SELECT to_char(tpep_pickup_datetime, $$YYYY-MM-DD$$), "
-               "pu_location_id, sum(total_amount), count(total_amount) "
-               "FROM dw.fact_trip WHERE source_month = %s GROUP BY 1, 2")
+               f"{CODES['PULocationID']}, sum(total_amount), "
+               "count(total_amount) FROM dw.fact_trip "
+               "WHERE source_month = %s GROUP BY 1, 2")
 
 
 class Tally:
@@ -96,9 +102,9 @@ def compare_sums(tally, month, table, row):
     # The distance is a float, so its sums may differ by rounding only.
     lake_distance, distance = (pc.sum(table["trip_distance"]).as_py(),
                                row.pop(0))
-    tally.record(f"distance {month}", lake_distance, distance,
+    tally.record(f"{month} sum trip_distance", lake_distance, distance,
                  abs(lake_distance - distance) > 1e-9 * abs(distance))
-    tally.same(f"{month} count distance",
+    tally.same(f"{month} count trip_distance",
                pc.count(table["trip_distance"]).as_py(), row.pop(0))
 
 
