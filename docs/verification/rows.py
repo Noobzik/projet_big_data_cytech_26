@@ -84,11 +84,11 @@ def warehouse(connection, month, directory):
     select = ", ".join(
         f"{warehouse_expression(c)} AS \"{c}\"" for c in COLUMNS)
     path = os.path.join(directory, f"fact-{month}.csv")
-    # The month comes from MONTHS, never from the user, so it is inlined.
+    # COPY takes no server-side parameter, so psycopg binds the month itself.
     with connection.cursor() as cursor, open(path, "wb") as target:
         with cursor.copy(f"COPY (SELECT {select} FROM dw.fact_trip WHERE "
-                         f"source_month = '{month}') TO STDOUT "
-                         "(FORMAT csv, HEADER)") as copy:
+                         "source_month = %s) TO STDOUT (FORMAT csv, HEADER)",
+                         (month,)) as copy:
             for data in copy:
                 target.write(data)
     connection.rollback()
