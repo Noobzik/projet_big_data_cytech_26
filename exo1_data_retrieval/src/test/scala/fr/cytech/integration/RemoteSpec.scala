@@ -20,8 +20,16 @@ import org.scalatest.funsuite.AnyFunSuite
 class RemoteSpec extends AnyFunSuite with BeforeAndAfterAll {
 
   private val Body = "contenu parquet simulé"
+  /** Tests d'une réponse HTTP : délais larges, pour ne pas échouer sur une machine chargée ou au démarrage à froid. */
+  private val wideTimeouts = HttpTimeouts(Duration.ofSeconds(5), Duration.ofSeconds(5))
+
+  /**
+   * Tests d'un timeout : délais courts pour rester rapides. Une réponse lente ne peut que déclencher le timeout
+   * plus tôt, c'est-à-dire l'erreur attendue : ces tests ne dépendent pas de la vitesse de la machine.
+   */
   private val shortTimeouts = HttpTimeouts(Duration.ofSeconds(2), Duration.ofMillis(300))
   private val release = new CountDownLatch(1)
+  /** Un thread par requête : le handler bloqué de 2025-04 ne retarde pas les autres tests (l'executor par défaut n'en a qu'un). */
   private val executor = Executors.newCachedThreadPool()
 
   private val server: HttpServer = {
@@ -63,18 +71,18 @@ class RemoteSpec extends AnyFunSuite with BeforeAndAfterAll {
   private def url(year: Int, month: Int): String = Sources.url(YearMonth.of(year, month), baseUrl)
 
   test("un mois absent (HTTP 404) est signalé avec son URL") {
-    val e = intercept[FileNotFoundException](Main.openRemote(url(2025, 2), shortTimeouts))
+    val e = intercept[FileNotFoundException](Main.openRemote(url(2025, 2), wideTimeouts))
     assert(e.getMessage.contains("HTTP 404"))
     assert(e.getMessage.contains("yellow_tripdata_2025-02.parquet"))
   }
 
   test("un mois pas encore publié (HTTP 403) est signalé comme tel") {
-    val e = intercept[FileNotFoundException](Main.openRemote(url(2030, 1), shortTimeouts))
+    val e = intercept[FileNotFoundException](Main.openRemote(url(2030, 1), wideTimeouts))
     assert(e.getMessage.contains("HTTP 403 (mois probablement pas encore publié par la TLC)"))
   }
 
   test("un mois publié (HTTP 200) est lu en entier") {
-    val in = Main.openRemote(url(2025, 1), shortTimeouts)
+    val in = Main.openRemote(url(2025, 1), wideTimeouts)
     try assert(new String(in.readAllBytes(), UTF_8) == Body)
     finally in.close()
   }
@@ -91,7 +99,7 @@ class RemoteSpec extends AnyFunSuite with BeforeAndAfterAll {
   test("un mois non publié est signalé et les mois suivants sont quand même traités") {
     val months = Seq(YearMonth.of(2025, 1), YearMonth.of(2025, 2), YearMonth.of(2030, 1), YearMonth.of(2025, 3))
     val report = Main.processAll(months) { month =>
-      val in = Main.openRemote(Sources.url(month, baseUrl), shortTimeouts)
+      val in = Main.openRemote(Sources.url(month, baseUrl), wideTimeouts)
       try in.readAllBytes()
       finally in.close()
     }
