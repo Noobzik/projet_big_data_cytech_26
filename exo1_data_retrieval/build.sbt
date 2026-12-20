@@ -15,3 +15,6 @@ libraryDependencies += "org.apache.spark" %% "spark-sql" % "4.2.0"
 libraryDependencies += "org.apache.spark" %% "spark-hadoop-cloud" % "4.2.0"
 // https://mvnrepository.com/artifact/org.scalatest/scalatest
 libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % Test
+
+Compile / run / fork := true
+Compile / run / javaOptions += "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED"

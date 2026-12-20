@@ -21,3 +21,6 @@ libraryDependencies += "org.postgresql" % "postgresql" % "42.7.8"
 // Les tests démarrent Spark : on les lance dans une JVM séparée avec l'option nécessaire à Java 17
 Test / fork := true
 Test / javaOptions += "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED"
+
+Compile / run / fork := true
+Compile / run / javaOptions += "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED"
