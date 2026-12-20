@@ -1,0 +1,16 @@
+.env
+
+.idea/
+
+# Scala / sbt : fichiers générés
+**/target/
+**/.bsp/
+.bloop/
+.metals/
+
+# gros fichiers (éviter de les stocker sur le repo)
+data/*
+
+.venv/
+
+exo6_airflow/logs/*
