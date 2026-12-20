@@ -1,0 +1,2 @@
+# Conserver les octets du référentiel officiel, y compris ses fins de ligne CRLF.
+exo3_sql_olap/references/taxi_zone_lookup.csv -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

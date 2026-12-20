@@ -1,0 +1,50 @@
+ mois_source | courses_attendues | courses_chargees | effectif_conforme |           charge_le
+-------------+-------------------+------------------+-------------------+-------------------------------
+ 2026-09-01  |           3876044 |          3876044 | t                 | 2026-11-10 22:17:53.367347+00
+(1 row)
+
+ annee | mois | nombre_courses | montant_total_usd | prix_moyen_usd | duree_moyenne_minutes
+-------+------+----------------+-------------------+----------------+-----------------------
+  2009 |    1 |              1 |             99.73 |          99.73 |                 50.00
+  2026 |    8 |              2 |            304.55 |         152.28 |                 45.83
+  2026 |    9 |        3876022 |      124556006.29 |          32.14 |                 18.75
+  2026 |   10 |             19 |            430.21 |          22.64 |                 79.46
+(4 rows)
+
+ arrondissement | nombre_courses | montant_total_usd
+----------------+----------------+-------------------
+ Manhattan      |        3382479 |       94526027.14
+ Queens         |         346230 |       23691444.95
+ Brooklyn       |         121235 |        5067042.00
+ Bronx          |          19964 |         856513.26
+ Unknown        |           3471 |         143317.21
+ N/A            |           1809 |         196782.30
+ EWR            |            434 |          50247.53
+ Staten Island  |            422 |          25466.39
+(8 rows)
+
+    paiement    | nombre_courses | pourboire_moyen_pct
+----------------+----------------+---------------------
+ Flex Fare trip |        1190413 |                0.82
+ Credit card    |        2332127 |               14.19
+ Cash           |         321102 |                0.00
+ No charge      |          10509 |                0.01
+ Dispute        |          21891 |                0.00
+ Unknown        |              2 |               20.76
+(6 rows)
+
+          indicateur           | nombre_courses
+-------------------------------+----------------
+ source_demande_absente        |        2685952
+ composante_tarifaire_absente  |        1190413
+ passagers_absents             |        1190413
+ tarif_absent                  |        1190413
+ transmission_absente          |        1190413
+ distance_zero                 |         147158
+ tarif_code_99                 |          96707
+ total_negatif                 |          14688
+ composante_tarifaire_negative |          14669
+ tarif_compteur_negatif        |          14190
+ passagers_zero                |          10537
+ depart_hors_mois              |             22
+(12 rows)

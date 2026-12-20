@@ -1,0 +1,7 @@
+sens,aeroport,nb_courses,prix_moyen,duree_moyenne_min,distance_moyenne
+Vers l'aéroport,LaGuardia Airport,40189,70.57,30.26,9.97
+Vers l'aéroport,Newark Airport,7013,131.82,40.6,15.98
+Vers l'aéroport,JFK Airport,34566,84.73,41.99,17.94
+Depuis l'aéroport,LaGuardia Airport,100039,71.25,34.1,9.54
+Depuis l'aéroport,Newark Airport,434,115.78,1.25,0.56
+Depuis l'aéroport,JFK Airport,151618,78.82,45.04,14.89

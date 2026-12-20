@@ -1,5 +1,25 @@
 services:
 
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taxi_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-taxi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taxi_local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01-creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02-insertion.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - spark-net
+
   rustfs:
     image: rustfs/rustfs:latest
     container_name: rustfs
@@ -73,3 +93,4 @@ networks:
 
 volumes:
   rustfs-data:
+  postgres-data:

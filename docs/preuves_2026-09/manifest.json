@@ -1,0 +1,22 @@
+{
+  "fichier": "yellow_tripdata_2026-09.parquet",
+  "source_officielle": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2026-09.parquet",
+  "taille_octets": 67374896,
+  "sha256_local_et_objet_rustfs": "32d8d883e3fb9c0d681f4d47b205afe0fcb2a4830739673b4dd3bafbac9b0086",
+  "objet_rustfs": "s3a://taxi-datalake/nyc_raw/yellow_tripdata_2026-09.parquet",
+  "rustfs": {
+    "service": "rustfs-endpoint",
+    "status": "ok",
+    "version": "1.0.5"
+  },
+  "mode_spark": "local[*], ActiveProcessorCount=4, Xmx3g",
+  "fichiers_code_sha256": {
+    "exo1_data_retrieval/src/main/scala/Main.scala": "b52c1f277d3cbd908644f15dd77e6e6dd5591000fdd9ff75da492ffb96519ed5",
+    "exo2_data_ingestion/src/main/scala/NettoyerTaxisJaunes.scala": "1b82f4184df075c2bcee89e59cc86f380671de7b01052a23162422ae10c0837a",
+    "exo2_data_ingestion/src/main/scala/EntrepotPostgres.scala": "b7dde3fb869282831874893c3f18632b19371c84c95525a4b36fb799b40c8f58",
+    "exo2_data_ingestion/src/main/scala/VerifierTaxisPostgres.scala": "9705a7a45a9b0b122914c59ca46607c75764b8e996200fe6e1ed36c6b703a1bb",
+    "exo2_data_ingestion/src/main/resources/chargement.sql": "6e237e2b1365d7f7387abd837bb3803555405bdab42cf7d119485d2a7949c457",
+    "exo3_sql_olap/creation.sql": "6c59677c2369e03293e41c908d4135038c02c997f40fcf0127261c971e128bbb",
+    "exo3_sql_olap/insertion.sql": "1870b4793922dd4a86746ee125d091399a97f5cbd83e6a8f680ec1bc2d47216b"
+  }
+}

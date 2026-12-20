@@ -1,0 +1,119 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading project definition from /home/kabore-wendpegre/Projets/Projet-Data-Engineering-pour-l-intelligence-Artificielle/exo2_data_ingestion/project
+[info] loading settings for project root from build.sbt, collecte.sbt...
+[info] set current project to exo2_data_ingestion (in build file:/home/kabore-wendpegre/Projets/Projet-Data-Engineering-pour-l-intelligence-Artificielle/exo2_data_ingestion/)
+[info] Defining Compile / run / javaOptions
+[info] The new value will be used by Compile / run / forkOptions, Compile / run / runner, Test / javaOptions
+[info] Reapplying settings...
+[info] set current project to exo2_data_ingestion (in build file:/home/kabore-wendpegre/Projets/Projet-Data-Engineering-pour-l-intelligence-Artificielle/exo2_data_ingestion/)
+[info] running (fork) NettoyerTaxisJaunes 2026-09 --postgres
+[error] Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+[error] 26/11/10 23:16:44 WARN Utils: Your hostname, kabore-wendpegre-HP-ENVY-x360-2-in-1-Laptop-13-bf0xxx, resolves to a loopback address: 127.0.1.1; using 172.20.10.8 instead (on interface wlo1)
+[error] 26/11/10 23:16:44 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+[error] 26/11/10 23:16:44 INFO SparkContext: Running Spark version 4.2.0
+[error] 26/11/10 23:16:44 INFO SparkContext: OS info Linux, 7.0.0-38-generic, amd64
+[error] 26/11/10 23:16:44 INFO SparkContext: Java version 17.0.21.0.3+1-1-24.04.1-Ubuntu
+[error] 26/11/10 23:16:44 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[error] 26/11/10 23:16:44 INFO ResourceUtils: ==============================================================
+[error] 26/11/10 23:16:44 INFO ResourceUtils: No custom resources configured for spark.driver.
+[error] 26/11/10 23:16:44 INFO ResourceUtils: ==============================================================
+[error] 26/11/10 23:16:44 INFO SparkContext: Submitted application: Exo1-Collecte
+[error] 26/11/10 23:16:44 INFO SecurityManager: Changing view acls to: kabore-wendpegre
+[error] 26/11/10 23:16:44 INFO SecurityManager: Changing modify acls to: kabore-wendpegre
+[error] 26/11/10 23:16:44 INFO SecurityManager: Changing view acls groups to: kabore-wendpegre
+[error] 26/11/10 23:16:44 INFO SecurityManager: Changing modify acls groups to: kabore-wendpegre
+[error] 26/11/10 23:16:44 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: kabore-wendpegre groups with view permissions: EMPTY; users with modify permissions: kabore-wendpegre; groups with modify permissions: EMPTY; RPC SSL disabled
+[error] 26/11/10 23:16:45 INFO Utils: Successfully started service 'sparkDriver' on port 44539.
+[error] 26/11/10 23:16:45 INFO SparkEnv: Registering MapOutputTracker
+[error] 26/11/10 23:16:45 INFO SparkEnv: Registering BlockManagerMaster
+[error] 26/11/10 23:16:45 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+[error] 26/11/10 23:16:45 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+[error] 26/11/10 23:16:45 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+[error] 26/11/10 23:16:45 INFO DiskBlockManager: Created local directory at /tmp/blockmgr-fbc35b4f-33a8-4cbe-8163-1da28787329e
+[error] 26/11/10 23:16:45 INFO SparkEnv: Registering OutputCommitCoordinator
+[error] 26/11/10 23:16:45 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+[error] 26/11/10 23:16:45 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+[error] 26/11/10 23:16:45 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+[error] 26/11/10 23:16:45 INFO ResourceProfile: Limiting resource is cpu
+[error] 26/11/10 23:16:45 INFO ResourceProfileManager: Added ResourceProfile id: 0
+[error] 26/11/10 23:16:45 INFO SecurityManager: Changing view acls to: kabore-wendpegre
+[error] 26/11/10 23:16:45 INFO SecurityManager: Changing modify acls to: kabore-wendpegre
+[error] 26/11/10 23:16:45 INFO SecurityManager: Changing view acls groups to: kabore-wendpegre
+[error] 26/11/10 23:16:45 INFO SecurityManager: Changing modify acls groups to: kabore-wendpegre
+[error] 26/11/10 23:16:45 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: kabore-wendpegre groups with view permissions: EMPTY; users with modify permissions: kabore-wendpegre; groups with modify permissions: EMPTY; RPC SSL disabled
+[error] 26/11/10 23:16:45 INFO Executor: Starting executor ID driver on host 172.20.10.8
+[error] 26/11/10 23:16:45 INFO Executor: Running Spark version 4.2.0
+[error] 26/11/10 23:16:45 INFO Executor: OS info Linux, 7.0.0-38-generic, amd64
+[error] 26/11/10 23:16:45 INFO Executor: Java version 17.0.21.0.3+1-1-24.04.1-Ubuntu
+[error] 26/11/10 23:16:45 INFO Executor: Starting executor with user classpath (userClassPathFirst = false): ''
+[error] 26/11/10 23:16:45 INFO Executor: Created or updated repl class loader org.apache.spark.util.MutableURLClassLoader@fe42a09 for default.
+[error] 26/11/10 23:16:45 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 40879.
+[error] 26/11/10 23:16:45 INFO NettyBlockTransferService: Server created on 127.0.0.1:40879
+[error] 26/11/10 23:16:45 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+[error] 26/11/10 23:16:45 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, 127.0.0.1, 40879, None)
+[error] 26/11/10 23:16:45 INFO BlockManagerMasterEndpoint: Registering block manager 127.0.0.1:40879 with 1663.2 MiB RAM, BlockManagerId(driver, 127.0.0.1, 40879, None)
+[error] 26/11/10 23:16:45 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, 127.0.0.1, 40879, None)
+[error] 26/11/10 23:16:45 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, 127.0.0.1, 40879, None)
+[error] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[error] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[error] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[error] 26/11/10 23:16:46 WARN ConfigurationHelper: Option fs.s3a.connection.timeout is too low (5,000 ms). Setting to 15,000 ms instead
+[error] 26/11/10 23:16:49 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] [RUSTFS_OK] mois=2026-09 brut=3876044 relu=3876044 sortie=s3a://taxi-datalake/nyc_clean/yellow_tripdata_2026-09.parquet
+[info] [POSTGRES_OK] mois=2026-09 courses=3876044 lot=938a5b7e-d30d-4e1e-a1d3-49d62395b40b
+[success] Total time: 292 s (0:04:52.0), completed Nov 10, 2026, 11:21:33 PM
+[info] running (fork) VerifierTaxisPostgres 2026-09
+[error] Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+[error] 26/11/10 23:21:36 WARN Utils: Your hostname, kabore-wendpegre-HP-ENVY-x360-2-in-1-Laptop-13-bf0xxx, resolves to a loopback address: 127.0.1.1; using 172.20.10.8 instead (on interface wlo1)
+[error] 26/11/10 23:21:36 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+[error] 26/11/10 23:21:36 INFO SparkContext: Running Spark version 4.2.0
+[error] 26/11/10 23:21:36 INFO SparkContext: OS info Linux, 7.0.0-38-generic, amd64
+[error] 26/11/10 23:21:36 INFO SparkContext: Java version 17.0.21.0.3+1-1-24.04.1-Ubuntu
+[error] 26/11/10 23:21:36 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[error] 26/11/10 23:21:36 INFO ResourceUtils: ==============================================================
+[error] 26/11/10 23:21:36 INFO ResourceUtils: No custom resources configured for spark.driver.
+[error] 26/11/10 23:21:36 INFO ResourceUtils: ==============================================================
+[error] 26/11/10 23:21:36 INFO SparkContext: Submitted application: Exo1-Collecte
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing view acls to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing modify acls to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing view acls groups to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing modify acls groups to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: kabore-wendpegre groups with view permissions: EMPTY; users with modify permissions: kabore-wendpegre; groups with modify permissions: EMPTY; RPC SSL disabled
+[error] 26/11/10 23:21:36 INFO Utils: Successfully started service 'sparkDriver' on port 33773.
+[error] 26/11/10 23:21:36 INFO SparkEnv: Registering MapOutputTracker
+[error] 26/11/10 23:21:36 INFO SparkEnv: Registering BlockManagerMaster
+[error] 26/11/10 23:21:36 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+[error] 26/11/10 23:21:36 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+[error] 26/11/10 23:21:36 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+[error] 26/11/10 23:21:36 INFO DiskBlockManager: Created local directory at /tmp/blockmgr-42283a98-3a6e-44c7-bd5d-6ea228686662
+[error] 26/11/10 23:21:36 INFO SparkEnv: Registering OutputCommitCoordinator
+[error] 26/11/10 23:21:36 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+[error] 26/11/10 23:21:36 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+[error] 26/11/10 23:21:36 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+[error] 26/11/10 23:21:36 INFO ResourceProfile: Limiting resource is cpu
+[error] 26/11/10 23:21:36 INFO ResourceProfileManager: Added ResourceProfile id: 0
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing view acls to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing modify acls to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing view acls groups to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: Changing modify acls groups to: kabore-wendpegre
+[error] 26/11/10 23:21:36 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: kabore-wendpegre groups with view permissions: EMPTY; users with modify permissions: kabore-wendpegre; groups with modify permissions: EMPTY; RPC SSL disabled
+[error] 26/11/10 23:21:37 INFO Executor: Starting executor ID driver on host 172.20.10.8
+[error] 26/11/10 23:21:37 INFO Executor: Running Spark version 4.2.0
+[error] 26/11/10 23:21:37 INFO Executor: OS info Linux, 7.0.0-38-generic, amd64
+[error] 26/11/10 23:21:37 INFO Executor: Java version 17.0.21.0.3+1-1-24.04.1-Ubuntu
+[error] 26/11/10 23:21:37 INFO Executor: Starting executor with user classpath (userClassPathFirst = false): ''
+[error] 26/11/10 23:21:37 INFO Executor: Created or updated repl class loader org.apache.spark.util.MutableURLClassLoader@577bfadb for default.
+[error] 26/11/10 23:21:37 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 36267.
+[error] 26/11/10 23:21:37 INFO NettyBlockTransferService: Server created on 127.0.0.1:36267
+[error] 26/11/10 23:21:37 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+[error] 26/11/10 23:21:37 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, 127.0.0.1, 36267, None)
+[error] 26/11/10 23:21:37 INFO BlockManagerMasterEndpoint: Registering block manager 127.0.0.1:36267 with 1663.2 MiB RAM, BlockManagerId(driver, 127.0.0.1, 36267, None)
+[error] 26/11/10 23:21:37 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, 127.0.0.1, 36267, None)
+[error] 26/11/10 23:21:37 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, 127.0.0.1, 36267, None)
+[error] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[error] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[error] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[error] 26/11/10 23:21:42 WARN ConfigurationHelper: Option fs.s3a.connection.timeout is too low (5,000 ms). Setting to 15,000 ms instead
+[error] 26/11/10 23:21:44 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] [CONTROLE_POSTGRES_OK] mois=2026-09 courses=3876044 colonnes=26 rapport=../docs/controle_postgres_2026-09.md
+[success] Total time: 36 s, completed Nov 10, 2026, 11:22:09 PM

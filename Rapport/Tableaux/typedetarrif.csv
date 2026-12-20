@@ -1,0 +1,8 @@
+tarif,nb_courses,prix_moyen,distance_moyenne
+Standard rate,2448578,26.73,2.67
+Non renseigné (NULL source),1190413,36.46,8.72
+Null/unknown (code TLC 99),96707,25.16,3.4
+JFK,91759,92.98,17.34
+Negotiated fare,30962,87.48,4.66
+Newark,9897,97.56,12.56
+Nassau or Westchester,7706,138.36,21.33

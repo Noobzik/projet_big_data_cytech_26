@@ -1,0 +1,63 @@
+{
+  "source": "docs/bilan_rustfs_2026-09.md",
+  "controle": "effectifs des indicateurs RustFS et PostgreSQL",
+  "conforme": true,
+  "indicateurs": {
+    "tarif_absent": {
+      "rustfs": 1190413,
+      "postgres": 1190413
+    },
+    "tarif_code_99": {
+      "rustfs": 96707,
+      "postgres": 96707
+    },
+    "transmission_absente": {
+      "rustfs": 1190413,
+      "postgres": 1190413
+    },
+    "passagers_absents": {
+      "rustfs": 1190413,
+      "postgres": 1190413
+    },
+    "passagers_zero": {
+      "rustfs": 10537,
+      "postgres": 10537
+    },
+    "distance_zero": {
+      "rustfs": 147158,
+      "postgres": 147158
+    },
+    "tarif_compteur_negatif": {
+      "rustfs": 14190,
+      "postgres": 14190
+    },
+    "total_negatif": {
+      "rustfs": 14688,
+      "postgres": 14688
+    },
+    "zone_depart_a_verifier": {
+      "rustfs": 0,
+      "postgres": 0
+    },
+    "zone_arrivee_a_verifier": {
+      "rustfs": 0,
+      "postgres": 0
+    },
+    "depart_hors_mois": {
+      "rustfs": 22,
+      "postgres": 22
+    },
+    "composante_tarifaire_absente": {
+      "rustfs": 1190413,
+      "postgres": 1190413
+    },
+    "composante_tarifaire_negative": {
+      "rustfs": 14669,
+      "postgres": 14669
+    },
+    "source_demande_absente": {
+      "rustfs": 2685952,
+      "postgres": 2685952
+    }
+  }
+}

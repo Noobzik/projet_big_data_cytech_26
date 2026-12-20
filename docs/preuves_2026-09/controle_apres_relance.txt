@@ -1,0 +1,48 @@
+BEGIN
+          controle_le          |  base   |                                                       version
+-------------------------------+---------+----------------------------------------------------------------------------------------------------------------------
+ 2026-11-10 22:26:11.989787+00 | taxi_dw | PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+ mois_source |                lot_id                | courses_attendues | courses_chargees | effectif_conforme |           charge_le
+-------------+--------------------------------------+-------------------+------------------+-------------------+-------------------------------
+ 2026-09-01  | 938a5b7e-d30d-4e1e-a1d3-49d62395b40b |           3876044 |          3876044 | t                 | 2026-11-10 22:17:53.367347+00
+(1 row)
+
+ courses | somme_compteur_usd | somme_total_usd | somme_distance_miles | somme_duree_secondes |   premier_depart    |   dernier_depart    | tarifs_absents | tarifs_code_99 | passagers_absents | passagers_zero | transmissions_absentes | totaux_negatifs | zones_techniques
+---------+--------------------+-----------------+----------------------+----------------------+---------------------+---------------------+----------------+----------------+-------------------+----------------+------------------------+-----------------+------------------
+ 3876044 |        89528705.39 |    124556840.78 |      19261781.870000 |    4361170469.000000 | 2009-01-01 09:32:44 | 2026-10-07 07:40:40 |        1190413 |          96707 |           1190413 |          10537 |                1190413 |           14688 |                0
+(1 row)
+
+          indicateur           | nombre_courses
+-------------------------------+----------------
+ composante_tarifaire_absente  |        1190413
+ composante_tarifaire_negative |          14669
+ depart_hors_mois              |             22
+ distance_zero                 |         147158
+ passagers_absents             |        1190413
+ passagers_zero                |          10537
+ source_demande_absente        |        2685952
+ tarif_absent                  |        1190413
+ tarif_code_99                 |          96707
+ tarif_compteur_negatif        |          14190
+ total_negatif                 |          14688
+ transmission_absente          |        1190413
+(12 rows)
+
+ erreurs_de_coherence
+----------------------
+                    0
+(1 row)
+
+ references_manquantes
+-----------------------
+                     0
+(1 row)
+
+ lignes_staging_restantes
+--------------------------
+                        0
+(1 row)
+
+COMMIT

@@ -1,0 +1,9 @@
+arrondissement,nb_courses,chiffre_affaires,prix_moyen,part_pct
+Manhattan,3382459,94525580.48,27.95,87.3
+Queens,346228,23691057.12,68.43,8.9
+Brooklyn,121235,5067042.0,41.8,3.1
+Bronx,19964,856513.26,42.9,0.5
+Unknown,3471,143317.21,41.29,0.1
+N/A,1809,196782.3,108.78,0.0
+EWR,434,50247.53,115.78,0.0
+Staten Island,422,25466.39,60.35,0.0

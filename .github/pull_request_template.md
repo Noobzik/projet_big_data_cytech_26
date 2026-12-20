@@ -6,7 +6,7 @@ List every member who contributed to this submission (full name + student ID, if
 
 | # | Full name | Class      |
 |---|-----------|------------|
-| 1 |           |            |
+| 1 | Wendpêgré KABORE |            |
 | 2 |           |            |
 | 3 |           |            |
 | 4 |           |            |

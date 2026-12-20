@@ -1,0 +1,12 @@
+
+*.parquet
+.DS_Store
+target/
+.idea/
+.bsp/
+**/project/target/
+**/project/project/
+.env
+.venv/
+__pycache__/
+__marimo__/

@@ -1,0 +1,14 @@
+{
+  "conforme": true,
+  "lot_initial": "99caa706-6565-4578-90ec-66a3f24d1cf8",
+  "apres_relance": {
+    "lot_id": "938a5b7e-d30d-4e1e-a1d3-49d62395b40b",
+    "nombre_attendu": 3876044,
+    "charge_le": "2026-11-10T22:17:53.367347+00:00",
+    "nombre_charge": 3876044,
+    "lignes_staging": 0,
+    "nombre_lots_mois": 1
+  },
+  "effectif_inchange": true,
+  "agregats_et_empreinte_inchanges": true
+}

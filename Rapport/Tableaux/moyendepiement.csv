@@ -1,0 +1,7 @@
+paiement,nb_courses,prix_moyen,pourboire_moyen,pourboire_pct
+Credit card,2332108,31.01,4.48,14.19
+Flex Fare trip,1190413,36.46,0.29,0.82
+Cash,321099,26.69,0.0,0.0
+Dispute,21891,4.79,0.0,0.0
+No charge,10509,14.21,0.0,0.01
+Unknown,2,63.3,12.12,20.76
