@@ -1,4 +1,6 @@
-﻿# Exercices 3 et 4 — entrepôt et dashboard
+# Exercices 3 et 4 — entrepôt et dashboard
+
+*Partie rédigée par Rayane Kahlaoui (P3). Code : `exo3_sql_olap/` (schéma en flocon, référentiels, rôle en lecture seule, vérifications et benchmarks), `exo4_dashboard/` (dashboard Streamlit, carte des zones et formulaire de devis), `docker-compose.yml` (configuration du dashboard). PR : [#3](https://github.com/amasmoudi-tech/projet-big-data-groupe/pull/3), [#10](https://github.com/amasmoudi-tech/projet-big-data-groupe/pull/10), [#15](https://github.com/amasmoudi-tech/projet-big-data-groupe/pull/15), [#21](https://github.com/amasmoudi-tech/projet-big-data-groupe/pull/21).*
 
 ## Périmètre vérifié
 
