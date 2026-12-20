@@ -187,4 +187,4 @@ Volume à prévoir : environ 1 Go par mois dans PostgreSQL, donc **20 à 30 Go p
 ## État
 
 - Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), règles de nettoyage implémentées et testées (`Cleaner`), branche 1 (parquet propre vers `nyc-clean`), branche 2 (chargement PostgreSQL idempotent avec suivi dans `etl_load`), 25 tests unitaires ; tout vérifié sur mars 2024
-- À faire : charger les autres mois (au moins deux ans)
+- Chargé : les 12 mois de 2024 et janvier 2025, dans `nyc-clean` et dans PostgreSQL
