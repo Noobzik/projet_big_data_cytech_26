@@ -1,7 +1,7 @@
 # Rapport de projet : Data Engineering pour l'Intelligence Artificielle
 
-**Auteur :** Pierre Guilleminot, ING3 Option IA GroupeA
-**Dépôt :** https://github.com/Mistydreamm/projet_big_data_cytech_26 (branche `dev`, PR vers `main`)
+**Auteur :** Pierre Guilleminot, ING3 Option IA GroupeA\
+**Dépôt :** https://github.com/Mistydreamm/projet_big_data_cytech_26 (branche `dev`, PR vers `main`)\
 **Données :** NYC TLC Yellow Taxi Trip Records, janvier 2025 (février 2025 également téléchargé)
 
 ---
