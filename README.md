@@ -41,7 +41,9 @@ July, with an RMSE of 10.0389 USD, above the 10 USD target. It was recorded on
 16 December 2026. M6.3 saves the tested model and estimates the total amount of one request
 with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
 [inference guide](exo5_ml_prediction_service/README.md#inference) gives the commands.
-M6 is complete, and M8.1 is ready to start.
+M6 is complete, and M8.1 is ready to start. The optional M7.2 estimates one request with the
+versioned model on an [interactive page](exo5_ml_prediction_service/README.md#interactive-page),
+offline, verified on 19 December 2026.
 
 ## Project Structure
 
@@ -135,7 +137,7 @@ uv run --locked flake8 .
 
 These checks require no Docker services or taxi data. The dashboard declares
 Altair, PyArrow, psycopg, and Streamlit. The prediction service declares NumPy,
-PyArrow, scikit-learn, and tzdata.
+PyArrow, scikit-learn, Streamlit, and tzdata.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 
