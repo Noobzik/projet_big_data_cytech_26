@@ -1,6 +1,6 @@
 # Exercise 5: predicting the price of a ride
 
-Predicts the **price of a yellow taxi ride when getting in the cab**, from the clean parquet of exercise 2 (branch 1, `nyc-clean` bucket). Training and inference are Python scripts (no notebook) in a uv project.
+Predicts the **price of a yellow taxi ride when getting in the cab**, from the clean parquet of exercise 2 (branch 1, `nyc-clean` bucket).
 
 ## Choices (made by the group)
 
@@ -15,22 +15,27 @@ Predicts the **price of a yellow taxi ride when getting in the cab**, from the c
 - **20% sample of each month** (`--sample-frac`), about 5 million training rides. A ride stays in the same part whatever the sample size.
 - **Filters** (same rules for training and test, based on the exercise 2 README): price > 0 (removes cancellations), distance and duration > 0, card and cash payments (`--payment-types 1 2`), price ≤ $500 (`--max-price`).
 
-## Variables of the model
+## The two models
 
-LightGBM is trained on 11 variables, all computed from what the customer knows when getting in the cab: the two zones, the date and time, the rate code and the vendor.
+Both are LightGBM models with the same settings (see "Commands of the LightGBM runs"), trained on the same rides.
+
+- **Model A, `lightgbm_final`** (used by `predict.py` and the web page): the 11 variables below, all computed from what the customer knows when getting in the cab: the two zones, the date and time, the rate code and the vendor. The distance and duration are estimated from the zones.
+- **Model B, `lightgbm_actual_distance`**: the same variables, with the real distance of the ride in place of the estimated one (`--use-actual-distance`). It plays the role of the pricing part of an application that knows the planned distance; trained on the distance actually driven (detours included, only known after the ride), its score is an optimistic bound.
+
+Every other LightGBM run of the Experiments is model A with one change.
 
 | # | Variable | Type | Computed from |
 |---|---|---|---|
 | 1 | `pickup_location_id` | category | pickup zone |
 | 2 | `dropoff_location_id` | category | dropoff zone |
-| 3 | `rate_code_id` | category | rate code (found from the zones by the web page) |
+| 3 | `rate_code_id` | category | rate code recorded in the data (the web page suggests it from the zones, and it can be changed) |
 | 4 | `vendor_id` | category | company of the taxi's meter |
 | 5 | `hour_band` | category | pickup time: night (0-5h), morning peak (6-9h), day (10-15h), evening peak (16-19h), evening (20-23h) |
 | 6 | `hour` | number | pickup time |
 | 7 | `day_of_week` | number | pickup date (0 = Monday) |
 | 8 | `is_weekend` | 0 or 1 | pickup date |
 | 9 | `month` | number | pickup date |
-| 10 | `est_distance` | number | median distance of the training rides between the two zones |
+| 10 | `est_distance` | number | median distance of the training rides between the two zones (model B: the real distance) |
 | 11 | `est_duration` | number | median duration of the training rides between the two zones, in the same hour band |
 
 The target is `price = total_amount - tip_amount`. Variables 10 and 11 are learned on the training rides only; for a pair of zones with fewer than 20 training rides, they fall back to the medians of the pickup zone, then of the whole city. The time variables let the model learn the fixed surcharges: $1 from 8 PM to 6 AM, $2.50 on weekdays from 4 PM to 8 PM.
@@ -59,7 +64,7 @@ uv run pytest                                                             # unit
 uv run flake8 app.py src scripts tests                                      # PEP 8
 ```
 
-Model files are not committed: train a model before using `predict.py` (see "Results" for the command of `lightgbm_final`).
+Model files are not committed: train a model before using `predict.py` (see "Commands of the LightGBM runs").
 
 `prepare_data.py` is optional: `train.py` reads RustFS itself when a month is not cached yet. The cache (`data/processed/exo5/`, ignored by git) avoids reading RustFS again for each run (about 60 MB per month).
 
@@ -149,7 +154,8 @@ Random split on 2024, 20% of each month: 4,965,887 training rides, 1,064,121 val
 | same with the real distance (for comparison) | 6.86 | | | | |
 | `baseline_pair_mean`: mean price of the training rides between the same two zones | 8.08 | 7.97 | 6.60 | 3.85 | 0.84 |
 | `baseline_pair_rate_hour_mean`: same, per rate code, hour and weekend flag | 7.53 | 7.38 | 6.16 | 3.47 | 0.86 |
-| `lightgbm_final`: **the final model** | **6.11** | **5.99** | **4.50** | 2.95 | 0.91 |
+| `lightgbm_final`: **model A** | **6.11** | **5.99** | **4.50** | 2.95 | 0.91 |
+| `lightgbm_actual_distance`: model B (real distance) | 3.88 | 3.81 | 3.11 | 1.86 | 0.96 |
 
 What to remember:
 
@@ -184,7 +190,7 @@ The hypothesis is only partly true:
 
 | Run | What changes | Validation RMSE | Common routes (97.1%) | Rare routes (1.9%) | Leaving the city (0.9%) |
 |---|---|---|---|---|---|
-| `lightgbm_final` | | 6.11 | 4.29 | 9.64 | 44.2 |
+| `lightgbm_final` (model A) | | 6.11 | 4.29 | 9.64 | 44.2 |
 | `lightgbm_no_month` | no month variable | 6.16 | 4.37 | 9.66 | 44.2 |
 | `lightgbm_no_route_estimates` | no estimated distance and duration | 6.13 | 4.32 | 9.64 | 44.2 |
 | `lightgbm_map_fallback` | rare routes: distance from the map | 6.08 | 4.29 | **8.53** | 44.2 |
@@ -193,7 +199,7 @@ The hypothesis is only partly true:
 | `lightgbm_usual_rate_code` | rate code found from the zones, at training and at prediction | 6.90 | 4.90 | 11.41 | 49.0 |
 | `lightgbm_min_pair_1` | every zone pair trusted, even if seen once (`--min-pair-count 1`) | 6.22 | | | |
 | `lightgbm_with_tip` | target with the tip (another target: compare its RMSE only) | 7.39 | | | |
-| `lightgbm_actual_distance` | the real distance (not known when getting in) | **3.88** | 2.95 | 6.87 | 25.2 |
+| `lightgbm_actual_distance` (model B) | the real distance (not known when getting in) | **3.88** | 2.95 | 6.87 | 25.2 |
 
 What they show:
 
@@ -226,12 +232,13 @@ Each one takes 5 to 20 minutes depending on the computer, and needs the 12 month
 ```
 uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --evaluate-test --run-name lightgbm_final
 uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --no-month --run-name lightgbm_no_month
+uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --use-actual-distance --evaluate-test --run-name lightgbm_actual_distance
 uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --param num_leaves=255 --param min_child_samples=2000 --param colsample_bytree=0.8 --param cat_smooth=50 --param cat_l2=50 --param min_data_per_group=100 --no-month --train-months 2024-01 2024-02 2024-03 2024-04 2024-05 2024-06 2024-07 2024-08 2024-09 2024-10 --test-months 2024-11 2024-12 --run-name lightgbm_time_split
 ```
 
 ### Limits
 
-- **Rare routes are poorly priced.** The model does not know where the zones are: it learns the distance of each route from past rides. Only 9% of the possible pairs of zones have the 20 training rides needed. For the others, it uses the typical distance of the rides leaving the pickup zone, which can be very wrong: from Bayside to College Point, it assumes 8.8 miles when the zones are 3.7 miles apart in a straight line, and the price is too high. These routes are only 1.8% of the rides inside the city, so they barely change the overall score, but their RMSE is 11.9, against 4.5 for the known routes (validation rides of October 2024). A customer choosing zones at random would often meet this case, so the web page replaces the price with a red box. Estimating the distance of these routes from the map (`--route-fallback map`) brings their RMSE from 9.64 to 8.53 (see Experiments); it is not used by the final model yet.
+- **Rare routes are poorly priced.** The model does not know where the zones are: it learns the distance of each route from past rides. Only 9% of the possible pairs of zones have the 20 training rides needed. For the others, it uses the typical distance of the rides leaving the pickup zone, which can be very wrong: from Bayside to College Point, it assumes 8.8 miles when the zones are 3.7 miles apart in a straight line, and the price is too high. These routes are only 1.8% of the rides inside the city, so they barely change the overall score, but their RMSE is 11.9, against 4.5 for the known routes (validation rides of October 2024). A customer choosing zones at random would often meet this case, so the web page replaces the price with a red box. Estimating the distance of these routes from the map (`--route-fallback map`) brings their RMSE from 9.64 to 8.53 (see Experiments); it is not used by model A yet.
 - The settings were chosen with validation rides from the whole year, including November and December: the check over time is not fully independent. They were also chosen before the number of passengers was removed.
 - The test part was used twice: before and after removing the number of passengers. That choice was made on the taxi rates and the validation part, not on the test score.
 - The model is valid for the 2024 rates: the congestion fee (`cbd_congestion_fee`), in force since January 2025, is not included. On January 2025, the model still gets an RMSE of 5.65, but predicts about $0.51 too low on the rides paying the fee.
@@ -239,6 +246,6 @@ uv run python scripts/train.py --model lightgbm --param n_estimators=1100 --para
 ## Status
 
 - Done: uv project, loading and cache of `nyc-clean`, input checks, `RouteStats`, random split per month, check over time, baselines, LightGBM tuned and tested, experiments (`scripts/experiments.py`), test on January 2025, web page, unit tests, flake8
-- To decide: whether the final model uses the map fallback for rare routes
-- To do: results and justification of the target in the report (`docs/`)
+- To decide: whether model A uses the map fallback for rare routes
+- Report: written (`docs/report/`)
 
