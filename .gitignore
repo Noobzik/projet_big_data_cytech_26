@@ -1,0 +1,12 @@
+data/*
+
+target/
+project/target/
+project/project/
+.bsp/
+
+# Python (exo 4 and exo 5)
+.venv/
+__pycache__/
+.pytest_cache/
+exo5_ml_prediction_service/models/

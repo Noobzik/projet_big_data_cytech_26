@@ -1,0 +1,468 @@
+% Project report: Data Engineering for Artificial Intelligence (CY Tech)
+% Compile with pdflatex (Overleaf: upload this folder, main file report.tex).
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.8cm,columnsep=0.7cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{titlesec}
+\titleformat*{\section}{\large\bfseries}
+\titleformat*{\subsection}{\normalsize\bfseries}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\setlist{nosep,leftmargin=*}
+\captionsetup{font=small,labelfont=bf}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}p{1.15cm}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Emails: fill in the braces. An empty one prints a grey placeholder.
+\newcommand{\email}[1]{\if\relax\detokenize{#1}\relax\textcolor{gray}{[email]}\else\href{mailto:#1}{#1}\fi}
+% No hyphenation inside the boxes of the warehouse schema.
+\newcommand{\nohyphen}{\hyphenpenalty=10000\exhyphenpenalty=10000\relax}
+% Dashboard screenshot: shows figures/<name>.png once it exists, a placeholder before.
+\newcommand{\dashboardshot}[2]{\begin{figure}[h]\centering
+\IfFileExists{figures/#1.png}{\includegraphics[width=\columnwidth]{figures/#1.png}}%
+{\fcolorbox{red!70!black}{red!5}{\parbox[c][3.5cm][c]{\dimexpr\columnwidth-2\fboxsep-2\fboxrule}{\centering\small Screenshot to add:\\\texttt{figures/#1.png}}}}
+\caption{#2}\end{figure}}
+% A result still to be measured.
+\newcommand{\pending}{\textcolor{red!70!black}{\textit{soon}}}
+% Text still to be written.
+\newcommand{\todo}[1]{\noindent\fcolorbox{red!70!black}{red!5}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{To do:} #1}}}
+
+\title{\vspace{-1.2cm}\Large\bfseries New York Yellow Taxis: from a Data Lake to a Price Prediction Service\\[0.3em]
+\large\normalfont Data Engineering for Artificial Intelligence, project report}
+
+\author{%
+\begin{tabular}{@{}>{\centering\arraybackslash}p{4.9cm}>{\centering\arraybackslash}p{4.9cm}>{\centering\arraybackslash}p{4.9cm}@{}}
+Efe \textsc{Tatar}$^{1,2}$ & Marius \textsc{Brosset}$^{1,2}$ & Thibaut \textsc{Laheurte}$^{1}$\\
+\small\ttfamily\email{efe.b.tatar@gmail.com} & \small\ttfamily\email{brossetmar@cy-tech.fr} & \small\ttfamily\email{thibaut.laheurte@etu.cyu.fr}\\[0.6em]
+\end{tabular}\\
+\begin{tabular}{@{}>{\centering\arraybackslash}p{4.9cm}>{\centering\arraybackslash}p{4.9cm}@{}}
+Nathan \textsc{Signoud}$^{1,2}$ & Capucine \textsc{Lardière}$^{1}$\\
+\small\ttfamily\email{signoudnat@cy-tech.fr} & \small\ttfamily\email{lardiereca@cy-tech.fr}\\
+\end{tabular}\\[0.8em]
+\small $^{1}$CY Tech, CY Cergy Paris Université \qquad $^{2}$Grenoble Ecole de Management}
+
+\date{\small December 2026\\[0.3em]\small Code: \href{https://github.com/efe-tatar/projet_big_data_cytech_26}{\texttt{github.com/efe-tatar/projet\_big\_data\_cytech\_26}}}
+
+\begin{document}
+
+\twocolumn[
+\begin{@twocolumnfalse}
+\maketitle
+\begin{abstract}
+\noindent We built a small but complete data platform on the public trip records of New York's yellow taxis. A Scala/Spark job collects the monthly files from the Taxi and Limousine Commission (TLC) into a Data Lake (RustFS, S3-compatible). A second Spark job validates them once and writes two branches: a clean Parquet dataset for machine learning, and a PostgreSQL Data Warehouse designed as a constellation schema. A dashboard reads the warehouse, and a LightGBM model, served by command-line scripts and a Streamlit web page, predicts the price of a ride from what a customer knows when getting in the cab. All of 2024 was processed (41.2 million rides, 0.008\% rejected as invalid). The model reaches a test RMSE of \$5.99, against \$9.06 for a meter-like linear baseline and a target of \$10, and keeps an RMSE of \$5.65 on January 2025, a month it never saw.
+\end{abstract}
+\vspace{1em}
+\end{@twocolumnfalse}
+]
+
+% ---------------------------------------------------------------------------
+\section{Introduction and architecture}
+
+The project reproduces, at a small scale, the data architecture of a large company. Raw data is first stored as it is in a \emph{Data Lake}, because its future value is unknown. Once a use is found, it is validated and integrated into a \emph{Data Warehouse} organised for analysis, which feeds a dashboard. The same validated data trains a machine learning model that predicts a business metric: the price of a ride.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 4mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=11mm, text width=22.5mm},
+  store/.style={box, fill=gray!12},
+  lab/.style={font=\scriptsize, midway, above, sloped},
+  >={Stealth[length=2mm]}]
+  \node[box] (tlc) {TLC website\\monthly Parquet};
+  \node[box, right=of tlc] (col) {Data collection\\Scala / Spark};
+  \node[store, right=of col] (raw) {Data Lake\\RustFS\\\texttt{nyc-raw}};
+  \node[box, right=of raw] (clean) {Cleaning job\\Scala / Spark\\(one per month)};
+  \node[store, above right=1mm and 7mm of clean] (cl) {RustFS\\\texttt{nyc-clean}};
+  \node[store, below right=1mm and 7mm of clean] (dw) {Data Warehouse\\PostgreSQL};
+  \node[box, right=of cl] (ml) {Price model\\LightGBM\\Streamlit page};
+  \node[box, right=of dw] (dash) {Dashboard};
+  \node[box, below=4mm of dw] (sql) {\texttt{creation.sql}\\\texttt{insertion.sql}};
+  \draw[->] (tlc) -- (col);
+  \draw[->] (col) -- (raw);
+  \draw[->] (raw) -- (clean);
+  \draw[->] (clean.east) -- node[lab]{branch 1} (cl.west);
+  \draw[->] (clean.east) -- node[lab, below]{branch 2} (dw.west);
+  \draw[->] (cl) -- (ml);
+  \draw[->] (dw) -- (dash);
+  \draw[->] (sql) -- (dw);
+\end{tikzpicture}
+\caption{Architecture of the pipeline. Grey boxes store data; white boxes are programs. A detailed version is given in Appendix~\ref{app:pipeline}.}
+\label{fig:architecture}
+\end{figure*}
+
+Figure~\ref{fig:architecture} shows the pipeline. Everything runs locally: \texttt{docker compose up -d} starts RustFS (the S3-compatible Data Lake, on \texttt{localhost:9000}), PostgreSQL 17 (the warehouse), and a Spark cluster of one master and two workers. The Spark jobs are written in Scala 2.13 with Spark 4.2 and Java 17 or 21; the machine learning part is a Python 3.12 project managed with \texttt{uv}.
+
+\paragraph{Data.} The TLC publishes one Parquet file per month, with one row per ride: pickup and dropoff times, pickup and dropoff \emph{zones} (265 taxi zones, not exact addresses), distance, rate code, payment type and the parts of the price. We processed the 12 months of 2024 (41.2 million rides) and January 2025, used to test the model on a month it never saw.
+
+% ---------------------------------------------------------------------------
+\section{Data collection and integration}
+
+The collection program (\texttt{exo1\_data\_retrieval}, Scala/Spark) has three commands, following the steps of the assignment:
+\begin{itemize}
+  \item \texttt{download}: TLC website $\rightarrow$ local folder \texttt{data/raw};
+  \item \texttt{upload}: local file $\rightarrow$ RustFS bucket \texttt{nyc-raw};
+  \item \texttt{ingest}: TLC website $\rightarrow$ RustFS directly, without writing to the local disk.
+\end{itemize}
+Each file is stored under a partitioned path, \texttt{nyc-raw/yellow/year=2024/month=01/}. Spark then adds the \texttt{year} and \texttt{month} columns when it reads the whole \texttt{yellow/} folder, and only reads the months it is asked for. After each upload, the program reads the file back from RustFS and prints its number of rows. Nine unit tests check the file names and addresses, the refusal of invalid months, the storage path expected by the next step, and the download itself, with a small local web server, so they need neither Internet nor RustFS.
+
+% ---------------------------------------------------------------------------
+\section{Data cleaning and multi-branch ingestion}
+
+\subsection{Profiling before cleaning}
+Before writing any rule, a \texttt{profile} command measured the quality of one month (March 2024, 3.58 million rides). It showed that most anomalies are real activity rather than errors:
+\begin{itemize}
+  \item \textbf{Missing values} all come from \emph{Flex Fare} rides (payment type 0, 11.9\%), whose price is set at booking: they have no rate code and no passenger count.
+  \item \textbf{Negative amounts} (1.6\%) are reversals: 88\% of them have a positive ``twin'' (same vendor, times and zones, opposite amount). Keeping both rows gives the right net revenue, but they must not be counted as two rides.
+  \item \textbf{Zero passengers} come almost only from vendor 1: the driver does not fill the field, so 0 means ``unknown''.
+  \item \textbf{\texttt{total\_amount} is not always the sum of its parts} (30.6\% of rides), mostly because vendor 1 counts the congestion surcharge twice. The total, which comes from the meter, is the reference.
+  \item \textbf{A time zone trap}: the timestamps have no time zone. Computed in the Paris time zone, the night of the change to summer time created 637 rides ending before they started instead of 117. The job now forces UTC both in Spark SQL and in the JVM, which the JDBC writer uses.
+\end{itemize}
+
+\subsection{Cleaning rules}
+The rule is simple: \emph{the cleaning job only rejects what is invalid for every use; each consumer then chooses its own data.} A row is rejected when it breaks the TLC data dictionary, a database constraint or physics: a pickup outside the month of the file, a dropoff before the pickup, a code outside the dictionary, a duration over 24 hours, or a distance over 500 miles. Missing codes are corrected rather than rejected: an unknown rate code becomes 99, a passenger count of 0 or above 6 becomes \texttt{NULL}. Unusual but real rows (reversals, zero distances, negotiated fares) are kept; the machine learning part filters them itself (Section~\ref{sec:ml}).
+
+On the 12 months of 2024, 41,169,720 rows were read and 41,166,456 kept: only 3,264 rows (0.008\%) were rejected.
+
+\subsection{One job, two branches}
+As required, a single Spark job per month reads the raw file once, cleans it, keeps the result in memory (\texttt{persist}) and writes two branches:
+\begin{enumerate}
+  \item \textbf{Branch 1}: a clean Parquet dataset in RustFS (\texttt{nyc-clean}), with the same partitioning and the column names of the warehouse, for the machine learning model;
+  \item \textbf{Branch 2}: the load into PostgreSQL. The job opens a load in the \texttt{etl\_load} table, deletes the rides already loaded for that month (\texttt{delete\_month}), adds the warehouse keys in memory, writes the rides through JDBC (4 parallel connections, batches of 10,000), recomputes the daily aggregate of the month (\texttt{refresh\_agg\_month}) and closes the load with its row counts.
+\end{enumerate}
+Running a month again replaces it in both branches without duplicates, so a failed load is repaired by simply running it again. A March 2024 run takes about 4.5 minutes. The cleaning rules and branch 2 are covered by 25 unit tests on small in-memory tables.
+
+% ---------------------------------------------------------------------------
+\section{Data warehouse and multidimensional model}
+
+\subsection{Schema}
+The warehouse (\texttt{exo3\_sql\_olap}) is created by \texttt{creation.sql} (tables, constraints, indexes and the two load functions) and filled with reference data by \texttt{insertion.sql}: the codes of the TLC dictionary, the 265 zones and a calendar from 2020 to 2030. Both scripts run automatically when the PostgreSQL container first starts. The schema, drawn in Appendix~\ref{app:dw}, is a \textbf{constellation}: two fact tables sharing the same dimensions.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}L{3.5cm}Y@{}}
+\toprule
+Table & Grain (one row is) \\
+\midrule
+\texttt{fact\_trip} & one ride \\
+\texttt{agg\_trip\_daily} & one day $\times$ pickup zone $\times$ payment type $\times$ rate code $\times$ vendor \\
+\texttt{dim\_date} & one day (key \texttt{YYYYMMDD}) \\
+\texttt{dim\_location} $\rightarrow$ \texttt{dim\_borough} & one zone (265) $\rightarrow$ one borough (8) \\
+\texttt{dim\_vendor}, \texttt{dim\_rate\_code}, \texttt{dim\_payment\_type} & one TLC code \\
+\texttt{etl\_load} & one monthly load (technical table) \\
+\bottomrule
+\end{tabularx}
+\caption{Tables of the warehouse.}
+\label{tab:dw}
+\end{table}
+
+\subsection{Why a constellation}
+\paragraph{Two uses, two grains.} The ride-level table keeps every analysis possible, including the ones we did not plan (origin--destination flows, durations, checking one ride). But the dashboard nearly always reads daily totals, and recomputing them over tens of millions of rows at each click is slow, all the more as Streamlit reruns its whole script at each interaction. We therefore keep the detail and add a daily aggregate fact table. On February to April 2024, it has 63 times fewer rows and is 77 times smaller, and the number of rides per month is returned in 0.06\,s instead of 3.9\,s. With 2024 and January 2025 loaded, \texttt{fact\_trip} takes 7.7\,GB and \texttt{agg\_trip\_daily} 104\,MB (735,820 rows).
+
+\paragraph{Conformed dimensions.} Both fact tables point to the same dimension tables, so a filter such as ``Manhattan, weekend, card payment'' has the same meaning in both, and the dashboard can go from the aggregate to the detail without inconsistency.
+
+\paragraph{Additive measures only.} The aggregate stores counts and sums, never averages: it can be re-aggregated at any level (week, month, borough) with \texttt{SUM()}, and averages are computed at query time. Reversals are handled there: amounts are summed over all rows (net revenue), while the ride count, distances and durations only count positive rows.
+
+\paragraph{A snowflake only where there is a hierarchy.} A zone belongs to a borough, so \texttt{dim\_location} is normalised into \texttt{dim\_borough}. The other dimensions have no hierarchy and stay flat, as in a star schema, so dashboard queries need one or two joins.
+
+\paragraph{Costs.} Two tables must stay consistent: \texttt{refresh\_agg\_month} recomputes the aggregate of a month inside the monthly load, and the totals of both tables were checked to be equal. The dropoff zone is left out of the aggregate (265 $\times$ 265 combinations would multiply its size); origin--destination analyses read \texttt{fact\_trip}, filtered by date through a BRIN index of 56\,kB. A materialised view was considered, but refreshing it recomputes the whole table, whereas our function only recomputes the month loaded.
+
+\paragraph{Load tracking.} \texttt{etl\_load} records each load (month, status, rows read, loaded and rejected, times), and each ride keeps the \texttt{load\_id} of the load that inserted it, which gives its lineage.
+
+% ---------------------------------------------------------------------------
+\section{Data visualization}
+
+The dashboard (\texttt{exo4\_dashboard}) is a Streamlit application connected to the warehouse, in its own \texttt{uv} project. It only reads the database, through SQLAlchemy, and caches each query result for 10 minutes. A row of filters at the top applies to every tab: period, pickup borough, payment type, vendor, and the month used by the hourly views.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}L{1.8cm}YL{2.45cm}@{}}
+\toprule
+Tab & What it shows & Table read \\
+\midrule
+Overview & key figures (rides, net revenue, mean price, distance, duration, share of reversals), rides per day, revenue per month & \texttt{agg\_trip\_daily} \\
+Map & the 263 zones coloured by rides, mean price or mean distance; busiest zones; boroughs compared & \texttt{agg\_trip\_daily} \\
+City rhythm & rides per day of the week, day $\times$ hour heatmap, mean speed per hour & both (one month of \texttt{fact\_trip}) \\
+Payments \& tips & share of each payment type, reversals per type, card tip rate per borough and hour & both (one month of \texttt{fact\_trip}) \\
+Airports \& routes & pickups at JFK, LaGuardia and Newark, mean price per rate code, most frequent origin--destination pairs & both (one month of \texttt{fact\_trip}) \\
+Data loads & history of the monthly loads: rows loaded and rejected & \texttt{etl\_load} \\
+\bottomrule
+\end{tabularx}
+\caption{Tabs of the dashboard.}
+\label{tab:dashboard}
+\end{table}
+
+\paragraph{The aggregate first.} The tabs that only need daily figures read \texttt{agg\_trip\_daily}, built for this purpose: on the whole of 2024 they answer in less than 0.2\,s. The pickup hour and the dropoff zone are not in the aggregate, so the hourly views and the routes read \texttt{fact\_trip} for one chosen month, which the BRIN index on the date makes fast (2 to 3\,s, then cached). An hourly aggregate table would make these views instant over the whole year; the group chose not to change the warehouse schema at this stage.
+
+\paragraph{Averages as ratios of sums.} Every average is computed after filtering, as a ratio of sums. The tip rate, for instance, is $\sum \textit{tip} / \sum \textit{fare}$ and not the mean of each ride's ratio, which exceeds 50\% at some hours because of rides with a near-zero fare. The definitions of the warehouse are kept: reversals are not counted as rides but are included in the net revenue, and tips are only analysed for card payments, since cash tips are not recorded.
+
+\paragraph{Readable charts.} One blue for a single series and a light-to-dark blue ramp for the map and the heatmap; categories are always on an axis, never told apart by colour alone, and shares are shown as sorted bars rather than pie charts. Each chart has a folded table with its numbers. The code is split into queries, metrics and charts, with 32 \texttt{pytest} tests (date bounds and filters of the queries, reversals and weighted averages, charts) and \texttt{flake8}.
+
+\paragraph{What the data shows.} In January 2024, 89\% of pickups are in Manhattan, for short rides (2.3 miles, \$22.63 on average), while Queens weighs 9\% with 12.4 miles and \$69.88 per ride: the airports, JFK being the third pickup zone of the city. The mean speed falls to about 10\,mph between 10\,AM and 6\,PM, against nearly 20\,mph at 5\,AM. Thursday is the busiest day. The card tip rate is 24\% in Manhattan and 20\% in Queens, but 6\% in Brooklyn and 1\% in the Bronx.
+
+\dashboardshot{dashboard-overview}{The Overview tab of the dashboard, January 2024 to January 2025.}
+\dashboardshot{dashboard-map}{The Map tab: rides per pickup zone. Midtown Manhattan and JFK airport stand out.}
+
+% ---------------------------------------------------------------------------
+\section{Machine learning model}
+\label{sec:ml}
+
+\subsection{Use case and target}
+The model predicts the \textbf{price of a ride from what is known when getting in the cab}: pickup and dropoff zones, date and time, rate code and vendor. The target is the price before the tip, $\textit{price} = \texttt{total\_amount} - \texttt{tip\_amount}$: the tip is left to the customer and is not recorded for cash payments (always 0), so keeping it would add noise unrelated to the ride. The model is trained on card and cash rides with a price between \$0 and \$500 and a positive distance and duration; reversals, Flex Fare and disputed rides are left out.
+
+\paragraph{Two ways to use the model.} A real fare estimator would compute the ideal distance between two exact addresses with a routing service. The public data only gives zones, so we present the same model with two distance sources:
+\begin{itemize}
+  \item \textbf{Model A, zones only} (the final model): the distance is the usual distance between the two zones, learned from past rides. It answers ``what does this route usually cost at this time?'', which is useful wherever only zones are known: fixed price boards at airports and hotels, checking prices in public data, or measuring the effect of a fare change.
+  \item \textbf{Model B, with a distance}: the distance of the ride is given. It plays the role of the pricing part of a real application. Since it was trained on the distance actually driven, which includes detours and is only known after the ride, its score is an optimistic bound for an application using a routing distance.
+\end{itemize}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}p{5.2cm}Y@{}}
+\toprule
+Hypothesis or question & Experiment & Result \\
+\midrule
+How much error the tip adds, a part of the amount left to the customer & same LightGBM, same rides, with and without the tip in the target & Validation RMSE 6.11 $\to$ 7.39 ($+21\%$): this much of the error would come from the customer, not the ride, so the tip is left out. \\
+What assuming the rate code is known when getting in is worth & recorded rate code replaced by the one found from the zones, at training and at prediction & Validation RMSE 6.11 $\to$ 6.90 ($+13\%$) (rare routes 9.6 $\to$ 11.4, leaving the city 44.2 $\to$ 49.0). The recorded code carries information the zones do not: negotiated prices and suburban destinations. \\
+The average price of a route is enough & mean price per pair of zones (and per rate code, hour and weekend), trained and tested like LightGBM & Partly true: a good predictor (test RMSE 7.38), but LightGBM makes 27\% less error on known dropoffs (4.50 against 6.16), since it shares what it learns between similar routes. \\
+The month matters, through seasonal traffic & 2023 against 2024 on the raw files; model without the month & The monthly pattern repeats (correlation 0.97 for the fare of a 2-mile ride, 0.98 for its duration); small gain: 6.16 without the month, 6.11 with it. \\
+The number of passengers does not matter & price by number of passengers & Confirmed: Upper East Side South to North costs \$13.58 with 1 passenger and \$13.79 with 4. The variable was removed. \\
+The estimated distance and duration are needed & model without them & Barely: 6.13. With the zones as categories, LightGBM learns most of it alone. \\
+How much error comes from not knowing the distance & model trained with the real distance (model B) & 6.11 $\to$ 3.88 ($-37\%$). On a common route, the real distance differs from the median by 0.27 mile typically, which explains 23\% of the price differences within a route; the rest of the gain comes from detours and rides leaving the city (25.2 instead of 44.2). \\
+Rare routes need the map & distance of routes with fewer than 20 rides estimated from the zone centres & Rare routes (1.9\% of rides) go from 9.64 to 8.53, the others do not change (overall 6.08). Not used by model A yet. \\
+The model holds on months it never saw & trained on January--October, tested on November--December; model A on January 2025 & 6.31 on November--December (linear baseline: 9.31); 5.65 on January 2025 (baseline: 8.33), despite the new congestion fee, which it underestimates by about \$0.51 on the rides paying it. \\
+More data helps & 5\%, 10\% and 20\% samples & 6.26, 6.17 and 6.11: the gain flattens (6.07 with 40\% in an earlier version); rare routes gain the most. \\
+\bottomrule
+\end{tabularx}
+\caption{Hypotheses tested and costs measured on the price model (validation RMSE in dollars unless stated otherwise).}
+\label{tab:hypotheses}
+\end{table*}
+
+\subsection{Features and split}
+LightGBM receives 11 variables (Table~\ref{tab:features}). The estimated distance and duration come from \texttt{RouteStats}, a scikit-learn transformer that learns, on the training rides only, the median distance and duration of each pair of zones (the duration per hour band, to follow traffic). A pair with fewer than 20 training rides falls back to the medians of its pickup zone, then of the whole city. This threshold also prevents a leak: the median of a pair seen only once is the real distance of that ride, so the model would learn to trust it; without the threshold, the training RMSE falls (5.84 to 5.79) while the validation RMSE rises (6.11 to 6.22). Variables only known after the ride (real distance and duration, payment type, parts of the price) are never used, to avoid data leakage.
+
+\paragraph{The rate code.} The rate code of the data is the one recorded by the TLC, in force at the \emph{end} of the ride: code 4 (Nassau or Westchester) is only set once the cab leaves the city, and code 5 is a price agreed with the driver. The web page suggests it from the zones (flat fare between JFK and Manhattan, Newark rate, code 4 outside the city); this rule gives the recorded code for 97\% of the rides between JFK and Manhattan and 98\% of the other rides inside the city, but only 49\% of the rides leaving it. The scores below use the recorded code, as if the customer knew it. The option \texttt{-{}-usual-rate-code} replaces it by the code found from the zones, at training and at prediction, to measure what this assumption is worth (Table~\ref{tab:results}).
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}L{3.5cm}Y@{}}
+\toprule
+Variable & Computed from \\
+\midrule
+pickup and dropoff zones & the two zones (categories) \\
+rate code, vendor & rate code (categories) \\
+hour, hour band, day of week, weekend flag, month & pickup date and time \\
+\texttt{est\_distance} & median distance of the pair \\
+\texttt{est\_duration} & median duration of the pair, same hour band \\
+\bottomrule
+\end{tabularx}
+\caption{Variables of the model.}
+\label{tab:features}
+\end{table}
+
+Inside each month of 2024, rides are split at random into 70\% training, 15\% validation and 15\% test, with a fixed seed, and a 20\% sample of each month is used (about 5 million training rides). Settings are chosen on the validation part; the test part is only used for the final settings. To check how the model does on new periods, it is also trained from scratch on January to October and tested on November and December, and model A is tested on January 2025.
+
+\subsection{Models and results}
+We started from simple references and added complexity only when it paid off (Table~\ref{tab:results}). LightGBM handles the zones as categories natively; 14 combinations of settings were compared on the validation part, with RMSEs between 6.11 and 6.23, so the choice of model mattered far more than its settings.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}YRRR@{}}
+\toprule
+Model & Val. RMSE & Test RMSE & Test, known dropoff \\
+\midrule
+Mean price & 20.15 & 20.02 & 18.73 \\
+Linear regression on the estimated distance and duration & 9.18 & 9.06 & 7.56 \\
+Mean price of the pair of zones & 8.08 & 7.97 & 6.60 \\
+Same, per rate code, hour and weekend & 7.53 & 7.38 & 6.16 \\
+\textbf{LightGBM (model A)} & \textbf{6.11} & \textbf{5.99} & \textbf{4.50} \\
+\midrule
+LightGBM, rate code found from the zones & 6.90 & 6.78 & 5.15 \\
+LightGBM with the real distance (model B) & 3.88 & 3.81 & 3.11 \\
+\bottomrule
+\end{tabularx}
+\caption{RMSE in dollars. ``Known dropoff'' leaves out rides ending outside New York City or in an unknown zone (0.9\% of rides). }
+\label{tab:results}
+\end{table}
+
+Model A reaches a test RMSE of \$5.99 (MAE \$2.95, $R^2 = 0.91$), well below the \$10 target. Half of its predictions are within \$2 of the real price, 86\% within \$5. Its largest errors come from rides leaving the city: zone 265 covers everywhere from a nearby suburb to a town 100 miles away, so these rides are 0.9\% of the test part but 44\% of the squared error (RMSE of \$42.6).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/predicted-vs-real.png}
+\caption{Predicted against real price on the 1,064,118 test rides (99.6\% of them inside the frame; cells with fewer than 5 rides are hidden). The dense group between \$70 and \$88 is the JFK flat fare with its surcharges and tolls.}
+\label{fig:predicted}
+\end{figure}
+
+\subsection{Hypotheses and ablations}
+Each question raised during the project was turned into an experiment (\texttt{scripts/experiments.py}); Table~\ref{tab:hypotheses} sums them up. All LightGBM variants share the final settings, change one thing, and are compared on the same validation rides.
+
+
+
+Other checks support these choices. The 2024 rates were the same every month (JFK flat fare of \$70, surcharges, usual toll of \$6.94), so a 2024 model is consistent over the year. The model learned the time surcharges: for the same ride, a Wednesday costs \$1.70 more than a Sunday during the day and \$3.30 more from 4 to 8\,PM, where a \$2.50 surcharge applies. Its importance is dominated by the estimated distance (77\% of the gain), then the rate code (9\%) and the zones (10\%). The data also holds anomalies worth pointing out: in 2024, 74,261 card and cash rides were billed at the JFK flat fare although neither end was at JFK; half of them are shorter than 1 mile and paid a median of \$74, most likely a wrong rate entered by the driver.
+
+\subsection{Inference, web page and code quality}
+\texttt{train.py} saves the whole fitted pipeline (time variables, \texttt{RouteStats}, encoding and model) with its configuration, so \texttt{predict.py} applies exactly the training transformations to a single ride or to a file. A Streamlit page (Figure~\ref{fig:app}) lets the user click the pickup and dropoff zones on a map of New York, choose the date and time, and suggests the rate code from the zones (JFK to Manhattan, Newark, outside the city). Whenever the price cannot be trusted (a ride leaving the city, a rare route, a negotiated fare, a rate code different from the usual one), a large red warning replaces it.
+
+The project follows the required conventions: one \texttt{uv} project, PEP~8 checked with \texttt{flake8}, NumpyDoc docstrings, and 86 \texttt{pytest} tests covering the input checks at training and at inference, the features (no leakage), every registered model and the web page.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/exo5_app.png}
+\caption{The Streamlit page of the price model.}
+\label{fig:app}
+\end{figure}
+
+\subsection{Limits}
+\begin{itemize}
+  \item Without exact addresses, the price of a rare route or of a ride leaving the city cannot be predicted well; the web page says so instead of showing a number.
+  \item Model A uses the rate code recorded at the end of the ride, which the customer does not always know when getting in (see \emph{The rate code}).
+  \item The model follows the 2024 rates: the congestion fee introduced in January 2025 is unknown to it.
+  \item The settings were chosen on validation rides from the whole year, so the November--December check is not fully independent, and the test part was used twice (before and after removing the number of passengers, a choice made on the rates and the validation part).
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Organisation of the project}
+
+The group worked on a fork of the template repository, with one branch per exercise, merged into the main branch through reviewed pull requests. Shared rules were written down at the start: no data or generated files in Git, small descriptive commits, and each exercise's \texttt{README.md} explains how to run it and keeps a status section. The optional orchestration exercise (Airflow or Argo Workflows) was not done; the monthly jobs are idempotent, which would make them easy to schedule.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+The pipeline goes from the TLC website to a warehouse, a dashboard and a price prediction service, and was run on a full year of data. Two principles guided the work: validate once and let each use choose its own data, and measure every choice rather than assume it. The price model meets the \$10 RMSE target with a wide margin, and its main limit is not the algorithm but the information available: knowing the distance of the ride would cut its error by more than a third.
+
+% ---------------------------------------------------------------------------
+\appendix
+\onecolumn
+
+\section{Detailed pipeline}
+\label{app:pipeline}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=6mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=29mm, minimum height=12mm},
+  store/.style={box, fill=gray!12},
+  >={Stealth[length=2mm]}]
+  \node[box] (tlc) {TLC website\\one Parquet file per month};
+  \node[box, right=of tlc] (ing) {\texttt{ingest}\\website $\rightarrow$ RustFS, without the local disk};
+  \node[box, below=of tlc] (dl) {\texttt{download}\\website $\rightarrow$ \texttt{data/raw}};
+  \node[box, below=of ing] (up) {\texttt{upload}\\\texttt{data/raw} $\rightarrow$ RustFS};
+  \node[store, right=of up] (raw) {Data Lake: \texttt{nyc-raw}\\partitioned by year and month};
+  \node[box, below=of raw] (read) {read the raw month};
+  \node[box, below=of read] (cleaner) {\texttt{Cleaner}\\rejects invalid rows, corrects missing codes, kept in memory};
+  \node[box, below=of cleaner] (b2) {branch 2\\\texttt{etl\_load}\\\texttt{delete\_month}\\JDBC insert\\\texttt{refresh\_agg\_month}};
+  \node[store, left=of b2] (clean) {\texttt{nyc-clean}\\branch 1: clean Parquet};
+  \node[store, right=of b2] (dw) {PostgreSQL\\\texttt{fact\_trip}\\\texttt{agg\_trip\_daily}\\dimensions, \texttt{etl\_load}};
+  \node[box, above=of dw] (sql) {\texttt{creation.sql}\\\texttt{insertion.sql}\\first start of the container};
+  \node[box, below=of dw] (dash) {Dashboard};
+  \node[box, below=of clean] (ml) {Price model\\\texttt{prepare\_data.py}\\\texttt{train.py}, \texttt{predict.py}\\Streamlit page};
+  \draw[->] (tlc) -- (ing);
+  \draw[->] (tlc) -- (dl);
+  \draw[->] (dl) -- (up);
+  \draw[->] (up) -- (raw);
+  \draw[->] (ing) -| (raw);
+  \draw[->] (raw) -- (read);
+  \draw[->] (read) -- (cleaner);
+  \draw[->] (cleaner) -- (b2);
+  \draw[->] (cleaner) -| (clean);
+  \draw[->] (b2) -- (dw);
+  \draw[->] (sql) -- (dw);
+  \draw[->] (dw) -- (dash);
+  \draw[->] (clean) -- (ml);
+\end{tikzpicture}
+\end{center}
+\noindent Data collection (\texttt{download}, \texttt{upload}, \texttt{ingest}) and the monthly cleaning job are Scala/Spark programs; the price model is a Python project.
+
+\section{Data warehouse schema}
+\label{app:dw}
+
+\begin{center}
+\begin{tikzpicture}[
+  tab/.style={draw, align=left, font=\scriptsize\nohyphen, inner sep=3pt, anchor=center},
+  dim/.style={tab, text width=41mm, fill=gray!8},
+  fact/.style={tab, text width=46mm, fill=blue!5},
+  fk/.style={draw=gray!70}]
+  \node[fact] (fact) at (0,0) {\textbf{fact\_trip} \hfill one row = one ride\\[2pt]
+    trip\_id \textit{(PK)}\\
+    vendor\_id, rate\_code\_id, payment\_type\_id \textit{(FK)}\\
+    pickup\_location\_id, dropoff\_location\_id \textit{(FK)}\\
+    pickup\_date\_id \textit{(FK, BRIN index)}\\
+    load\_id \textit{(FK)}\\
+    pickup\_datetime, dropoff\_datetime\\
+    passenger\_count \textit{(NULL = unknown)}\\
+    store\_and\_fwd\_flag, trip\_distance\\
+    fare\_amount, extra, mta\_tax, tip\_amount,\\
+    tolls\_amount, improvement\_surcharge,\\
+    congestion\_surcharge, airport\_fee,\\
+    cbd\_congestion\_fee \textit{(NULL before 2025)}\\
+    total\_amount \textit{(meter value)}};
+  \node[fact] (agg) at (12,0) {\textbf{agg\_trip\_daily} \hfill one row = one day\\
+    \hfill $\times$ zone $\times$ payment $\times$ rate $\times$ vendor\\[2pt]
+    pickup\_date\_id, pickup\_location\_id,\\
+    payment\_type\_id, rate\_code\_id,\\
+    vendor\_id \textit{(PK and FK)}\\
+    trip\_count, reversal\_count\\
+    passenger\_count\_sum, passenger\_known\_count\\
+    trip\_distance\_sum, duration\_minutes\_sum\\
+    fare\_amount\_sum, tip\_amount\_sum,\\
+    tolls\_amount\_sum, total\_amount\_sum \textit{(net)}};
+  \node[dim] (date) at (6,4.6) {\textbf{dim\_date}\\date\_id \textit{(PK, YYYYMMDD)}, full\_date, year, quarter, month, month\_name, day, day\_of\_week, day\_name, is\_weekend};
+  \node[dim] (vendor) at (6,2.6) {\textbf{dim\_vendor}\\vendor\_id \textit{(PK)}, vendor\_name};
+  \node[dim] (rate) at (6,1.3) {\textbf{dim\_rate\_code}\\rate\_code\_id \textit{(PK, 99 = unknown)}, description};
+  \node[dim] (pay) at (6,0) {\textbf{dim\_payment\_type}\\payment\_type\_id \textit{(PK)}, description};
+  \node[dim] (loc) at (6,-1.6) {\textbf{dim\_location}\\location\_id \textit{(PK, 1--265)}, zone\_name, service\_zone, borough\_id \textit{(FK)}};
+  \node[dim] (bor) at (6,-3.6) {\textbf{dim\_borough}\\borough\_id \textit{(PK)}, borough\_name};
+  \node[dim] (etl) at (0,-4.6) {\textbf{etl\_load}\\load\_id \textit{(PK)}, source\_path, year, month, status, rows\_read, rows\_loaded, rows\_rejected, started\_at, finished\_at};
+  \foreach \x in {date, vendor, rate, pay, loc} {
+    \draw[fk] (fact.east) -- (\x.west);
+    \draw[fk] (agg.west) -- (\x.east);
+  }
+  \draw[fk] (loc) -- (bor);
+  \draw[fk] (fact) -- (etl);
+  \node[font=\scriptsize\itshape, below=1mm of bor] {snowflake branch};
+\end{tikzpicture}
+\end{center}
+\noindent The two fact tables (blue) share the same dimensions (grey): a constellation schema. \texttt{dim\_location} is linked twice to \texttt{fact\_trip} (pickup and dropoff zones) and once to \texttt{agg\_trip\_daily} (pickup zone).
+
+\section{Machine learning pipeline}
+\label{app:ml}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=5mm and 10mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=60mm, minimum height=9mm},
+  store/.style={box, fill=gray!12},
+  >={Stealth[length=2mm]}]
+  \node[store] (src) {\texttt{nyc-clean} (RustFS), cached in \texttt{data/processed/exo5}};
+  \node[box, below=of src] (prep) {target: \textit{price} = \texttt{total\_amount} $-$ \texttt{tip\_amount}\\filters: card and cash, $0 <$ price $\le \$500$,\\distance and duration $> 0$; input checks};
+  \node[box, below=of prep] (split) {random split inside each month: 70 / 15 / 15\\20\% sample of each month};
+  \node[box, below=of split] (pipe) {scikit-learn pipeline:\\time variables $\rightarrow$ \texttt{RouteStats} (fitted on training rides)\\$\rightarrow$ encoding $\rightarrow$ LightGBM};
+  \node[store, below left=6mm and -25mm of pipe] (res) {\texttt{results/<run>.json}\\RMSE, MAE, $R^2$ overall and by segment};
+  \node[store, below right=6mm and -25mm of pipe] (mod) {\texttt{models/<run>.joblib}\\fitted pipeline + configuration};
+  \node[box, below=of mod] (pred) {\texttt{predict.py} and the Streamlit page\\request checks $\rightarrow$ same pipeline $\rightarrow$ price};
+  \node[box, below=of res] (cmp) {\texttt{compare.py}, \texttt{experiments.py}};
+  \draw[->] (src) -- (prep);
+  \draw[->] (prep) -- (split);
+  \draw[->] (split) -- (pipe);
+  \draw[->] (pipe) -- (res);
+  \draw[->] (pipe) -- (mod);
+  \draw[->] (mod) -- (pred);
+  \draw[->] (res) -- (cmp);
+\end{tikzpicture}
+\end{center}
+
+\end{document}
