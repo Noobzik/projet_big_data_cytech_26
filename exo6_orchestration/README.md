@@ -27,7 +27,7 @@ uv run --locked flake8 .
 | File | Role |
 |---|---|
 | `dags/nyc_taxi_integration.py` | The DAG and the command of each task |
-| `start_airflow.py` | Creates the admin password file in the Airflow home when it is missing, then starts `airflow standalone` |
+| `start_airflow.py` | Creates the admin password file in the Airflow home when it is missing, through a temporary file renamed into place, then starts `airflow standalone` |
 | `Dockerfile` | The image of the `airflow` service |
 | `tests/` | Offline tests of the DAG, the Compose service, the image, and the start script |
 
@@ -55,11 +55,12 @@ over TCP with the `PG_*` values of the environment, passed to `psql` as `PGHOST`
 `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`.
 
 The jobs read the months from `TAXI_MONTHS` and their connection values from the
-environment of the service, as in the cluster profile of each exercise. The DAG file reads
-no environment variable, so Airflow parses it without any service and without
-`PG_PASSWORD`. Each command starts with `set -eu` and prints no variable. A task fails when
-its command exits with a status other than 0, and the guide of each exercise gives the
-meaning of its statuses.
+environment of the service, as in the cluster profile of each exercise. Compose gives the
+service the three months only when `TAXI_MONTHS` is unset. An empty value reaches the jobs,
+which refuse it, so `retrieve_direct` fails. The DAG file reads no environment variable, so
+Airflow parses it without any service and without `PG_PASSWORD`. Each command starts with
+`set -eu` and prints no variable. A task fails when its command exits with a status other
+than 0, and the guide of each exercise gives the meaning of its statuses.
 
 | Setting | Value |
 |---|---|
@@ -69,6 +70,7 @@ meaning of its statuses.
 | `is_paused_upon_creation` | `True` |
 | `max_active_runs`, `max_active_tasks` | 1, 1 |
 | `retries` | 0 |
+| `skip_on_exit_code` | `None`, so the status 99 fails the task instead of skipping it |
 | `execution_timeout` | 30 minutes for `retrieve_direct`, 5 for `prepare_warehouse`, 45 for `validate_and_load` |
 
 Each timeout is at least three times the longest measured duration of its task: 177
@@ -177,12 +179,12 @@ No metrics service is added.
 
 | File | Checks |
 |---|---|
-| `tests/test_dag.py` | The DAG loads without import errors, its three tasks run in order with no parallel task, the schedule, catchup, start date, pause at creation, one run and one task, no retry, the timeouts, one `Validate` with both flags, the classes, jars, and packages of the exercise guides, the jar sources of this guide, the `psql` options and order, months only from `TAXI_MONTHS`, no secret and no printed variable, the same commands with and without the service variables, no environment read when the file is parsed, a missing jar that stops before `spark-submit`, and a `psql` failure or a missing `PG_PASSWORD` that stops the task |
-| `tests/test_compose.py` | The five existing services without a profile, the `airflow` service under `orchestration` with its build, host name, network, dependencies, port, environment, and mounts, and no Docker socket, privileged mode, or user override |
+| `tests/test_dag.py` | The DAG loads without import errors, its three tasks run in order with no parallel task, the schedule, catchup, start date, pause at creation, one run and one task, no retry, the timeouts, the status 99 that fails each task instead of skipping it, one `Validate` with both flags, the classes, jars, and packages of the exercise guides, the jar sources of this guide, the `psql` options and order, months only from `TAXI_MONTHS`, no secret and no printed variable, the same commands with and without the service variables, no environment read when the file is parsed, each `spark-submit` run once on a temporary jar with its failure status returned, a missing jar that stops before `spark-submit`, and a `psql` failure or a missing `PG_PASSWORD` that stops the task |
+| `tests/test_compose.py` | The five existing services without a profile, the `airflow` service under `orchestration` with its build, host name, network, dependencies, port, environment with the three months only when `TAXI_MONTHS` is unset, and mounts, and no Docker socket, privileged mode, or user override |
 | `tests/test_image.py` | The exact image tag, equal to the Airflow and Python versions of the project, the JDK and Spark copied from the Spark image of the stack, the start command, and no package installation |
-| `tests/test_start_airflow.py` | A password file of mode 0600 with one random password, written once, printed nowhere, and the start of `airflow standalone` |
+| `tests/test_start_airflow.py` | A password file of mode 0600 with one random password, written once, printed nowhere, never left partial by a failed write, and the start of `airflow standalone` |
 
-On 19 December 2026, `uv run --locked pytest` passed the 31 tests in 4.39 seconds, and
+On 20 December 2026, `uv run --locked pytest` passed the 39 tests in 4.48 seconds, and
 `uv run --locked flake8 .` reported no error.
 
 On **19 December 2026**, on macOS on Apple silicon (Darwin 27.2.0, arm64) with 16 GB of
