@@ -31,8 +31,9 @@ class ValidationWarehouseSpec extends AnyFunSuite with LakeFixtures {
             new LocalLake(may -> Seq(ordinary(may), unusable, ordinary(may)), june -> Seq(ordinary(june)))
         assert(lake.publish(may, june).success)
         var atLoad = Map.empty[Month, (Map[String, String], Boolean, Boolean)]
-        lake.warehouse.onReplace = month => atLoad += month ->
-            ((lake.outputs(month), lake.summary(month).isEmpty, lake.receipt(month).isEmpty))
+        lake.warehouse.onReplace = month =>
+            atLoad += month ->
+                ((lake.outputs(month), lake.summary(month).isEmpty, lake.receipt(month).isEmpty))
         val report = lake.publishAndLoad(may, june)
         assert(report.success)
         assert(lake.warehouse.calls == Vector("calendar", "replace 2026-05", "replace 2026-06"))

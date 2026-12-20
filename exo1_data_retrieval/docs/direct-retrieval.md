@@ -182,10 +182,12 @@ docker compose exec -T spark-master /opt/spark/bin/spark-submit \
 docker compose exec -T -u root spark-master rm -f /tmp/exo1.jar
 ```
 
-The packaged jar is a symbolic link into sbt's cache, hence `cp -L`. Add
-`-e S3_BUCKET=<bucket>` before `spark-master` to select another bucket, and a
-month list after the jar to select months. The container user cannot delete the
-copied jar, so the last command runs as root.
+The packaged jar is a symbolic link into sbt's cache, hence `cp -L`. The
+container user must be able to read the copy, as it can after `cp -L` under the
+default umask. Otherwise `spark-submit` stops with `Failed to load class` and
+names no cause. Add `-e S3_BUCKET=<bucket>` before `spark-master` to select
+another bucket, and a month list after the jar to select months. The container
+user cannot delete the copied jar, so the last command runs as root.
 
 The driver in `spark-master` makes the TLC request, the memory-buffered upload,
 the remote SHA-256 read, the Parquet footer read, and the receipt. Executors on
