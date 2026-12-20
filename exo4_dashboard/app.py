@@ -444,12 +444,10 @@ elif view == "Urban toll":
                COUNT(*) AS trips,
                AVG(total_amount) FILTER (WHERE is_congestion_zone_trip)
                    AS zone_average_total,
-               AVG(
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY
                    trip_distance / NULLIF(duration_minutes / 60.0, 0)
                ) FILTER (WHERE duration_minutes > 0
-                         AND is_congestion_zone_trip) AS zone_average_speed,
-               COUNT(*) FILTER (WHERE duration_minutes > 0
-                                AND is_congestion_zone_trip) AS speed_count,
+                         AND is_congestion_zone_trip) AS zone_median_speed,
                COUNT(DISTINCT pickup_date) AS observed_days,
                SUM(cbd_congestion_fee) AS cbd_fees,
                COUNT(*) FILTER (WHERE is_congestion_zone_trip) AS zone_trips
@@ -466,14 +464,27 @@ elif view == "Urban toll":
             "Share of trips",
             f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%",
         )
-        speed_count = toll["speed_count"].sum()
-        weighted_speed = (
-            toll["zone_average_speed"].fillna(0) * toll["speed_count"]
-        ).sum()
+        speed = query_or_error(
+            """
+            SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY
+                       trip_distance / NULLIF(duration_minutes / 60.0, 0)
+                   ) AS median_speed
+            FROM fact_trip
+            WHERE duration_minutes > 0 AND is_congestion_zone_trip
+            """
+        )
+        median_speed = (
+            speed.iloc[0]["median_speed"]
+            if speed is not None and not speed.empty else None
+        )
         fourth.metric(
-            "Zone average speed",
-            f"{format_number(weighted_speed / speed_count, 1)} mph"
-            if speed_count else "—",
+            "Zone median speed",
+            f"{format_number(median_speed, 1)} mph"
+            if pd.notna(median_speed) else "—",
+        )
+        st.caption(
+            "Speed is the median of congestion-zone trips with positive "
+            "duration, calculated directly for each period and overall."
         )
         chart = px.bar(
             toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL]
