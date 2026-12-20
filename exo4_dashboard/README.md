@@ -60,3 +60,13 @@ Stop only the dashboard with `docker compose stop dashboard`.
 - Responsive structure: sidebar navigation and metric columns collapse naturally on narrow screens.
 - Every data view has an explicit connected, empty, or database-error state.
 - Queries use the existing fact and dimension tables, with a 60-second cache for stable reads.
+
+## Fare service and map
+
+The map uses bundled TLC polygons; it does not need a tile server. Pickups
+without a matching polygon are counted separately.
+
+For a local Streamlit process, set `TAXI_FARE_API=http://localhost:8000`
+when the fare service runs on the same machine. Docker Desktop defaults to
+`http://host.docker.internal:8000`. The form posts to `/predict`; the
+warehouse views do not depend on the fare service.

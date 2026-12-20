@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir uv==0.13.9 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
-COPY app.py ./
+COPY app.py taxi_zones.geojson ./
 RUN chown -R dashboard:dashboard /app
 
 USER dashboard

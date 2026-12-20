@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 import os
+import json
+import math
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -35,6 +41,7 @@ def get_connection() -> psycopg.Connection[Any]:
         password=os.getenv("POSTGRES_READONLY_PASSWORD", ""),
         connect_timeout=5,
         application_name="nyc-taxi-dashboard",
+        autocommit=True,
     )
 
 
@@ -239,7 +246,7 @@ with st.sidebar:
     )
     view = st.radio(
         "Navigate",
-        ["Overview", "Urban toll", "Data quality"],
+        ["Overview", "Urban toll", "Data quality", "Taxi zones", "Fare quote"],
         label_visibility="collapsed",
     )
     st.divider()
@@ -252,7 +259,7 @@ st.markdown(
     f'NYC mobility intelligence</div><h1>{view}</h1></div>'
     f'<div class="dashboard-context">Operational warehouse<br>'
     f'<span class="status-line"><span class="status-dot"></span>'
-    f'Read-only connected</span></div></div>',
+    f'Read-only dashboard</span></div></div>',
     unsafe_allow_html=True,
 )
 
@@ -341,6 +348,7 @@ if view == "Overview":
                     color_discrete_sequence=[TEAL],
                 )
                 chart.update_layout(
+                    template="plotly_white",
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=320,
                     paper_bgcolor="rgba(0,0,0,0)",
@@ -352,7 +360,7 @@ if view == "Overview":
                 )
                 st.plotly_chart(
                     chart,
-                    use_container_width=True,
+                    use_container_width=True, theme=None,
                     config={"displayModeBar": False},
                 )
             with right:
@@ -370,6 +378,7 @@ if view == "Overview":
                         color_discrete_sequence=[CORAL],
                     )
                     chart.update_layout(
+                        template="plotly_white",
                         margin=dict(l=0, r=0, t=10, b=0),
                         height=320,
                         paper_bgcolor="rgba(0,0,0,0)",
@@ -383,7 +392,7 @@ if view == "Overview":
                     )
                     st.plotly_chart(
                         chart,
-                        use_container_width=True,
+                        use_container_width=True, theme=None,
                         config={"displayModeBar": False},
                     )
             st.markdown(
@@ -396,6 +405,7 @@ if view == "Overview":
                     hourly, x="hour", y="trips", color_discrete_sequence=[TEAL]
                 )
                 chart.update_layout(
+                    template="plotly_white",
                     margin=dict(l=0, r=0, t=10, b=0),
                     height=300,
                     paper_bgcolor="rgba(0,0,0,0)",
@@ -407,7 +417,7 @@ if view == "Overview":
                 )
                 st.plotly_chart(
                     chart,
-                    use_container_width=True,
+                    use_container_width=True, theme=None,
                     config={"displayModeBar": False},
                 )
     elif metrics is not None:
@@ -432,10 +442,15 @@ elif view == "Urban toll":
                    ELSE 'From 2025-01-05'
                END AS period,
                COUNT(*) AS trips,
-               AVG(total_amount) AS average_total,
+               AVG(total_amount) FILTER (WHERE is_congestion_zone_trip)
+                   AS zone_average_total,
                AVG(
                    trip_distance / NULLIF(duration_minutes / 60.0, 0)
-               ) FILTER (WHERE duration_minutes > 0) AS average_speed,
+               ) FILTER (WHERE duration_minutes > 0
+                         AND is_congestion_zone_trip) AS zone_average_speed,
+               COUNT(*) FILTER (WHERE duration_minutes > 0
+                                AND is_congestion_zone_trip) AS speed_count,
+               COUNT(DISTINCT pickup_date) AS observed_days,
                SUM(cbd_congestion_fee) AS cbd_fees,
                COUNT(*) FILTER (WHERE is_congestion_zone_trip) AS zone_trips
         FROM fact_trip
@@ -451,14 +466,20 @@ elif view == "Urban toll":
             "Share of trips",
             f"{100 * toll['zone_trips'].sum() / toll['trips'].sum():.1f}%",
         )
+        speed_count = toll["speed_count"].sum()
+        weighted_speed = (
+            toll["zone_average_speed"].fillna(0) * toll["speed_count"]
+        ).sum()
         fourth.metric(
-            "Average speed",
-            f"{format_number(toll['average_speed'].mean(), 1)} mph",
+            "Zone average speed",
+            f"{format_number(weighted_speed / speed_count, 1)} mph"
+            if speed_count else "—",
         )
         chart = px.bar(
             toll, x="period", y="cbd_fees", color_discrete_sequence=[TEAL]
         )
         chart.update_layout(
+            template="plotly_white",
             margin=dict(l=0, r=0, t=20, b=0),
             height=350,
             paper_bgcolor="rgba(0,0,0,0)",
@@ -469,7 +490,16 @@ elif view == "Urban toll":
             hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
         )
         st.plotly_chart(
-            chart, use_container_width=True, config={"displayModeBar": False}
+            chart, use_container_width=True, theme=None,
+            config={"displayModeBar": False},
+        )
+        toll["zone_trips_per_observed_day"] = (
+            toll["zone_trips"] / toll["observed_days"]
+        )
+        st.caption(
+            "Price and speed refer to congestion-zone trips. Periods have "
+            "different lengths; compare trips per observed day, not totals. "
+            "This descriptive comparison does not establish causality."
         )
         st.dataframe(toll, use_container_width=True, hide_index=True)
     elif toll is not None:
@@ -480,7 +510,7 @@ elif view == "Urban toll":
             "fields.",
         )
 
-else:
+elif view == "Data quality":
     st.markdown(
         '<p class="dashboard-note">A control-room view for ingestion status '
         'and '
@@ -490,7 +520,9 @@ else:
     ingestion = query_or_error(
         """
         SELECT source_month, status, rows_read, rows_valid,
-               rows_rejected, ingested_at
+               rows_rejected, ingested_at,
+               ROUND(100.0 * rows_rejected / NULLIF(rows_read, 0), 2)
+                   AS rejection_percent
         FROM ops.ingestion_log
         ORDER BY source_month DESC
         LIMIT 12
@@ -498,10 +530,14 @@ else:
     )
     quality = query_or_error(
         """
-        SELECT source_month, rule_name, rejected_rows, measured_at
-        FROM ops.dq_metrics
-        ORDER BY source_month DESC, rule_name
-        LIMIT 100
+        SELECT q.source_month, q.rule_name, q.rejected_rows,
+               ROUND(100.0 * q.rejected_rows / NULLIF(i.rows_read, 0), 2)
+                   AS percent_of_rows_read,
+               q.measured_at
+        FROM ops.dq_metrics q
+        JOIN ops.ingestion_log i USING (source_month)
+        WHERE i.status = 'success'
+        ORDER BY q.source_month DESC, q.rule_name
         """
     )
     if ingestion is not None and not ingestion.empty:
@@ -516,6 +552,10 @@ else:
         st.dataframe(ingestion, use_container_width=True, hide_index=True)
         if quality is not None and not quality.empty:
             st.subheader("Quality rules")
+            st.caption(
+                "Percentages use all rows read for each month. A rejected "
+                "trip can violate several rules; do not sum rule rates."
+            )
             st.dataframe(quality, use_container_width=True, hide_index=True)
     elif ingestion is not None:
         render_empty_state(
@@ -524,3 +564,77 @@ else:
             "writes "
             "to ops.ingestion_log.",
         )
+
+elif view == "Taxi zones":
+    counts = query_or_error(
+        """
+        SELECT l.location_id, COUNT(*) AS pickups
+        FROM fact_trip f
+        LEFT JOIN dim_location l ON l.location_key = f.pickup_location_key
+        GROUP BY l.location_id
+        """
+    )
+    if counts is not None and not counts.empty:
+        boundaries = json.loads(
+            Path(__file__).with_name("taxi_zones.geojson").read_bytes()
+        )
+        zones = pd.DataFrame(
+            feature["properties"] for feature in boundaries["features"]
+        ).merge(counts, left_on="LocationID", right_on="location_id",
+                how="left", validate="one_to_one")
+        zones["pickups"] = zones["pickups"].fillna(0).astype(int)
+        mapped = zones["pickups"].sum()
+        left, right = st.columns(2)
+        left.metric("Mapped pickups", format_number(mapped))
+        right.metric("Pickups without geometry",
+                     format_number(counts["pickups"].sum() - mapped))
+        chart = px.choropleth_map(
+            zones, geojson=boundaries, locations="LocationID",
+            featureidkey="properties.LocationID", color="pickups",
+            hover_name="zone", color_continuous_scale="Teal",
+            map_style="white-bg", center={"lat": 40.71, "lon": -73.94},
+            zoom=9, height=610,
+        )
+        chart.update_layout(
+            template="plotly_white",
+            margin=dict(l=0, r=0, t=0, b=0),
+            paper_bgcolor=SURFACE,
+            font=dict(color=INK),
+            hoverlabel=dict(bgcolor=NAVY, font_color=SURFACE),
+        )
+        st.plotly_chart(chart, use_container_width=True, theme=None)
+        st.caption("All loaded pickups. Zone boundaries: NYC TLC.")
+    elif counts is not None:
+        st.info("No validated pickups to map yet.")
+
+elif view == "Fare quote":
+    with st.form("fare"):
+        st.caption("Estimate a fare before departure, excluding tips.")
+        date = st.date_input("Pickup date")
+        time = st.time_input("Pickup time (New York)")
+        pickup = st.number_input("Pickup TLC zone", 1, 265, 161)
+        dropoff = st.number_input("Drop-off TLC zone", 1, 265, 132)
+        miles = st.number_input("Distance (miles)", 0.01, 500.0, 17.5)
+        rate = st.selectbox("Rate code", [1, 2, 3, 4, 5, 6, 99], index=1)
+        submit = st.form_submit_button("Estimate fare")
+    if submit:
+        payload = {
+            "pickup_datetime": datetime.combine(date, time).isoformat(),
+            "pu_location_id": pickup, "do_location_id": dropoff,
+            "trip_distance": miles, "ratecode_id": rate,
+        }
+        base = os.getenv("TAXI_FARE_API", "http://host.docker.internal:8000")
+        request = urllib.request.Request(
+            f"{base.rstrip('/')}/predict", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                price = float(json.load(response)["prix_estime"])
+            if not math.isfinite(price):
+                raise ValueError("Non-finite fare")
+            st.metric("Estimated fare", f"${price:,.2f}")
+        except urllib.error.HTTPError as error:
+            st.error(f"Fare API rejected the request (HTTP {error.code}).")
+        except (OSError, ValueError, KeyError, TypeError):
+            st.error("Fare estimate unavailable. Check the fare API service.")
