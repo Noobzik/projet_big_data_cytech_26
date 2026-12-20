@@ -108,6 +108,10 @@ Restart the sbt server after environment or JDK changes. The sbt launches fork a
 JVM with a 2 GB heap. They do not ship the application classes to a cluster, so a
 `spark://` master is rejected outside `spark-submit`, with exit status 2.
 
+On a host with many cores, `local[*]` can make a month fail with `UNABLE_TO_ACQUIRE_MEMORY` in
+this 2 GB heap, with no object and no warehouse row changed. `local[2]` is the verified value, as
+the [workflow acceptance](../docs/workflow-acceptance.md#findings) records.
+
 A line is printed when a month starts and as soon as it ends, so the log of a run
 that was killed still shows every finished month. The run closes with a report of
 every requested month and a total:
@@ -596,6 +600,9 @@ docker compose exec -T spark-master /opt/spark/bin/spark-submit \
     --class nyctaxi.cli.Validate /tmp/exo2.jar
 docker compose exec -T -u root spark-master rm -f /tmp/exo2.jar
 ```
+
+The container user must be able to read the copied jar. Otherwise `spark-submit` stops with
+`Failed to load class` and names no cause.
 
 Arguments go after the jar, as in `/tmp/exo2.jar 2026-06 --publish-cleaned`. The driver
 in `spark-master` reads the lookup, hashes the raw objects, moves the staged files, and

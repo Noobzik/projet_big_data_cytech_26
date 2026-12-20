@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 18 December 2026, M8.1 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, and M6.1 to M6.3. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 19 December 2026, M8.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1 to M6.3, and M8.1. Optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,8 +14,8 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **18 December 2026**, **M1, M2, M4, M5, M6, and tasks M3.1 to M3.3 are complete**. M2 covers
-source identification, local retrieval, RustFS publication, and direct retrieval.
+As of **19 December 2026**, **M1, M2, M4, M5, M6, and tasks M3.1 to M3.3 and M8.1 are complete**.
+M2 covers source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
 M4.1 defines the business questions and the dimensional model of the warehouse, M4.2
@@ -28,7 +28,8 @@ with charts and filters. M5 covers tasks M5.1 to M5.3.
 M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate,
 M6.2 trains, compares, and tests the models as it requires, and M6.3 saves the tested model and
 estimates the fare of one request with it. M6 covers tasks M6.1 to M6.3.
-**M8.1 is ready to start** because its prerequisites are complete.
+M8.1 reproduces the complete workflow on the three months and accepts it.
+**M8.2 is ready to start** because its prerequisite is complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -299,6 +300,19 @@ M7.1 covers optional exercise 6 using Airflow or Argo Workflows. M7.2 can use St
 | M8.1 | Reproduce and accept the complete workflow across all three months | M2.4, M3.3, M4.4, M5.3, M6.3 |
 | M8.2 | Consolidate the final report, screenshots, results, and limitations | M8.1 |
 | M8.3 | Prepare the GitHub, source ZIP, and Teams submission package | M8.2 |
+
+**M8.1 is complete.** The [workflow acceptance](workflow-acceptance.md), verified on
+**19 December 2026**, reproduced the complete workflow from an export of commit `eb8cbf5`, on a
+new Compose stack with empty volumes. Retrieval, validation with both branches, the warehouse
+queries, the dashboard, training, and inference passed on the three months, and retrieval and the
+Spark job gave the same results on the Compose cluster. The warehouse held **11,458,193 rows**
+after every run, and a replay of June changed only the objects and rows of June. Branch 1 and
+branch 2 agreed in 132 comparisons, and each of the interfaces I1 to I11 was exercised. A rerun
+on commit `60b0eff`, which holds the fixes of this delivery, replayed June with `local[2]` without
+a memory error and found the 11,458,193 rows of both branches equal row by row. The July RMSE
+stays **10.0389 USD**, above the 10 USD target, and the M8.2 report presents the miss as a
+limitation. The acceptance found no blocking or major defect, and it
+records two minor findings, two observations, and this open point.
 
 ## Transversal Activities
 
