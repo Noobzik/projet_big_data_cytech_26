@@ -176,7 +176,7 @@ What to remember:
 | `baseline_route_linear` (meter-like model) | 9.06 | 7.56 |
 | mean price of the pair of zones | 7.97 | 6.60 |
 | same, per rate code, hour and weekend flag | 7.38 | 6.16 |
-| LightGBM | **5.99** | **4.50** |
+| LightGBM (model A) | **5.99** | **4.50** |
 
 The hypothesis is only partly true:
 
