@@ -1,32 +1,175 @@
-Le code minimal pour faire fonctionner un code avec RustFS :
-```scala
-import org.apache.spark.sql.{SparkSession, DataFrame}
+# New York yellow taxis: from a Data Lake to a price prediction service
 
-object SparkApp extends App {
-  val spark = SparkSession.builder()
-    .appName("SparkApp")
-    .master("local")
-    .config("fs.s3a.access.key", "rustfsadmin")
-    .config("fs.s3a.secret.key", "rustfsadmin")
-    .config("fs.s3a.endpoint", "http://localhost:9000/") // A changer lors du déploiement
-    .config("fs.s3a.path.style.access", "true")
-    .config("fs.s3a.connection.ssl.enable", "false")
-    .config("fs.s3a.attempts.maximum", "1")
-    .config("fs.s3a.connection.establish.timeout", "6000")
-    .config("fs.s3a.connection.timeout", "5000")
-    .getOrCreate()
-  spark.sparkContext.setLogLevel("WARN")
+Big Data project of CY Tech. The monthly trip records of the New York yellow taxis (TLC) are collected into a Data Lake, cleaned once by a Spark job with two branches, loaded into a PostgreSQL Data Warehouse shown by a dashboard, and used to train a model that predicts the price of a ride when getting in the cab.
 
-}
+The report is in [`docs/report/report.pdf`](docs/report/report.pdf).
+
+## Members
+
+| Name | Class |
+|---|---|
+| Efe Tatar | Groupe A |
+| Marius Brosset | Groupe A |
+| Thibaut Laheurte | Groupe B |
+| Nathan Signoud | Groupe A |
+| Capucine Lardière | Groupe B |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    TLC["TLC website<br/>yellow_tripdata_YYYY-MM.parquet<br/>(1 file per month)"]
+
+    subgraph EX1["Data collection (Scala / Spark)"]
+        direction TB
+        DL["download<br/>website → data/raw"]
+        UP["upload<br/>data/raw → RustFS"]
+        ING1["ingest<br/>website → RustFS<br/>(without the disk)"]
+        DL --> UP
+    end
+
+    subgraph LAKE["Data Lake: RustFS (S3, localhost:9000)"]
+        direction TB
+        RAW[("nyc-raw<br/>yellow/year=YYYY/month=MM/")]
+        CLEAN[("nyc-clean<br/>yellow/year=YYYY/month=MM/")]
+    end
+
+    subgraph EX2["Cleaning: one Spark job per month (Scala / Spark)"]
+        direction TB
+        READ["reading the raw month"]
+        CLEANER["Cleaner<br/>rejects invalid rows<br/>fixes missing codes<br/>(kept in memory)"]
+        B1["Branch 1<br/>clean parquet"]
+        B2["Branch 2<br/>warehouse keys in memory<br/>→ JDBC"]
+        READ --> CLEANER
+        CLEANER --> B1
+        CLEANER --> B2
+    end
+
+    subgraph DW["Data Warehouse: PostgreSQL (nyc_taxi_dw)"]
+        direction TB
+        SQL["creation.sql + insertion.sql<br/>(run at the first start of the container)"]
+        DIMS["dimensions<br/>dim_date, dim_vendor, dim_rate_code,<br/>dim_payment_type, dim_location → dim_borough"]
+        FACT[("fact_trip<br/>1 row = 1 ride")]
+        AGG[("agg_trip_daily<br/>aggregate per day")]
+        LOAD[("etl_load<br/>tracking of the loads")]
+        SQL --> DIMS
+        DIMS -. foreign keys .- FACT
+        DIMS -. foreign keys .- AGG
+        FACT -- "refresh_agg_month()" --> AGG
+    end
+
+    subgraph EX4["Data visualization (Python, Streamlit)"]
+        DASH["Dashboard<br/>6 tabs, localhost:8501"]
+    end
+
+    subgraph EX5["Price prediction (Python, LightGBM)"]
+        direction TB
+        TRAIN["train.py<br/>zones + time → price before the tip"]
+        ART["models/*.joblib<br/>results/*.json"]
+        PRED["predict.py and web page app.py"]
+        TRAIN --> ART --> PRED
+    end
+
+    TLC --> DL
+    TLC --> ING1
+    UP --> RAW
+    ING1 --> RAW
+    RAW --> READ
+    B1 --> CLEAN
+    B2 -- "etl_load → delete_month() →<br/>insert → refresh_agg_month()" --> FACT
+    B2 --> LOAD
+    AGG --> DASH
+    DIMS --> DASH
+    FACT -. one month: hours and routes .-> DASH
+    LOAD --> DASH
+    CLEAN --> TRAIN
 ```
 
-En cas de développement de composants en langage Python pour l'exercice 4 et ex exercice 5, l'utilisation de UV est obligatoire.
+- **Data Lake, then Data Warehouse:** the raw files are kept as they are in RustFS. Only validated data goes into the warehouse.
+- **One cleaning for two uses:** the cleaning job cleans once, keeps the result in memory and writes both branches. The model and the dashboard see the same valid rides.
+- **Reloading without duplicates:** running a month again replaces it in `nyc-clean` and in PostgreSQL. `etl_load` keeps the history of every load.
 
-Si vous faites un notebook exploratoire de données, je vous demande de le faire via Marimo et non via Jupyter.
+## Repository layout
 
-## Modalités de rendu
+| Folder | What it does | Language | Details |
+|---|---|---|---|
+| `exo1_data_retrieval/` | Data collection: TLC files to the `nyc-raw` bucket | Scala, Spark | [README](exo1_data_retrieval/README.md) |
+| `exo2_data_ingestion/` | Cleaning and multi-branch ingestion: `nyc-clean` and PostgreSQL | Scala, Spark | [README](exo2_data_ingestion/README.md) |
+| `exo3_sql_olap/` | Data Warehouse: `creation.sql`, `insertion.sql` (constellation on a snowflake) | SQL | [README](exo3_sql_olap/README.md) |
+| `exo4_dashboard/` | Data visualization: Streamlit dashboard on the warehouse | Python, uv | [README](exo4_dashboard/README.md) |
+| `exo5_ml_prediction_service/` | Price prediction: training, prediction, web page with a map | Python, uv | [README](exo5_ml_prediction_service/README.md) |
+| `docs/report/` | Report (LaTeX source, PDF, figures) | LaTeX | [PDF](docs/report/report.pdf) |
+| `docker-compose.yml` | RustFS, Spark, PostgreSQL | | below |
 
-1. Pull Request vers la branch `main`
-2. Dépot du rapport et du code source zippé dans Teams (ouverture prochaine des accès)
+## Requirements
 
-Date limite de rendu : Lundi 21 Décembre 2026 à 6h00m00s
+- Docker (Docker Desktop on Windows)
+- Java 17 or 21 (Spark 4 does not run on Java 8 or 11) and [sbt](https://www.scala-sbt.org/)
+- [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` on Windows)
+- About 1 GB of disk per month loaded into PostgreSQL
+
+On Windows, run `sbt` from PowerShell or cmd: Git Bash passes the quotes badly to `sbt.bat`.
+
+## Services
+
+`docker compose up -d` at the root starts:
+
+| Service | Address | Login |
+|---|---|---|
+| RustFS (S3 API) | `localhost:9000` | `rustfsadmin` / `rustfsadmin` |
+| RustFS console | http://localhost:9001 | `rustfsadmin` / `rustfsadmin` |
+| Spark master, 2 workers | http://localhost:8080, 8081, 8082 | |
+| PostgreSQL 17 | `localhost:5432`, database `nyc_taxi_dw` | `postgres` / `postgres` |
+
+The warehouse tables are created at the first start of PostgreSQL (empty volume). Do not use `docker compose down -v`: it also deletes the Data Lake.
+
+## Quick start on one month
+
+The whole pipeline on January 2024, in about 20 minutes. Each README gives the details and how to load more months.
+
+1. **Services:** `docker compose up -d`, then create the buckets `nyc-raw` and `nyc-clean` in the RustFS console (http://localhost:9001).
+2. **Data collection**, from `exo1_data_retrieval/`:
+   ```
+   sbt "run ingest 2024 1"
+   ```
+3. **Cleaning and loading** into `nyc-clean` and PostgreSQL, from `exo2_data_ingestion/` (about 5 minutes):
+   ```
+   sbt "run ingest 2024 1"
+   ```
+4. **Dashboard**, from `exo4_dashboard/`, on http://localhost:8501:
+   ```
+   uv sync
+   uv run streamlit run app.py
+   ```
+5. **Price prediction**, from `exo5_ml_prediction_service/`: a small model trained on 5% of January, then the web page on http://localhost:8502:
+   ```
+   uv sync
+   uv run python scripts/train.py --model lightgbm --months 2024-01 --sample-frac 0.05 --run-name quickstart
+   uv run python scripts/predict.py --model models/quickstart.joblib --pickup-zone 132 --dropoff-zone 236 --pickup-datetime "2024-01-10 08:30" --rate-code 2
+   uv run streamlit run app.py --server.port 8502 -- --model models/quickstart.joblib
+   ```
+   The model of the report (`lightgbm_final`) is trained on the 12 months of 2024: see "Commands of the LightGBM runs" in its README.
+
+## Tests
+
+| Folder | Command |
+|---|---|
+| `exo1_data_retrieval/`, `exo2_data_ingestion/` | `sbt test` |
+| `exo4_dashboard/` | `uv run pytest` and `uv run flake8 app.py src tests` |
+| `exo5_ml_prediction_service/` | `uv run pytest` and `uv run flake8 app.py src scripts tests` |
+
+None of these tests needs RustFS or PostgreSQL. The SQL scripts were tested on a temporary PostgreSQL database (see the warehouse README).
+
+## Key results
+
+- **Cleaning:** 99.993% of the rows of March 2024 are kept; only invalid rows are rejected (dropoff before pickup, impossible distances, wrong month).
+- **Warehouse:** the daily aggregate table has 63 times fewer rows than the ride table and answers 68 times faster.
+- **Loaded:** the 12 months of 2024 and January 2025.
+- **Price prediction** (test RMSE, goal under 10): model A, which only knows the zones, the time and the rate code, gets **5.99**; model B, given the real distance, gets **3.81**. The best average-based baseline gets 7.38.
+
+## Limits
+
+- The optional orchestration exercise (Airflow) was not done: each month is run by hand.
+- The buckets `nyc-raw` and `nyc-clean` must be created by hand in the RustFS console.
+- Rides leaving the city (zone 265, 0.9% of rides) are poorly priced: the zone cannot tell how far they go.
+- The price model knows the 2024 rates only: the congestion fee of 2025 is not included.

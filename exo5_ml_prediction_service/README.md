@@ -98,7 +98,7 @@ Each run writes:
 
 ## Web page
 
-`uv run streamlit run app.py` opens a page on `localhost:8501` that prices a ride with the same code as `predict.py`. It needs `models/lightgbm_final.joblib` (see "Results" for the training command), and internet for the street background only.
+`uv run streamlit run app.py` opens a page on `localhost:8501` that prices a ride with the same code as `predict.py`. Another model file can be given after `--`: `uv run streamlit run app.py -- --model models/quickstart.joblib`. It needs `models/lightgbm_final.joblib` (see "Results" for the training command), and internet for the street background only.
 
 - **Zones:** click them on the map (first the pickup, then the dropoff) or type their name. "Outside New York City" is only in the lists.
 - **Rate code:** found from the zones (JFK flat fare between JFK and Manhattan, Newark rate to Newark airport, Nassau or Westchester outside the city), and can be changed.
@@ -122,7 +122,71 @@ The outlines in `assets/taxi_zones.geojson` come from the official TLC map, conv
 
 `scripts/`: `prepare_data.py`, `train.py`, `tune_lightgbm.py`, `compare.py`, `predict.py`, `build_zones.py`. `app.py`: the web page. `tests/`: `pytest` tests on synthetic data (RustFS not needed): input checks at training and inference, target and filters, split (shares, no ride in two parts), `RouteStats` (fallbacks, no leakage), training and prediction of every registered model, scripts from end to end, web page.
 
-A model is a pipeline: `TimeFeatures` → `RouteStats` → preprocessing → estimator. It is trained on complete rides, but its features only use columns known at pickup.
+A model is a pipeline: `TimeFeatures` → `RouteStats` → preprocessing → estimator. It is trained on complete rides, but its features only use columns known at pickup:
+
+```mermaid
+flowchart TB
+    subgraph DATA["Data: data.py (shared by every model)"]
+        direction TB
+        SRC[("nyc-clean (RustFS)<br/>or cache data/processed/exo5")]
+        LOADM["load_month()<br/>--months (the 12 months of 2024)"]
+        TARGET["add_target()<br/>price = total_amount - tip_amount"]
+        FILTER["apply_filters()<br/>0 < price ≤ --max-price<br/>distance and duration > 0<br/>--payment-types 1 2"]
+        SPLIT["split_month()<br/>70% / 15% / 15% inside each month<br/>--sample-frac, --seed"]
+        VALID["validate_training_frame()<br/>columns, types, TLC codes"]
+        SRC --> LOADM --> TARGET --> FILTER --> SPLIT --> VALID
+    end
+
+    VALID --> TRAINSET["Training rides"]
+    VALID --> VALSET["Validation rides<br/>(choice of the settings)"]
+    VALID --> TESTSET["Test rides<br/>(--evaluate-test, final settings only)"]
+
+    subgraph PIPE["scikit-learn pipeline: features.build_pipeline()"]
+        direction TB
+        RATE["UsualRateCode (--usual-rate-code only)<br/>rate code found from the zones"]
+        TIME["TimeFeatures<br/>hour, day of the week, weekend,<br/>hour band, month"]
+        ROUTE["RouteStats<br/>fit: median distance and duration<br/>per pair of zones (and hour band)<br/>transform: est_distance, est_duration<br/>fallback: pickup zone (or map), then city"]
+        PRE["Preprocessing (--encoding)<br/>onehot: linear models<br/>ordinal: trees<br/>route: distance and duration only"]
+        EST["Estimator (--model, --param key=value)<br/>registry models/: mean, route_linear,<br/>pair_mean, pair_rate_hour_mean, lightgbm"]
+        RATE --> TIME --> ROUTE --> PRE --> EST
+    end
+
+    TRAINSET -- "fit (train.py)" --> RATE
+    VALSET --> EVAL
+    TESTSET --> EVAL
+
+    subgraph OUT["Evaluation: evaluation.py"]
+        direction TB
+        EVAL["RMSE, MAE, R² on each part<br/>+ per group: airport, known dropoff,<br/>distance band, rate code, month"]
+        RES[("results/run.json<br/>configuration + metrics<br/>(committed)")]
+        MOD[("models/run.joblib<br/>trained pipeline + configuration")]
+        CMP["compare.py, experiments.py<br/>tables of the runs"]
+        EVAL --> RES --> CMP
+    end
+
+    EST -- "trained pipeline" --> EVAL
+    EST -- "save_model()" --> MOD
+
+    subgraph INF["Inference: predict.py and app.py"]
+        direction TB
+        REQ["Requested ride<br/>pickup and dropoff zones, date and time,<br/>rate code, vendor<br/>(or --input file)"]
+        VREQ["validate_request_frame()<br/>zones 1-265, readable date, known codes"]
+        APPLY["same trained pipeline"]
+        PRICE["predicted price before the tip<br/>+ warning when it cannot be trusted"]
+        REQ --> VREQ --> APPLY --> PRICE
+    end
+
+    MOD --> APPLY
+```
+
+What the model sees, and when:
+
+| Column | Training | Prediction |
+|---|---|---|
+| zones, date and time, rate code, vendor | variables of the model | given by the user |
+| `trip_distance`, duration | only used by `RouteStats.fit`, to learn the typical routes | unknown: replaced by `est_distance` and `est_duration` |
+| `total_amount`, `tip_amount` | only used to compute the target `price` | unknown |
+| `payment_type_id` | only used by the filter | unknown |
 
 ## Adding a model
 

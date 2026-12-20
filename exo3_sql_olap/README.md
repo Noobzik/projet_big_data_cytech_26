@@ -20,18 +20,119 @@ Warning: do not use `docker compose down -v` to start from scratch, it also dele
 
 ## Schema
 
-```
-                 dim_vendor    dim_rate_code    dim_payment_type
-                       \             |             /
-                        \            |            /
-  dim_date ─────────── fact_trip (1 row = 1 ride) ─────── etl_load
-       \                   |    \                    (1 row = 1 load)
-        \                  |     dim_location (pickup AND dropoff)
-         \                 |          |
-          \                |     dim_borough      ← "snowflake" branch
-           \               |
-            agg_trip_daily (1 row = day x pickup zone x payment x rate x vendor)
-            shares the same dimensions as fact_trip
+```mermaid
+erDiagram
+    dim_borough ||--|{ dim_location : "contains"
+    dim_location ||--o{ fact_trip : "pickup zone"
+    dim_location ||--o{ fact_trip : "dropoff zone"
+    dim_date ||--o{ fact_trip : "pickup date"
+    dim_vendor ||--o{ fact_trip : ""
+    dim_rate_code ||--o{ fact_trip : ""
+    dim_payment_type ||--o{ fact_trip : ""
+    etl_load ||--o{ fact_trip : "loaded"
+
+    dim_location ||--o{ agg_trip_daily : "pickup zone"
+    dim_date ||--o{ agg_trip_daily : "day"
+    dim_vendor ||--o{ agg_trip_daily : ""
+    dim_rate_code ||--o{ agg_trip_daily : ""
+    dim_payment_type ||--o{ agg_trip_daily : ""
+
+    fact_trip {
+        bigint trip_id PK
+        smallint vendor_id FK
+        smallint rate_code_id FK
+        smallint payment_type_id FK
+        smallint pickup_location_id FK
+        smallint dropoff_location_id FK
+        int pickup_date_id FK "YYYYMMDD, BRIN index"
+        int load_id FK
+        timestamp pickup_datetime
+        timestamp dropoff_datetime "after pickup_datetime"
+        smallint passenger_count "NULL = unknown"
+        char store_and_fwd_flag "Y or N"
+        numeric trip_distance "at least 0"
+        numeric fare_amount
+        numeric extra
+        numeric mta_tax
+        numeric tip_amount
+        numeric tolls_amount
+        numeric improvement_surcharge
+        numeric total_amount "value of the meter"
+        numeric congestion_surcharge
+        numeric airport_fee
+        numeric cbd_congestion_fee "NULL before 2025"
+    }
+
+    agg_trip_daily {
+        int pickup_date_id PK,FK
+        smallint pickup_location_id PK,FK
+        smallint payment_type_id PK,FK
+        smallint rate_code_id PK,FK
+        smallint vendor_id PK,FK
+        bigint trip_count "rides, without cancellations"
+        bigint reversal_count "cancellation rows"
+        bigint passenger_count_sum
+        bigint passenger_known_count
+        numeric trip_distance_sum
+        numeric duration_minutes_sum
+        numeric fare_amount_sum
+        numeric tip_amount_sum
+        numeric tolls_amount_sum
+        numeric total_amount_sum "net revenue"
+    }
+
+    dim_date {
+        int date_id PK "YYYYMMDD"
+        date full_date UK
+        smallint year
+        smallint quarter
+        smallint month
+        varchar month_name
+        smallint day
+        smallint day_of_week "1 = Monday"
+        varchar day_name
+        boolean is_weekend
+    }
+
+    dim_location {
+        smallint location_id PK "1 to 265"
+        varchar zone_name
+        varchar service_zone "Yellow Zone, Boro Zone, Airports, EWR"
+        smallint borough_id FK
+    }
+
+    dim_borough {
+        smallint borough_id PK
+        varchar borough_name UK
+    }
+
+    dim_vendor {
+        smallint vendor_id PK
+        varchar vendor_name
+    }
+
+    dim_rate_code {
+        smallint rate_code_id PK "99 = unknown"
+        varchar description
+    }
+
+    dim_payment_type {
+        smallint payment_type_id PK
+        varchar description
+    }
+
+    etl_load {
+        int load_id PK
+        varchar source_path
+        smallint year
+        smallint month
+        varchar status "running, success, failed"
+        bigint rows_read
+        bigint rows_loaded
+        bigint rows_rejected
+        timestamp started_at
+        timestamp finished_at
+    }
 ```
 
 | Table | Role | Rows |
@@ -50,6 +151,16 @@ Warning: do not use `docker compose down -v` to start from scratch, it also dele
 **Snowflake, only on the zones.** A zone (265) belongs to a borough (Manhattan, Brooklyn, Queens, Bronx, Staten Island, plus EWR = Newark airport, Unknown, N/A). Putting the name of the borough in `dim_location` would repeat it dozens of times: it is split into `dim_borough` (normalised form). The other dimensions have no hierarchy and stay flat, as in a star: the dashboard queries make 1 or 2 joins.
 
 **Constellation: a second fact table, `agg_trip_daily`.** With at least two years of data (~85 M rides), each chart of the dashboard would run a `COUNT` / `SUM` over tens of millions of rows again, and Streamlit reruns its whole script at each click. `agg_trip_daily` holds the same facts already aggregated per day (63 times fewer rows, measured from February to April 2024) and shares the dimensions of `fact_trip`. It only holds **additive measures** (counts and sums): it can be aggregated again at any level (month, borough, ...) with `SUM()`, and averages are computed at query time (`SUM(tip_amount_sum) / SUM(trip_count)`). The dropoff zone is not in it (265 x 265 combinations): origin-destination analyses use `fact_trip`.
+
+Gain measured on February to April 2024:
+
+| | `fact_trip` | `agg_trip_daily` | Ratio |
+|---|---|---|---|
+| Rows | 10,103,889 | 160,038 | 63 times fewer |
+| Size | 1.8 GB | 23 MB | 77 times smaller |
+| Number of rides per month (`GROUP BY` on `dim_date`) | 3.9 s | 0.06 s | 68 times faster |
+
+A PostgreSQL materialised view was considered, but `REFRESH MATERIALIZED VIEW` recomputes the whole table each time, while `refresh_agg_month()` only recomputes the month loaded: the cost of a load stays the same whatever the history.
 
 **Cancellations in the aggregate.** In the raw data, a refunded or disputed ride appears twice: the ride, then a row of negative amounts that cancels it (in March 2024, 88% of the rows with a negative `total_amount` have this positive "twin", see the README of exercise 2). `fact_trip` keeps both rows, like the source. In `agg_trip_daily`:
 - the sums of amounts cover every row: they give the **net** revenue (a ride and its cancellation cancel out);
