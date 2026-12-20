@@ -292,7 +292,7 @@ requires the July scores of its manifest.
 
 ## Interactive Page
 
-[![M7.2 interactive prediction page, offline. 1. A Streamlit form on 127.0.0.1:8502 reads the pickup date and New York wall-clock time to the minute, the pickup and destination zone keys from 1 to 265 without names, and a passenger count of 0 or more or unknown, and accepts no upload and no path. 2. app.py builds a request with exactly the four fields of inference.FIELDS and passes it to inference.estimate with the model and the directions of models/fare-v1.zip, which artifacts.load checks beside the page and st.cache_resource keeps by the SHA-256 of the archive, as predict.py does. 3. The page shows the estimate rounded to the cent, 98.36 USD for the internal example, the refusal reason without an amount, or an error without an amount, beside the candidate and the July scores of the manifest, with an RMSE of 10.0389 USD that misses the 10 USD target, no enabled direction, and a passenger count that changes no estimate.](../docs/diagrams/m7-2-prediction-interface.svg)](../docs/diagrams/m7-2-prediction-interface.svg)
+[![M7.2 interactive prediction page, offline. 1. A Streamlit form on 127.0.0.1:8502 reads the pickup date and New York wall-clock time to the minute, the pickup and destination zone keys from 1 to 265 without names, and a passenger count, either typed text sent without conversion or unknown, and accepts no upload and no path. 2. app.py builds a request with exactly the four fields of inference.FIELDS and passes it to inference.estimate with the model and the directions of models/fare-v1.zip, which artifacts.load checks beside the page and st.cache_resource keeps by the SHA-256 of the archive, as predict.py does. 3. The page shows the estimate rounded to the cent, 98.36 USD for the internal example, the refusal reason without an amount, or an error without an amount, beside the candidate and the July scores of the manifest, with an RMSE of 10.0389 USD that misses the 10 USD target, no enabled direction, and a passenger count that changes no estimate. The form can produce six of the eight refusal reasons, and predict.py and its tests cover the other two, missing_zone_key and unmatched_zone_key.](../docs/diagrams/m7-2-prediction-interface.svg)](../docs/diagrams/m7-2-prediction-interface.svg)
 
 [Editable Excalidraw source](../docs/diagrams/m7-2-prediction-interface.excalidraw).
 
@@ -318,6 +318,12 @@ target of an RMSE below 10 USD, which the versioned model misses with
 enables, none for the versioned model, and that a valid passenger count changes
 no estimate when the selection does not keep the count.
 
+A score that is `null` in the manifest is shown as `n/a`, and the form still
+works. `evaluation.scores` gives `null` for the three scores when no trip is
+served, and for R² alone with fewer than two trips or equal recorded totals.
+When the RMSE is `null`, the page says that the target of an RMSE below 10 USD
+is not assessed.
+
 The form reads the four fields of a request:
 
 - The pickup date and the pickup time, to the minute, are sent as
@@ -328,31 +334,35 @@ The form reads the four fields of a request:
   `datasets.ZONE_KEYS`, without names. The names are in the zone lookup on
   RustFS or in the ignored `data/reference/`, so showing them would add a data
   source to the page.
-- The passenger count is an integer of 0 or more, and the box
-  **Unknown passenger count** sends `null`.
+- The passenger count is a text field, because a number field of the browser
+  converts the typed text before the page sees it, `3.5` to 3, `2.0` to 2, and
+  `1e2` to 1. A text that `inference.decode` reads as a JSON integer, such as
+  `0` or `7`, is sent as a Python integer. Any other text is sent exactly as
+  typed, as a string. The box **Unknown passenger count** is the only way to
+  send `null`.
 
 The page builds a request with exactly the four fields of `inference.FIELDS`,
-with Python integers for the zones and the count, and passes it to
-`inference.estimate` with the directions of the manifest, as `predict.py`
-does. It applies no request rule of its own. It shows the estimate rounded to
-the cent, as `predict.py` prints it, or the refusal reason without an amount,
-and then the request that it passed. Its default request is the one of
-`examples/internal.json`, which receives 98.36 USD, the output of
-`predict.py`.
+with Python integers for the zones, and passes it to `inference.estimate` with
+the directions of the manifest, as `predict.py` does. It applies no request
+rule of its own. It shows the estimate rounded to the cent, as `predict.py`
+prints it, or the refusal reason without an amount. It then shows the request
+that it passed as JSON text, so an integer above `2**53` keeps its exact
+digits. Its default request is the one of `examples/internal.json`, which
+receives 98.36 USD, the output of `predict.py`.
 
-The form can produce five of the eight refusal reasons:
+The form can produce six of the eight refusal reasons:
 
 | Reason | Form input |
 |---|---|
 | `zone_264` | Zone 264 at either end |
 | `zone_265_both_ends` | Zone 265 at both ends |
 | `invalid_pickup_datetime` | A time repeated or skipped by a clock change, such as 2026-11-01 01:30 or 2026-03-08 02:30 |
+| `invalid_passenger_count` | A typed count that is not a JSON integer of 0 or more, such as `3.5`, `2.0`, `1e2`, `-1`, or an empty field |
 | `inbound_disabled` | Pickup 265 and a destination from 1 to 263 |
 | `outbound_disabled` | A pickup from 1 to 263 and destination 265 |
 
-`missing_zone_key`, `unmatched_zone_key`, and `invalid_passenger_count` cannot
-come from the form, because each zone is a key of the lookup and the count is an
-integer of 0 or more or unknown. `predict.py` and its tests cover them.
+`missing_zone_key` and `unmatched_zone_key` cannot come from the form, because
+each zone is a key of the lookup. `predict.py` and its tests cover them.
 
 `st.cache_resource` keeps one loaded model, keyed by the SHA-256 of the
 archive, which each run of the page reads again. An interaction or a reload
@@ -362,17 +372,22 @@ Streamlit caches no exception, so a failed load runs again at the next
 interaction or reload.
 
 A missing, damaged, or incompatible archive shows `The saved model cannot be
-loaded:` with the message of `artifacts.load`. Without time zone data for a
-pickup date and time that passed its other checks, the page shows
-`No time zone data holds America/New_York.` Neither error shows an amount or
-a traceback.
+loaded:` with the message of `artifacts.load`. `artifacts.load` does not check
+the content of the `evaluation` block of the manifest, so the page checks it
+after the load. The block must hold the three scores, each a finite number or
+`null`, and the served trips, an integer of 0 or more. Any other block shows
+the same error with a message that names `manifest.json`. The page then shows
+no form and caches nothing. Without time zone data for a pickup date and time
+that passed its other checks, the page shows
+`No time zone data holds America/New_York.` None of these errors shows an
+amount or a traceback.
 
 The page loads only `models/fare-v1.zip` in the directory of `app.py`,
 whatever the current directory, and only through `artifacts.load`, with every
 check of the [saved model](#saved-model). It has no upload and no path field,
 because unpickling executes code.
 
-The screenshots show the page on 19 December 2026:
+The screenshots show the page on 20 December 2026:
 [the internal example](../docs/screenshots/m7-2-estimate.png), estimated at
 98.36 USD, and [the same request to zone 265](../docs/screenshots/m7-2-refusal.png),
 refused with `outbound_disabled`. `tests/test_app.py` runs the page in
@@ -394,7 +409,7 @@ The tests use local files only, except those of `tests/test_live.py`.
 | `tests/test_artifacts.py` | The same estimates after loading for each candidate with and without the count, the manifest fields, the probe, its distinct pairs of zones, each damaged archive or manifest refused before any code of the model runs, a repeated member, a model that does not unpickle or disagrees with its manifest, an estimate one unit in the last place away that publishes nothing, the archive synced beside its destination before the replacement, its mode 0600, and a failed or interrupted publication that keeps an earlier artifact or leaves none |
 | `tests/test_inference.py` | A valid request and its inputs, each refusal reason in its order, zone keys and counts never converted, malformed, skipped, and repeated pickup times, the directions of the selection, documents that are not requests, strict JSON, integers too long to convert, the largest count that a 64-bit float holds, the clock changes with only the `tzdata` package, inputs without an outcome, and the same inputs and groups as the historical trips |
 | `tests/test_predict.py` | The command in new processes without a connection or a fit, the estimate of the internal example equal to the one in memory, the refused example, both examples on the versioned artifact, the directions of the artifact, a document checked before the model, missing time zone data, and exit statuses 1 and 2 with one message and nothing printed |
-| `tests/test_app.py` | The page in `AppTest` without a connection, a fit, or a training module: the internal example equal to `inference.estimate` and to `predict.py`, the four fields with Python integers, each zone refusal, the repeated and skipped clock times, the unknown count, a missing, damaged, or incompatible archive and missing time zone data shown as an error, a failed load not cached, changed bytes loaded again, an archive changed during its load not kept, the archive found beside the page, no upload and no path, and the facts of the manifest |
+| `tests/test_app.py` | The page in `AppTest` without a connection, a fit, or a training module: the internal example equal to `inference.estimate` and to `predict.py`, the four fields with Python integers for the zones, each zone refusal, the repeated and skipped clock times, decimal, exponent, negative, empty, and text counts refused without conversion, typed integers sent exactly up to the largest count that a 64-bit float holds, the order of reasons with an invalid count, the unknown count, undefined scores shown as `n/a` without blocking the estimate, a missing, damaged, or incompatible archive, a manifest without usable scores, and missing time zone data shown as an error, a failed load not cached, a load that failed on unchanged bytes run again, changed bytes loaded again, an archive changed during its load not kept, the archive found beside the page, no upload and no path, and the facts of the manifest |
 | `tests/test_live.py` | The three certified months on RustFS, their pickups per month, the 68 pickups outside May to July, their 11,458,193 rows, the zone lookup of the reference snapshot, whose keys are those of inference and whose SHA-256 is that of the May receipt, and the versioned model on every eligible July trip, with the July refusals by reason, the internal trips served with their own inputs, the July scores of its manifest, and its one negative estimate |
 | `tests/test_toolchain.py` | The runtime and the development tools |
 
@@ -406,8 +421,8 @@ the reference snapshot of M2.3 in place, run from this directory:
 uv run --locked pytest -m live
 ```
 
-On 19 December 2026, `uv run --locked pytest` passed 502 tests and deselected
-the 4 live tests. The 4 live tests passed with `-m live` on the same day,
+On 20 December 2026, `uv run --locked pytest` passed 533 tests and deselected
+the 4 live tests. The 4 live tests passed with `-m live` on 19 December 2026,
 before M7.2 added Streamlit, in 109.89 seconds, of which the July check of the
 versioned model took 84.95 seconds. M7.2 changes none of the locked versions
 that they load.
