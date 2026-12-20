@@ -310,8 +310,8 @@ after every run, and a replay of June changed only the objects and rows of June.
 branch 2 agreed in 132 comparisons, and each of the interfaces I1 to I11 was exercised. A rerun
 on commit `60b0eff`, which holds the fixes of this delivery, replayed June with `local[2]` without
 a memory error and found the 11,458,193 rows of both branches equal row by row. The July RMSE
-stays **10.0389 USD**, above the 10 USD target, so the M8.2 report justifies another metric or
-presents the miss as a limitation. The acceptance found no blocking or major defect, and it
+stays **10.0389 USD**, above the 10 USD target, and the M8.2 report presents the miss as a
+limitation. The acceptance found no blocking or major defect, and it
 records two minor findings, two observations, and this open point.
 
 ## Transversal Activities

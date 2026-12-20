@@ -205,7 +205,8 @@ docker compose exec -T postgres sh -c 'psql -X -q -A -t -v ON_ERROR_STOP=1 -U "$
 It prints one line per source month, with its rows, its lowest and highest `trip_id`, its
 content checksum without `trip_id`, and its checksum with `trip_id`, then one line with the
 checksum of each dimension table. Two outputs with the same counts and the same content
-checksums hold the same rows.
+checksums hold the same rows, unless two different sets of rows give the same sum of 64-bit row
+hashes.
 
 After run C, June held the same 3,837,248 rows with the same content checksum and new `trip_id`
 values, from 11,458,194 to 15,295,441. May and July kept their `trip_id` values and their content,
@@ -240,12 +241,14 @@ warehouse always held 11,458,193 rows. Its values below equal the
 ## Branch 1 Against Branch 2
 
 For each source month, the certified cleaned Parquet, read with the reader of `exo4_dashboard`,
-was compared with `dw.fact_trip` in a read-only session. The 132 comparisons found 0
-differences. They covered the sum and non-NULL count of the ten amounts, of five codes, and of
-the passenger count, the distance, the rows, the flagged rows (78, 85, 108), and the flag
-occurrences. They also covered the first and last pickup and drop-off, and the trips and summed
-`total_amount` of each pickup day and pickup zone. These 7,548, 7,137, and 7,463 groups, 22,148 in
-all, were equal to the cent.
+was compared with `dw.fact_trip` in a read-only session. The 132 comparisons, 44 per month, found
+0 differences. They covered the sum and non-NULL count of the ten amounts, of five codes, of the
+passenger count, and of the distance, then the rows, the flagged rows (78, 85, 108), the flag
+occurrences, and the non-NULL count of `request_source` and of `store_and_fwd_flag`. They also
+covered the first and last pickup and drop-off, and the trips and summed `total_amount` of each
+pickup day and pickup zone. These 7,548, 7,137, and 7,463 groups, 22,148 in all, were equal to the
+cent. On the warehouse side, each code comes from its key or its `_unrecognized` column, and no
+`_unrecognized` column holds a value in these three months.
 
 [`verification/branches.py`](verification/branches.py) makes these comparisons. It ran inside
 `exo4_dashboard`, with the services running:
@@ -360,8 +363,8 @@ uv run --locked python predict.py --input examples/refused.json --model models/f
 The assignment asks for an RMSE below 10 USD. The July RMSE is 10.0389 USD, above this target.
 Nothing was tuned, and the [model evaluation](model-evaluation.md#july-test) records the test.
 The workflow therefore does not meet this target, as finding [F5](#findings) records.
-[T2](roadmap.md#t2-testing--quality) accepts another metric only when the report justifies it, so
-the M8.2 report justifies one or presents the miss as a limitation.
+[T2](roadmap.md#t2-testing--quality) accepts another metric only when the report justifies it. The
+M8.2 report keeps RMSE and presents the miss as a limitation.
 
 ## Refusals
 
@@ -422,7 +425,7 @@ At least one step exercised each interface of the [architecture](architecture.md
 | F2 | Minor | Lines 34-35 of `exo2_data_ingestion/src/test/scala/nyctaxi/validation/ValidationWarehouseSpec.scala` were not formatted with scalafmt 3.11.5, so `scalafmt --check` failed in exo2 | The two lines are formatted, and `scalafmt --check` passes in exo2 |
 | F3 | Observation | The cluster guides copy the jar with `cp -L` and `docker compose cp`. A jar that the container user cannot read fails with `Failed to load class`, with no hint at the cause | Both cluster guides state that the copied jar must be readable by the container user |
 | F4 | Observation | The number of cleaned files of a month depends on the Spark master. Readers follow the receipt, so no reader is affected | None |
-| F5 | Open | The July RMSE of 10.0389 USD misses the assignment target of an RMSE below 10 USD by 0.0389 USD. The acceptance reproduced the score of M6.2 and tuned nothing | None. The M8.2 report justifies another metric or presents the miss as a limitation, as [T2](roadmap.md#t2-testing--quality) requires |
+| F5 | Open | The July RMSE of 10.0389 USD misses the assignment target of an RMSE below 10 USD by 0.0389 USD. The acceptance reproduced the score of M6.2 and tuned nothing | None. The M8.2 report keeps the RMSE target of [T2](roadmap.md#t2-testing--quality) and presents the miss as a limitation |
 
 ## Not Covered
 
@@ -432,5 +435,6 @@ At least one step exercised each interface of the [architecture](architecture.md
     integration suites cover them.
 - The reference PDF and CSV came from a kept staging. Their download from the TLC, which the
     [source catalog](data-sources.md#reference-snapshot) describes, was not repeated.
-- The optional orchestration of M7.1 is not covered, because commit `eb8cbf5` does not hold it.
-- Each duration was measured once, so the times hold for this host only.
+- The optional orchestration of M7.1 and the prediction interface of M7.2 are not covered,
+    because neither `eb8cbf5` nor `60b0eff` holds them.
+- Each duration was measured once per run, on one host, so the times hold for this host only.

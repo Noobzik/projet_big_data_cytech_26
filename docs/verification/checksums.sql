@@ -6,7 +6,8 @@
 -- Each checksum is a sum of row hashes, so it does not depend on row order.
 -- The second statement prints one line with a checksum per dimension table.
 -- The script only reads. Two outputs with equal counts and equal content
--- checksums hold the same rows.
+-- checksums hold the same rows, unless two different sets of rows give the
+-- same sum of 64-bit row hashes.
 SELECT source_month, count(*), min(trip_id), max(trip_id),
        sum(hashtextextended((to_jsonb(f) - $$trip_id$$)::text, 0)::numeric) AS content,
        sum(hashtextextended(to_jsonb(f)::text, 0)::numeric) AS with_id
