@@ -39,7 +39,7 @@
 
 \begin{abstract}
 \noindent
-Le sujet nous place dans une entreprise qui veut exploiter les courses de yellow taxi publiées chaque mois par la TLC. On devait monter toute la chaîne : collecter les fichiers, les nettoyer, les charger dans un entrepôt fait pour l'analyse, les montrer dans un tableau de bord, et prédire le prix d'une course. L'orchestration était en option. On l'a faite avec Airflow.
+Le sujet nous place dans une entreprise qui veut exploiter les courses de yellow taxi publiées chaque mois par la TLC. On devait monter toute la chaîne : collecter les fichiers, les nettoyer, les charger dans un entrepôt fait pour l'analyse, les montrer dans un tableau de bord, et prédire le prix d'une course. L'orchestration était en option. On l'a faite avec Airflow. On a aussi monté DataHub, le bonus, pour cataloguer les tables et les fichiers.
 
 Tout tourne en local avec Docker. Pour janvier et février 2025, on a collecté 7\,052\,769 courses brutes. Après validation, il en reste 6\,559\,132, soit environ 93~\%, à la fois dans \texttt{nyc\_clean} et dans \texttt{fact\_trip}. Le tableau de bord montre une activité très concentrée sur Manhattan. Le modèle de prix atteint un RMSE de 4,90~\$ sur le jeu de test, sous l'objectif de 10~\$. Ce rapport explique les choix, les chiffres, et ce qui a coincé.
 \end{abstract}
@@ -85,6 +85,7 @@ Traitement & Spark 3.5, Scala 2.13, Java 17 & collecte, nettoyage, insertion \\
 Restitution & Streamlit, Plotly & lecture de l'entrepôt \\
 Modèle & Python, scikit-learn & prédiction du prix \\
 Orchestration & Airflow 3.4 & enchaînement mensuel \\
+Catalogue & DataHub & schémas du lac et de l'entrepôt \\
 \bottomrule
 \end{tabular}
 \caption{Les outils du projet, tous lancés en local.}
@@ -325,6 +326,27 @@ Testé sur une base vide, le DAG recrée tout puis charge les mois demandés. Su
 \caption{Un run manuel : toutes les tâches sont au vert.}
 \end{figure}
 
+\section{Catalogue DataHub}
+
+Le bonus demandait un catalogue. On a pris DataHub : il ne recopie pas les courses, il lit les schémas. Après ingestion, on retrouve \texttt{fact\_trip} et les dimensions dans PostgreSQL, plus les parquet de \texttt{nyc\_raw} et \texttt{nyc\_clean}.
+
+DataHub tourne aussi dans Docker. Il lui faut Kafka, OpenSearch et MySQL, donc environ 8~Go de RAM. On le lance à part, pas en même temps qu'Airflow et Spark. Le service de métadonnées écoute sur le port 18080, pour laisser 8080 à Airflow. L'interface est sur le port 9002.
+
+Les recettes sont dans \texttt{datahub/postgres.yml} et \texttt{datahub/rustfs.yml}. RustFS parle S3, donc le connecteur S3 suffit, à condition de pointer vers \texttt{http://localhost:9000}. La lignée entre le lac et l'entrepôt n'apparaît pas toute seule : DataHub ne voit pas le job Spark.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../reports/figures/datahub_1.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../reports/figures/datahub_2.png}
+\end{minipage}
+\caption{À gauche, les colonnes de \texttt{fact\_trip}. À droite, les quatre parquet mensuels dans \texttt{nyc\_raw} et \texttt{nyc\_clean}.}
+\end{figure}
+
 \section{Nos principaux choix}
 
 \begin{table}[H]
@@ -348,7 +370,6 @@ Airflow plutôt qu'Argo & pas de Kubernetes sur nos machines \\
 \caption{Les choix qui ont le plus pesé sur le résultat.}
 \end{table}
 
-\clearpage
 \section{Reproductibilité}
 
 Tout se relance depuis le dépôt. Après \texttt{docker compose up -d} et la création du bucket, quatre commandes reconstruisent les données : la collecte, le script d'initialisation du DWH, puis le job de l'exercice 2. Le tout prend une quinzaine de minutes, dont environ 6 pour Spark.
@@ -362,7 +383,7 @@ cd spark_data_integration_exercice2
 sbt "runMain fr.cytech.integration.Main 2025-01 2025-02"
 \end{lstlisting}
 
-Le dashboard se lance avec \texttt{streamlit run}, le modèle avec \texttt{train.py}, et Airflow avec son propre Compose dans \texttt{orchestration\_exercice6}, après avoir copié \texttt{.env.example} en \texttt{.env}. Les tests n'ont besoin ni de RustFS ni de PostgreSQL, sauf ceux d'Airflow qui tournent dans le conteneur : 4 tests pour la collecte, 16 pour le nettoyage, 48 pour le modèle, 35 pour le DAG.
+Le dashboard se lance avec \texttt{streamlit run}, le modèle avec \texttt{train.py}, et Airflow avec son propre Compose dans \texttt{orchestration\_exercice6}, après avoir copié \texttt{.env.example} en \texttt{.env}. DataHub se lance ensuite avec \texttt{DATAHUB\_MAPPED\_GMS\_PORT=18080 datahub docker quickstart}, puis les deux recettes d'ingestion. Les tests n'ont besoin ni de RustFS ni de PostgreSQL, sauf ceux d'Airflow qui tournent dans le conteneur : 4 tests pour la collecte, 16 pour le nettoyage, 48 pour le modèle, 35 pour le DAG.
 
 \section{Limites}
 
@@ -372,6 +393,6 @@ Les seuils de nettoyage restent des choix. En les bougeant un peu, on déplacera
 
 Le modèle est testé sur un tirage aléatoire des mêmes mois. Ça ne dit pas s'il tiendra sur un mois plus tard, avec d'autres tarifs. Le tester sur octobre 2026, déjà chargé par Airflow, serait la suite logique.
 
-Tout tourne sur une machine, avec des mots de passe simples. C'est acceptable pour le projet, pas pour un vrai déploiement. Le calendrier s'arrête fin 2027 : un mois de 2028 échouera tant qu'il n'est pas prolongé. Datahub, proposé en bonus, n'a pas été installé : trop lourd pour nos PC.
+Tout tourne sur une machine, avec des mots de passe simples. C'est acceptable pour le projet, pas pour un vrai déploiement. Le calendrier s'arrête fin 2027 : un mois de 2028 échouera tant qu'il n'est pas prolongé. DataHub catalogue les schémas, mais pas le trajet exact des courses entre Spark, le lac et l'entrepôt.
 
 \end{document}

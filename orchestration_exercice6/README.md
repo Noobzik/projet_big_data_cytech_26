@@ -104,5 +104,6 @@ docker compose run --rm --no-deps --entrypoint bash airflow-init \
 
 - `dim_date` (exercice 3) s'arrête fin 2027. Un mois de 2028 échouera tant que
   le calendrier n'est pas prolongé.
-- Datahub (bonus) n'est pas installé : trop lourd pour nos PC (Kafka,
-  Elasticsearch...).
+- DataHub (bonus) se lance à part, voir [`datahub/README.md`](../datahub/README.md).
+  Il demande environ 8 Go de RAM à Docker, donc on évite de le faire tourner
+  en même temps qu'Airflow et un job Spark.

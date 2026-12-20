@@ -4,7 +4,7 @@ CY Tech · ING3 Intelligence Artificielle · UE3 Big Data
 
 **Sofiane Ait El Hadj, Romain Comparetto, Assia Brouziyne, Adam Terrak, Fatima Aguel**
 
-Pipeline local sur les courses de taxis jaunes de New York : collecte dans un Data Lake RustFS, nettoyage Spark, Data Warehouse PostgreSQL en flocon, tableau de bord Streamlit, modèle de prix, et orchestration Airflow.
+Pipeline local sur les courses de taxis jaunes de New York : collecte dans un Data Lake RustFS, nettoyage Spark, Data Warehouse PostgreSQL en flocon, tableau de bord Streamlit, modèle de prix, orchestration Airflow, et catalogue DataHub en bonus.
 
 Le rapport est dans [`docs/rapport.pdf`](docs/rapport.pdf).
 
@@ -16,6 +16,7 @@ Le rapport est dans [`docs/rapport.pdf`](docs/rapport.pdf).
 - [Lancer le projet](#lancer-le-projet)
 - [Modèle de prix](#modèle-de-prix)
 - [Airflow](#airflow)
+- [DataHub](#datahub)
 - [Tests](#tests)
 - [Résultats](#résultats)
 - [Dépannage](#dépannage)
@@ -38,6 +39,7 @@ job Spark (nettoyage)
      dashboard Streamlit (exercice 4)
 
 Airflow (exercice 6) relance la collecte et le job Spark chaque mois.
+DataHub (bonus) catalogue les tables PostgreSQL et les fichiers RustFS.
 ```
 
 | Brique | Outil | Rôle |
@@ -48,6 +50,7 @@ Airflow (exercice 6) relance la collecte et le job Spark chaque mois.
 | Restitution | Streamlit, Plotly | lecture de l'entrepôt |
 | Machine learning | scikit-learn | prédiction de `total_amount` |
 | Orchestration | Airflow 3.4 | collecte + intégration mensuelles |
+| Catalogue | DataHub | schémas du lac et de l'entrepôt |
 
 Les noms de bucket S3 n'acceptent pas `_`. Le bucket s'appelle donc `datalake`, et `nyc_raw` / `nyc_clean` sont des dossiers à l'intérieur.
 
@@ -61,10 +64,11 @@ Les noms de bucket S3 n'acceptent pas `_`. Le bucket s'appelle donc `datalake`, 
 | [`dataviz_exercice4`](dataviz_exercice4) | Tableau de bord Streamlit |
 | [`machine-learning_exercice5`](machine-learning_exercice5) | Entraînement et prédiction |
 | [`orchestration_exercice6`](orchestration_exercice6) | DAG Airflow |
+| [`datahub`](datahub) | Recettes d'ingestion DataHub |
 | [`references/taxi_zone_lookup.csv`](references/taxi_zone_lookup.csv) | 265 zones TLC |
 | [`scripts`](scripts) | Bucket et initialisation du DWH |
 | [`notebooks/exploration.ipynb`](notebooks/exploration.ipynb) | Notes d'exploration |
-| [`reports/figures`](reports/figures) | Captures dashboard et Airflow |
+| [`reports/figures`](reports/figures) | Captures dashboard, Airflow et DataHub |
 | [`docs`](docs) | Rapport |
 | `data/` | Données locales, non versionnées |
 
@@ -92,6 +96,8 @@ Services locaux :
 | PostgreSQL | localhost:5432 | `bigdata` / `bigdata123`, base `nyc_dwh` |
 | Streamlit | http://localhost:8501 | — |
 | Airflow | http://localhost:8080 | pas d'écran de connexion en local |
+| DataHub UI | http://localhost:9002 | `datahub` / `datahub` |
+| DataHub GMS | http://localhost:18080 | — |
 
 ## Lancer le projet
 
@@ -195,6 +201,22 @@ Interface : http://localhost:8080. Le DAG `nyc_taxi_integration` est en pause au
 
 Détail du planning, du contrôle qualité et des problèmes rencontrés : [`orchestration_exercice6/README.md`](orchestration_exercice6/README.md).
 
+## DataHub
+
+Bonus. À lancer après que le lac et l'entrepôt sont remplis. Le port 18080 évite le conflit avec Airflow. Les recettes pointent vers ce port.
+
+```bash
+brew install datahub-project/tap/datahub
+# ou : python3 -m pip install acryl-datahub
+DATAHUB_MAPPED_GMS_PORT=18080 datahub docker quickstart
+datahub ingest -c datahub/postgres.yml
+datahub ingest -c datahub/rustfs.yml
+```
+
+Interface : http://localhost:9002 (`datahub` / `datahub`). Pour arrêter : `datahub docker quickstart --stop`. Détail : [`datahub/README.md`](datahub/README.md).
+
+Captures : [`reports/figures/datahub_1.png`](reports/figures/datahub_1.png), [`reports/figures/datahub_2.png`](reports/figures/datahub_2.png).
+
 ## Tests
 
 ```bash
@@ -240,3 +262,5 @@ Le modèle de prix atteint un RMSE de test de 4,90 $ (objectif du sujet : moins 
 **Airflow ne joint pas `rustfs` ou `postgres`.** Le Compose de la racine doit tourner, et `BIGDATA_NETWORK` dans `.env` doit correspondre au nom du dossier (`projet-bigdata_default` par défaut).
 
 **Port 8080 déjà pris.** Changer `AIRFLOW_PORT` dans `orchestration_exercice6/.env`.
+
+**DataHub ne démarre pas.** Docker a besoin d'environ 8 Go de RAM. Si Airflow tourne déjà, le service DataHub doit rester sur 18080 : `DATAHUB_MAPPED_GMS_PORT=18080`.
