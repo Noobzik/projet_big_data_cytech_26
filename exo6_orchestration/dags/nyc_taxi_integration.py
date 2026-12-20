@@ -86,19 +86,24 @@ with DAG(
     default_args={"retries": 0},
     doc_md=__doc__,
 ) as dag:
+    # skip_on_exit_code=None makes the status 99 fail the task, as any status
+    # other than 0, instead of marking it skipped.
     retrieve_direct = BashOperator(
         task_id="retrieve_direct",
         bash_command=RETRIEVE_DIRECT,
         execution_timeout=datetime.timedelta(minutes=30),
+        skip_on_exit_code=None,
     )
     prepare_warehouse = BashOperator(
         task_id="prepare_warehouse",
         bash_command=PREPARE_WAREHOUSE,
         execution_timeout=datetime.timedelta(minutes=5),
+        skip_on_exit_code=None,
     )
     validate_and_load = BashOperator(
         task_id="validate_and_load",
         bash_command=VALIDATE_AND_LOAD,
         execution_timeout=datetime.timedelta(minutes=45),
+        skip_on_exit_code=None,
     )
     retrieve_direct >> prepare_warehouse >> validate_and_load
