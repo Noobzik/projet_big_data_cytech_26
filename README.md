@@ -41,8 +41,8 @@ commands below. The first builds download sbt, the Maven and Python dependencies
 and can take several minutes. The complete workflow also downloads about 200 MB of trip files
 from TLC.
 
-Step 5 of the complete workflow also needs a `curl` that supports `--aws-sigv4`, which
-`check_results.sh` uses to read the validation summaries from RustFS.
+Step 5 of the complete workflow also needs curl 7.75 or later, the first release with
+`--aws-sigv4`, which `check_results.sh` uses to read the validation summaries from RustFS.
 
 ### Checks Without Services
 
@@ -68,25 +68,29 @@ done
 The steps run in this order, from the repository root unless a command enters a module. Each
 step uses the output of the previous one.
 
-1. Start the services. Copy the template unless `.env` already exists, set `PG_PASSWORD` in
-    `.env` to letters and digits only, without quotes, then start the stack. Compose and the
-    `sed` command of steps 4 and 6 read a quoted value differently, and they agree on such a
-    password. The services use the fixed container names `rustfs`, `postgres`,
-    `spark-master`, `spark-worker-1`, and `spark-worker-2`, and the ports 9000, 9001, 5432,
-    7077, 8080, 8081, and 8082. Do not remove a container of another project that uses one
-    of them. Stop a container that publishes one of these ports for the time of the test.
-    For a name already taken, a local Compose override renames the containers of this
-    project, as the
-    [publication guide](exo1_data_retrieval/docs/publication.md#prerequisites-and-run)
-    describes:
+1. Start the services. Copy the template unless `.env` already exists:
 
     ```bash
     test -e .env || cp .env.example .env
     ```
 
+    Set `PG_PASSWORD` in `.env` to letters and digits only, without quotes. Compose removes
+    quotes and expands `$` in `.env`, and the `sed` command of steps 4 and 6 does neither, so
+    both read the same value only for such a password. The PostgreSQL volume keeps the
+    password it was created with, so change the password only after `docker compose down -v`.
+    Then start the stack:
+
     ```bash
     docker compose up -d
     ```
+
+    The services use the fixed container names `rustfs`, `postgres`, `spark-master`,
+    `spark-worker-1`, and `spark-worker-2`, and the ports 9000, 9001, 5432, 7077, 8080, 8081,
+    and 8082. Step 8 adds the container `airflow` and the port 8085. Stop a container of
+    another project that publishes one of these ports for the time of the test. For a name
+    already taken, a local Compose override renames the containers of this project, as the
+    [publication guide](exo1_data_retrieval/docs/publication.md#prerequisites-and-run)
+    describes.
 
 2. Exercise 1. Download the three months to `data/raw/`, publish them with the reference
     snapshot to RustFS, then run the direct retrieval, which reuses the published objects:
