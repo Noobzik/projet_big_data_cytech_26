@@ -191,6 +191,8 @@ The hypothesis is only partly true:
 | `lightgbm_sample_05` | 5% of the rides | 6.26 | 4.39 | 11.98 | 44.3 |
 | `lightgbm_sample_10` | 10% of the rides | 6.17 | 4.32 | 10.53 | 44.4 |
 | `lightgbm_usual_rate_code` | rate code found from the zones, at training and at prediction | 6.90 | 4.90 | 11.41 | 49.0 |
+| `lightgbm_min_pair_1` | every zone pair trusted, even if seen once (`--min-pair-count 1`) | 6.22 | | | |
+| `lightgbm_with_tip` | target with the tip (another target: compare its RMSE only) | 7.39 | | | |
 | `lightgbm_actual_distance` | the real distance (not known when getting in) | **3.88** | 2.95 | 6.87 | 25.2 |
 
 What they show:
@@ -202,6 +204,8 @@ What they show:
 - **Knowing the real distance would cut the error by 37%** (3.88). Within a common route, the real distance differs from the median of its route by 0.27 miles typically (about $0.79), which explains 23% of the price differences between rides of the same route. The rest of the gain comes from detours and from rides leaving the city (25.2 instead of 44.2), whose length the zones cannot tell. This is the price of predicting before the ride. On the test part (model B): **3.81**, 3.11 without the rides leaving the city.
 - **The recorded rate code carries information** (6.90 when it is replaced by the code found from the zones; test 6.78). It is the code in force at the end of the ride: negotiated prices (code 5) and rides going to Nassau or Westchester (code 4) cannot be told from the zones, so the rare routes (11.41) and the rides leaving the city (49.0) lose the most. `lightgbm_final` keeps the recorded code, as if the customer told it when getting in.
 - **The map fallback improves the rare routes** (8.53 against 9.64) without changing the others. It is not used by `lightgbm_final` yet: adopting it means training the final model again and using the test part once more (group decision).
+- **The tip is left out of the target for a reason:** on the same rides, the RMSE goes from 6.11 to 7.39 when the tip is included. The tip is up to the customer and always 0 for cash payments.
+- **The threshold of 20 rides prevents a leak:** with `--min-pair-count 1`, the median of a pair seen once is the real distance of that ride, so the training RMSE falls (5.84 to 5.79) while the validation RMSE rises (6.11 to 6.22).
 - **Sample size:** 6.26 with 5% of the rides, 6.17 with 10%, 6.11 with 20% (6.07 with 40% in the previous version). The rare routes gain the most from more data.
 
 Other checks (all in `results/experiments.md`):
@@ -212,6 +216,7 @@ Other checks (all in `results/experiments.md`):
 - **The model learns the time surcharges:** for the same ride, a Wednesday costs $1.70 more than a Sunday during the day, and $3.30 more from 4 PM to 8 PM (the $2.50 surcharge plus traffic).
 - **What the model relies on** (share of LightGBM's gain): estimated distance 77%, rate code 9%, dropoff zone 7%, pickup zone 4%, estimated duration 3%, the time variables less than 1% together.
 - **Precision on the test part:** 51% of the predictions within $2 of the real price, 86% within $5, 97% within $10.
+- **Wrong rates in the data:** in 2024, 74,261 card and cash rides were billed at the JFK flat fare although neither end was at JFK; 37,261 of them are shorter than 1 mile, for a median price of $74.
 - **Spotting overpriced rides:** 2% of the validation rides paid more than $10 above the prediction. The largest gaps are mostly long detours (38 miles from Midtown to Midtown), so the model points to rides worth checking, not to proven fraud.
 
 ### Commands of the LightGBM runs

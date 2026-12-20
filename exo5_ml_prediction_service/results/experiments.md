@@ -82,6 +82,17 @@ Card and cash rides of 2024 (`zones.suggest_rate_code`, used by the web page).
 | other rides | 33,445,901 | 97.71 |
 | to Newark airport | 102,025 | 84.22 |
 
+## jfk_fare_elsewhere: Point 19: rides billed at the JFK flat fare that do not touch JFK.
+
+Card and cash rides of 2024 with rate code 2 (JFK flat fare).
+
+| elsewhere | rides | median_miles | median_price |
+|---|---|---|---|
+| pickup or dropoff at JFK | 1,266,345 | 18.00 | 82.69 |
+| neither pickup nor dropoff at JFK | 74,261 | 0.94 | 79.00 |
+
+- 37,261 of the rides away from JFK are shorter than 1 mile, for a median price of $74.00: most likely a wrong rate entered by the driver.
+
 ## importance: Point 15: what does the final model rely on?
 
 Share of the total gain of each variable in `lightgbm_final` (LightGBM's importance: how much the splits on it reduce the error).
@@ -222,6 +233,18 @@ Raw TLC files: 2023 downloaded from the TLC website (same meter rates as 2024), 
 - train: RMSE 6.676, MAE 3.073, R² 0.8896 (4,965,887 rides)
 - validation: RMSE 6.899, MAE 3.159, R² 0.8827 (1,064,121 rides)
 - test: RMSE 6.780, MAE 3.148, R² 0.8853 (1,064,118 rides)
+
+## lightgbm_with_tip: Training lightgbm_with_tip: --with-tip.
+
+`--with-tip`, 260.1 s of fitting.
+- train: RMSE 7.065, MAE 3.806, R² 0.9053 (4,965,887 rides)
+- validation: RMSE 7.386, MAE 3.917, R² 0.8971 (1,064,121 rides)
+
+## lightgbm_min_pair_1: Training lightgbm_min_pair_1: --min-pair-count 1.
+
+`--min-pair-count 1`, 268.2 s of fitting.
+- train: RMSE 5.794, MAE 2.855, R² 0.9168 (4,965,887 rides)
+- validation: RMSE 6.217, MAE 2.984, R² 0.9048 (1,064,121 rides)
 
 ## lightgbm_map_fallback: Training lightgbm_map_fallback: --route-fallback map.
 
