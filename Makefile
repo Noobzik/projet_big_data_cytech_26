@@ -91,7 +91,7 @@ dashboard: check-env ## Exo 4 : (re)construit et démarre le dashboard
 	@echo "Dashboard : http://localhost:8501"
 
 api: check-env ## Exo 5 : API de prédiction sur http://localhost:8000
-	cd exo5_ml_prediction_service && uv run uvicorn taxi_fare.api:app --port 8000
+	cd exo5_ml_prediction_service && uv run uvicorn taxi_fare.api:app --host 0.0.0.0 --port 8000
 
 test: test-scala test-python ## Tous les tests, comme la CI
 
