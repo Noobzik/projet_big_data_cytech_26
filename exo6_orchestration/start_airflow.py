@@ -10,12 +10,17 @@ password and does not print it.
 import json
 import os
 import secrets
+import tempfile
 
 PASSWORD_FILE = "simple_auth_manager_passwords.json.generated"
 
 
 def ensure_admin_password(home):
     """Write a random admin password unless the password file exists.
+
+    The password is written to a temporary file of mode 0600 in the same
+    directory, then renamed to the password file, so an interrupted first
+    start leaves no partial password file.
 
     Parameters
     ----------
@@ -28,13 +33,19 @@ def ensure_admin_password(home):
         True when this call created the file, False when it already existed.
     """
     path = os.path.join(home, PASSWORD_FILE)
-    try:
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
+    if os.path.exists(path):
         return False
-    with os.fdopen(descriptor, "w") as file:
-        json.dump({"admin": secrets.token_urlsafe(24)}, file)
-        file.write("\n")
+    descriptor, temporary = tempfile.mkstemp(dir=home, prefix=PASSWORD_FILE)
+    try:
+        with os.fdopen(descriptor, "w") as file:
+            json.dump({"admin": secrets.token_urlsafe(24)}, file)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
     return True
 
 
