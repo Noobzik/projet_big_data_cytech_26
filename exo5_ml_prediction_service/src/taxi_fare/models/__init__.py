@@ -2,7 +2,8 @@
 
 To add a model, write a class with:
 
-- ``ENCODING``: ``"onehot"``, ``"ordinal"`` or ``"route"`` (see ``features.build_preprocessor``);
+- ``ENCODING``: ``"onehot"``, ``"ordinal"``, ``"route"`` or ``"groups"`` (see
+  ``features.build_preprocessor``);
 - ``build_estimator(params)``: returns an unfitted scikit-learn regressor built with the
   hyperparameters given by ``--param key=value``;
 
@@ -10,12 +11,14 @@ then add it to ``REGISTRY`` below. The tests train every registered model automa
 """
 
 from taxi_fare.features import build_pipeline
-from taxi_fare.models.baseline import Mean, RouteLinear
+from taxi_fare.models.baseline import Mean, PairMean, PairRateHourMean, RouteLinear
 from taxi_fare.models.gradient_boosting import LightGBM
 
 REGISTRY = {
     "mean": Mean,
     "route_linear": RouteLinear,
+    "pair_mean": PairMean,
+    "pair_rate_hour_mean": PairRateHourMean,
     "lightgbm": LightGBM,
 }
 
@@ -32,7 +35,8 @@ def get_model(name, params=None, encoding=None, **route_options):
     encoding : str, optional
         Override of the model's default encoding.
     **route_options
-        ``min_pair_count``, ``use_actual_distance`` and ``use_month``, see
+        ``min_pair_count``, ``use_actual_distance``, ``use_month``, ``route_fallback``,
+        ``use_route_estimates`` and ``usual_rate_code``, see
         ``features.build_pipeline``.
 
     Returns

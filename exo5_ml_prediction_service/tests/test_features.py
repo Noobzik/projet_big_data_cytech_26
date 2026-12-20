@@ -1,10 +1,12 @@
 """Calendar features and route estimates."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from taxi_fare import config
+from taxi_fare import config, zones
 from taxi_fare.features import (CATEGORICAL_FEATURES, NUMERIC_FEATURES, RouteStats,
+                                UsualRateCode,
                                 add_time_features, build_preprocessor)
 
 
@@ -83,3 +85,66 @@ def test_ordinal_encoding_puts_categories_first():
 def test_unknown_encoding():
     with pytest.raises(ValueError, match="unknown encoding"):
         build_preprocessor("nope")
+
+
+def test_map_fallback_uses_the_distance_between_zones():
+    """A pair never seen gets its distance from the map, not from the pickup zone."""
+    trips = pd.DataFrame({
+        "pickup_location_id": [236] * 30 + [236] * 30,
+        "dropoff_location_id": [237] * 30 + [132] * 30,
+        "hour_band": [1] * 60,
+        "trip_distance": [1.0] * 30 + [18.0] * 30,
+        config.DURATION: [6.0] * 30 + [40.0] * 30,
+    })
+    query = pd.DataFrame({"pickup_location_id": [236], "dropoff_location_id": [138],
+                          "hour_band": [1]})
+    by_zone = RouteStats(min_pair_count=20).fit(trips).transform(query)
+    by_map = RouteStats(min_pair_count=20, fallback="map").fit(trips).transform(query)
+    # Upper East Side North to LaGuardia: about 6 miles, far from the pickup zone median
+    assert by_zone["est_distance"].iloc[0] == 9.5
+    assert 4 < by_map["est_distance"].iloc[0] < 9
+    assert by_map["est_duration"].iloc[0] > 0
+
+
+def test_map_fallback_keeps_known_pairs():
+    trips = pd.DataFrame({"pickup_location_id": [236] * 30, "dropoff_location_id": [237] * 30,
+                          "hour_band": [1] * 30, "trip_distance": [1.0] * 30,
+                          config.DURATION: [6.0] * 30})
+    query = pd.DataFrame({"pickup_location_id": [236], "dropoff_location_id": [237],
+                          "hour_band": [1]})
+    result = RouteStats(fallback="map").fit(trips).transform(query)
+    assert result["est_distance"].iloc[0] == 1.0
+
+
+def test_unknown_route_fallback():
+    with pytest.raises(ValueError, match="unknown fallback"):
+        RouteStats(fallback="nope").fit(_route_trips())
+
+
+def test_route_estimates_can_be_left_out():
+    columns = [c for _, _, names in build_preprocessor("ordinal", use_route_estimates=False)
+               .transformers for c in names]
+    assert "est_distance" not in columns and "est_duration" not in columns
+
+
+def test_usual_rate_codes_follow_the_rule_of_the_web_page():
+    table = zones.zone_table(zones.load_outlines())
+    manhattan = zones.manhattan_zones()
+    ids = list(range(config.MIN_LOCATION_ID, config.MAX_LOCATION_ID + 1))
+    pickup = np.repeat(ids, len(ids))
+    dropoff = np.tile(ids, len(ids))
+    found = zones.usual_rate_codes(pickup, dropoff, manhattan)
+    # zone 264 (unknown) cannot be chosen on the web page
+    checked = [(p, d) for p in (zones.JFK_ZONE, 237, 1, 265, 7) for d in ids if d != 264]
+    for p, d in checked:
+        index = (p - 1) * len(ids) + (d - 1)
+        assert found[index] == zones.suggest_rate_code(p, d, table), (p, d)
+
+
+def test_usual_rate_code_step_replaces_the_recorded_code():
+    trips = pd.DataFrame({"pickup_location_id": [132, 237, 7, 48],
+                          "dropoff_location_id": [237, 1, 265, 48],
+                          "rate_code_id": [1, 1, 1, 5]})
+    out = UsualRateCode().fit(trips).transform(trips)
+    assert out["rate_code_id"].tolist() == [2, 3, 4, 1]
+    assert trips["rate_code_id"].tolist() == [1, 1, 1, 5]

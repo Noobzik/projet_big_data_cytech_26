@@ -3,12 +3,14 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from conftest import make_trips
 from taxi_fare import config, data, evaluation
 from taxi_fare.features import CATEGORICAL_FEATURES
 from taxi_fare.models import REGISTRY, get_model
+from taxi_fare.models.baseline import PAIR
 from taxi_fare.validation import DataValidationError
 
 import predict as predict_script
@@ -27,6 +29,19 @@ def test_model_trains_and_predicts_from_request_columns(name, trips, request_row
 def test_unknown_model():
     with pytest.raises(KeyError, match="unknown model"):
         get_model("nope")
+
+
+def test_group_mean_falls_back_to_less_detailed_groups():
+    from taxi_fare.models.baseline import GroupMean
+    rides = pd.DataFrame({"pickup_location_id": [1, 1, 1, 2], "dropoff_location_id": [5, 5, 5, 6],
+                          "hour": [8, 8, 9, 8]})
+    prices = [10.0, 20.0, 40.0, 100.0]
+    model = GroupMean(levels=(PAIR + ("hour",), PAIR), min_count=2).fit(rides, prices)
+    query = pd.DataFrame({"pickup_location_id": [1, 1, 2, 3], "dropoff_location_id": [5, 5, 6, 3],
+                          "hour": [8, 9, 8, 8]})
+    # same hour seen twice; hour 9 seen once: whole pair; pair 2->6 seen once and 3->3
+    # never: mean of every training ride
+    assert model.predict(query).tolist() == [15.0, 70 / 3, 42.5, 42.5]
 
 
 def test_route_linear_beats_mean(trips):
@@ -120,3 +135,23 @@ def test_train_split_by_time(fake_months):
 def test_train_rejects_inconsistent_months(options):
     with pytest.raises(SystemExit):
         train_script.parse_args(["--model", "mean", *options])
+
+
+def test_usual_rate_code_is_applied_at_prediction(trips, request_rows):
+    pipeline = get_model("lightgbm", {"n_estimators": 5}, min_pair_count=2,
+                         usual_rate_code=True)
+    pipeline.fit(trips, trips[config.TARGET])
+    rows = request_rows.copy()
+    changed = rows.assign(rate_code_id=5)
+    price = predict_script.predict(pipeline, {}, rows)["predicted_price"]
+    price_changed = predict_script.predict(pipeline, {}, changed)["predicted_price"]
+    assert np.allclose(price, price_changed)
+
+
+def test_with_tip_option_keeps_the_rides_and_predicts_the_total(fake_months):
+    without = _train("--months", "2024-02")
+    with_tip = _train("--months", "2024-02", "--with-tip")
+    assert with_tip["config"]["with_tip"] and not without["config"]["with_tip"]
+    for part in ("train", "validation"):
+        assert (with_tip["metrics"][part]["overall"]["n"]
+                == without["metrics"][part]["overall"]["n"])

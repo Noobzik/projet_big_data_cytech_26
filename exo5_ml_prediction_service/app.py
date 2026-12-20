@@ -194,30 +194,81 @@ def ride_form(zones):
     }
 
 
-def show_estimate(ride):
-    """Show the price of the ride, or what is missing to compute it.
+def find_problems(ride, known, zones):
+    """List the reasons not to trust the price of a ride.
 
     Parameters
     ----------
     ride : dict
         Result of ``ride_form``.
+    known : bool
+        Whether the model knows the route (see ``estimate``).
+    zones : pandas.DataFrame
+        Table of the zones.
+
+    Returns
+    -------
+    list of str
+        One sentence per problem, empty when the price can be trusted.
+    """
+    pickup, dropoff = ride["pickup_location_id"], ride["dropoff_location_id"]
+    problems = []
+    if dropoff in config.UNKNOWN_ZONES:
+        problems.append("This ride leaves New York City: the model has no idea how far it goes.")
+    elif not known:
+        problems.append("Almost no taxi makes this trip: the model does not know its distance "
+                        "and is guessing.")
+    if ride["rate_code_id"] == 5:
+        problems.append("A negotiated fare is agreed with the driver: no model can predict it.")
+    elif ride["rate_code_id"] != suggest_rate_code(pickup, dropoff, zones):
+        problems.append("The rate you chose is not the usual one for this route.")
+    return problems
+
+
+def show_danger(price, problems):
+    """Show a huge red box instead of the normal price.
+
+    Parameters
+    ----------
+    price : float
+        Price given by the model.
+    problems : list of str
+        Result of ``find_problems``.
+    """
+    reasons = "".join(f"<p style='font-size:1.25rem;margin:.6rem 0 0'>{text}</p>"
+                      for text in problems)
+    st.markdown(
+        "<div role='alert' style='background:#C40000;color:#FFFFFF;padding:1.5rem;"
+        "border-radius:.75rem;text-align:center;line-height:1.2'>"
+        "<div style='font-size:2.6rem;font-weight:900'>⚠️ DO NOT TRUST<br>THIS PRICE</div>"
+        f"{reasons}"
+        "<p style='font-size:1.25rem;margin:1rem 0 0'>The model says "
+        f"<s>&#36;{price:.2f}</s>. Ignore it.</p></div>", unsafe_allow_html=True)
+
+
+def show_estimate(ride, zones):
+    """Show the price of the ride, or why there is no price to trust.
+
+    Parameters
+    ----------
+    ride : dict
+        Result of ``ride_form``.
+    zones : pandas.DataFrame
+        Table of the zones.
     """
     if ride["pickup_location_id"] is None or ride["dropoff_location_id"] is None:
         st.info("Choose a pickup and a dropoff to see the price.")
         return
     price, distance, duration, known = estimate(load_model(), ride)
+    problems = find_problems(ride, known, zones)
+    if problems:
+        show_danger(price, problems)
+        return
     with st.container(border=True):
         st.metric("Estimated price, before tip", f"${price:.2f}")
-        if known:
-            distance_column, duration_column = st.columns(2)
-            distance_column.metric("Typical distance", f"{distance:.1f} mi")
-            duration_column.metric("Typical duration", f"{duration:.0f} min")
-    if ride["dropoff_location_id"] in config.UNKNOWN_ZONES:
-        st.warning("This ride leaves New York City. The model cannot know how far it goes: "
-                   "the price is not reliable.")
-    elif not known:
-        st.warning("Very few taxis make this trip. The distance is a guess from the other "
-                   "rides of the pickup zone: the price is only a rough idea.")
+        distance_column, duration_column = st.columns(2)
+        distance_column.metric("Typical distance", f"{distance:.1f} mi")
+        duration_column.metric("Typical duration", f"{duration:.0f} min")
     if ride["pickup_datetime"].year > 2024:
         st.caption("Based on the 2024 rates: the Manhattan congestion fee added in January "
                    "2025 is not included.")
@@ -237,7 +288,7 @@ def main():
     map_column, form_column = st.columns([3, 2], gap="large")
     with form_column:
         ride = ride_form(zones)
-        show_estimate(ride)
+        show_estimate(ride, zones)
     with map_column:
         st.segmented_control("A click on the map sets the", ["Pickup", "Dropoff"],
                              key="next_click", required=True)

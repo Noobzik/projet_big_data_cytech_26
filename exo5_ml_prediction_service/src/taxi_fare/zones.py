@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pandas as pd
 
 from taxi_fare import config
@@ -89,3 +90,41 @@ def suggest_rate_code(pickup_zone, dropoff_zone, zones):
         if zones.loc[other, "borough"] == "Manhattan":
             return JFK_RATE
     return STANDARD_RATE
+
+
+def manhattan_zones():
+    """List the zones of Manhattan.
+
+    Returns
+    -------
+    set of int
+        Zone numbers whose borough is Manhattan.
+    """
+    zones = zone_table(load_outlines())
+    return {int(zone) for zone in zones.index[zones["borough"] == "Manhattan"]}
+
+
+def usual_rate_codes(pickup_zones, dropoff_zones, manhattan):
+    """Apply ``suggest_rate_code`` to many rides at once.
+
+    Parameters
+    ----------
+    pickup_zones : array-like of int
+        Pickup zone of each ride.
+    dropoff_zones : array-like of int
+        Dropoff zone of each ride.
+    manhattan : set of int
+        Result of ``manhattan_zones``.
+
+    Returns
+    -------
+    numpy.ndarray of int
+        The rate code found from the zones for each ride.
+    """
+    pickup = np.asarray(pickup_zones)
+    dropoff = np.asarray(dropoff_zones)
+    in_manhattan = list(manhattan)
+    jfk = (((pickup == JFK_ZONE) & np.isin(dropoff, in_manhattan))
+           | ((dropoff == JFK_ZONE) & np.isin(pickup, in_manhattan)))
+    return np.select([dropoff == NEWARK_ZONE, dropoff == OUTSIDE_ZONE, jfk],
+                     [NEWARK_RATE, SUBURB_RATE, JFK_RATE], STANDARD_RATE)
