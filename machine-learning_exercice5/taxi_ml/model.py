@@ -5,7 +5,6 @@ import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import TargetEncoder
 
@@ -39,8 +38,7 @@ def build_pipeline(random_state=config.RANDOM_STATE):
                 "zones",
                 TargetEncoder(
                     target_type="continuous",
-                    cv=KFold(n_splits=5, shuffle=True,
-                             random_state=random_state),
+                    cv=5,
                 ),
                 list(config.HIGH_CARDINALITY_FEATURES),
             ),

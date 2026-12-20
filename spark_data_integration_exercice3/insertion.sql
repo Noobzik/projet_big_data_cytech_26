@@ -31,7 +31,7 @@ INSERT INTO dim_payment_type (payment_type_id, payment_type_name) VALUES
     (6, 'Voided trip')
 ON CONFLICT DO NOTHING;
 
--- Calendrier du 1er janvier 2024 au 31 decembre 2026
+-- Calendrier du 1er janvier 2024 au 31 decembre 2027
 INSERT INTO dim_date (date_id, full_date, year, quarter, month, month_name, day, day_of_week, day_name, is_weekend)
 SELECT
     TO_CHAR(d, 'YYYYMMDD')::INTEGER,
@@ -44,7 +44,7 @@ SELECT
     EXTRACT(ISODOW  FROM d)::SMALLINT,
     TRIM(TO_CHAR(d, 'Day')),
     EXTRACT(ISODOW  FROM d) IN (6, 7)
-FROM GENERATE_SERIES('2024-01-01'::DATE, '2026-12-31'::DATE, INTERVAL '1 day') AS d
+FROM GENERATE_SERIES('2024-01-01'::DATE, '2027-12-31'::DATE, INTERVAL '1 day') AS d
 ON CONFLICT DO NOTHING;
 
 -- Arrondissements (generes depuis taxi_zone_lookup.csv)

@@ -35,7 +35,8 @@ object Cleaning {
     "R5 zones 1 a 265"          -> (col("PULocationID").between(1, 265) && col("DOLocationID").between(1, 265)),
     "R6 date dans le mois"      -> (date_format(col("tpep_pickup_datetime"), "yyyy-MM") === month),
     "R7 duree entre 0 et 24 h"  -> (durationSeconds > 0 && durationSeconds <= MaxDurationSeconds),
-    "R8 distance 0 a 100 miles" -> (col("trip_distance") > 0 && col("trip_distance") <= MaxDistanceMiles),
+    // round(..., 2) : la table de faits stocke NUMERIC(8,2), 0.004 deviendrait 0.00
+    "R8 distance 0 a 100 miles" -> (round(col("trip_distance"), 2) > 0 && col("trip_distance") <= MaxDistanceMiles),
     "R9 montants valides"       -> (col("fare_amount") >= 0 && col("total_amount") > 0 &&
                                     col("total_amount") <= MaxTotalAmount)
   )

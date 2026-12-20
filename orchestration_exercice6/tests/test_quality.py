@@ -48,6 +48,6 @@ def test_incomplete_fact_trip():
     assert any("incomplet" in p for p in problems)
 
 
-def test_few_zero_distance_rows_tolerated():
-    # Branch2 écarte les distances arrondies à 0,00 : petit écart permis
-    assert check_month(metrics(fact_rows=JANUARY["clean_rows"] - 50)) == []
+def test_few_missing_fact_rows_are_reported():
+    problems = check_month(metrics(fact_rows=JANUARY["clean_rows"] - 50))
+    assert any("incomplet" in p for p in problems)

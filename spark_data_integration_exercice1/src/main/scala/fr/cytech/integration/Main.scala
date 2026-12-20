@@ -45,6 +45,7 @@ object Main {
       .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
       .config("spark.hadoop.fs.s3a.aws.credentials.provider",
         "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider")
+      .config("spark.sql.session.timeZone", "UTC")
       .getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
 
@@ -67,7 +68,7 @@ object Main {
           throw new RuntimeException(s"Erreur HTTP ${response.statusCode()} pour $url")
         }
 
-        // Copie en flux : le fichier ne passe pas par le disque local
+        // Copie vers RustFS sans enregistrer le fichier dans data/raw
         val in  = response.body()
         val out = fs.create(target, true)
         try in.transferTo(out) finally { in.close(); out.close() }

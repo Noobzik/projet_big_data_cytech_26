@@ -1,0 +1,377 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{float}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+\setlist[itemize]{leftmargin=1.2em, itemsep=0.2em}
+\setlist[enumerate]{leftmargin=1.3em, itemsep=0.2em}
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible
+}
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=5pt, font=\small},
+  store/.style={box, fill=black!6},
+  arr/.style={-{Latex}, thick}
+}
+
+\title{Pipeline Big Data sur les taxis jaunes de New York}
+\author{Sofiane Ait El Hadj, Romain Comparetto, Assia Brouziyne,\\ Adam Terrak, Fatima Aguel}
+\date{UE3 Big Data, ING3 option IA, CY Tech\\ Enseignant : Rakib Sheikh\\ 20 décembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Le sujet nous place dans une entreprise qui veut exploiter les courses de yellow taxi publiées chaque mois par la TLC. On devait monter toute la chaîne : collecter les fichiers, les nettoyer, les charger dans un entrepôt fait pour l'analyse, les montrer dans un tableau de bord, et prédire le prix d'une course. L'orchestration était en option. On l'a faite avec Airflow.
+
+Tout tourne en local avec Docker. Pour janvier et février 2025, on a collecté 7\,052\,769 courses brutes. Après validation, il en reste 6\,559\,132, soit environ 93~\%, à la fois dans \texttt{nyc\_clean} et dans \texttt{fact\_trip}. Le tableau de bord montre une activité très concentrée sur Manhattan. Le modèle de prix atteint un RMSE de 4,90~\$ sur le jeu de test, sous l'objectif de 10~\$. Ce rapport explique les choix, les chiffres, et ce qui a coincé.
+\end{abstract}
+
+\tableofcontents
+\vspace{0.4em}
+
+\section{Contexte et démarche}
+
+La TLC publie un fichier parquet par mois et par type de taxi. On a travaillé sur les yellow taxi de janvier et février 2025, puis sur octobre 2026 pour tester Airflow. Une ligne décrit une course : horaires, zones de départ et d'arrivée (265 zones), distance, passagers, fournisseur, tarif, paiement, et le détail des montants. Depuis 2025, il y a aussi \texttt{cbd\_congestion\_fee}.
+
+On s'est donné trois règles communes. L'infrastructure tourne dans Docker, pour que chacun ait le même environnement. Chaque étape écrit à un endroit fixe, relu par l'étape suivante. Et relancer un mois ne doit jamais créer de doublons.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 9mm]
+  \node[box] (tlc) {Site TLC\\parquet mensuels};
+  \node[store, right=of tlc] (raw) {RustFS\\\texttt{nyc\_raw}};
+  \node[box, right=of raw] (spark) {Job Spark\\nettoyage};
+  \node[store, above right=of spark] (clean) {RustFS\\\texttt{nyc\_clean}};
+  \node[store, below right=of spark] (dwh) {PostgreSQL\\flocon};
+  \node[box, right=of clean] (ml) {Modèle de prix\\scikit-learn};
+  \node[box, right=of dwh] (dash) {Dashboard\\Streamlit};
+  \draw[arr] (tlc) -- (raw);
+  \draw[arr] (raw) -- (spark);
+  \draw[arr] (spark) -- (clean);
+  \draw[arr] (spark) -- (dwh);
+  \draw[arr] (clean) -- (ml);
+  \draw[arr] (dwh) -- (dash);
+\end{tikzpicture}
+\caption{Circulation des données. Airflow relance la collecte et le job Spark.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+Brique & Outil & Rôle \\
+\midrule
+Data Lake & RustFS, compatible S3 & garder le brut et le propre \\
+Entrepôt & PostgreSQL 16 & tables d'analyse en flocon \\
+Traitement & Spark 3.5, Scala 2.13, Java 17 & collecte, nettoyage, insertion \\
+Restitution & Streamlit, Plotly & lecture de l'entrepôt \\
+Modèle & Python, scikit-learn & prédiction du prix \\
+Orchestration & Airflow 3.4 & enchaînement mensuel \\
+\bottomrule
+\end{tabular}
+\caption{Les outils du projet, tous lancés en local.}
+\end{table}
+
+RustFS parle le protocole S3. Spark s'y connecte comme à Amazon S3, mais les fichiers restent sur nos machines. Les noms de bucket n'acceptent pas le tiret bas, donc le bucket s'appelle \texttt{datalake}, et \texttt{nyc\_raw} / \texttt{nyc\_clean} sont des dossiers dedans.
+
+\section{Collecte vers le Data Lake}
+
+Le programme Scala de l'exercice 1 prend un ou plusieurs mois. Il lit le parquet sur le site de la TLC et l'écrit dans RustFS, sans l'enregistrer dans \texttt{data/raw}. Ensuite Spark relit le fichier depuis le Data Lake et affiche le nombre de lignes. Si le compte est bon, l'écriture n'a pas été coupée.
+
+\begin{lstlisting}
+cd spark_data_integration_exercice1
+sbt "run 2025-01 2025-02"
+\end{lstlisting}
+
+Le bucket doit exister avant. On peut le créer sur l'interface RustFS (port 9001), ou avec \texttt{scripts/create\_bucket.py}.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrl}
+\toprule
+Mois & Courses brutes & Collecte \\
+\midrule
+Janvier 2025 & 3\,475\,226 & programme Spark \\
+Février 2025 & 3\,577\,543 & programme Spark \\
+Octobre 2026 & 4\,366\,094 & programme Spark, lancé par Airflow \\
+\bottomrule
+\end{tabular}
+\caption{Fichiers présents dans \texttt{datalake/nyc\_raw}. Octobre 2026 n'a été chargé que pour tester l'orchestration.}
+\end{table}
+
+\section{Nettoyage et ingestion}
+
+\subsection{Ce que montrent les données brutes}
+
+On n'a pas écrit les règles tout de suite. \texttt{Explore.scala} compte les valeurs vides, les codes, et quelques anomalies simples. Sur janvier, les colonnes codées restent dans les valeurs du dictionnaire. Le problème n'est pas là.
+
+Par contre, une bonne partie des courses a des champs vides. En croisant avec \texttt{payment\_type}, on voit que ce sont surtout des Flex Fare, le code 0. Le taximètre ne remplit pas tout dans ce cas. Les jeter aurait enlevé une part trop grosse des courses, pour une raison qui n'en est pas une.
+
+Les vrais problèmes sont dans les mesures : distances à zéro ou délirantes, tarifs négatifs, totaux énormes, courses qui se terminent avant d'avoir commencé, quelques dates hors du mois du fichier.
+
+\subsection{Les règles}
+
+Deux corrections, sans supprimer la ligne :
+\begin{itemize}
+  \item \texttt{RatecodeID} vide devient 99, le code officiel « inconnu » ;
+  \item 0 passager devient vide.
+\end{itemize}
+
+Ensuite on rejette la course si un code sort du dictionnaire, si une zone n'est pas entre 1 et 265, si la date n'est pas dans le mois, si la durée est nulle ou dépasse 24~h, si la distance arrondie à deux décimales est nulle ou dépasse 100~miles, ou si les montants sont incohérents (tarif négatif, total nul ou au-dessus de 1\,000~\$).
+
+Les seuils de durée, distance et prix, c'est nous qui les avons posés. On les a mis haut. Une course vers JFK doit passer. On voulait seulement sortir ce qui ne peut pas être une vraie course de taxi.
+
+L'arrondi sur la distance vient de la base. \texttt{fact\_trip} stocke un \texttt{NUMERIC(8,2)}. Une distance de 0,004 mile passait le filtre « supérieure à 0 », puis devenait 0,00, et la contrainte SQL la refusait. En la rejetant dès le nettoyage, le parquet propre et la table de faits gardent les mêmes courses.
+
+\subsection{Un job, deux sorties}
+
+L'exercice 2 est un seul programme. Pour afficher les rejets de chaque règle, Spark relit les données plusieurs fois. Le nettoyage, lui, est fait une seule fois, gardé en mémoire, puis partagé entre les deux branches : \texttt{nyc\_clean} pour le modèle, et les colonnes du flocon pour PostgreSQL.
+
+Deux détails nous ont pris du temps. Les dates TLC sont des heures de New York, sans fuseau. Sur une machine à l'heure de Paris, Java aurait pu les décaler. Spark tourne donc en UTC, y compris pour la collecte. Et si on relance février, la branche 2 commence par supprimer les courses de février déjà présentes.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Mois & Brut & \texttt{nyc\_clean} & \texttt{fact\_trip} \\
+\midrule
+Janvier 2025 & 3\,475\,226 & 3\,252\,648 & 3\,252\,648 \\
+Février 2025 & 3\,577\,543 & 3\,306\,484 & 3\,306\,484 \\
+Total & 7\,052\,769 & 6\,559\,132 & 6\,559\,132 \\
+\bottomrule
+\end{tabular}
+\caption{Les deux branches gardent le même nombre de courses. Le job prend environ 6 minutes pour les deux mois.}
+\end{table}
+
+Janvier conserve 93,60~\% des courses, février 92,42~\%. Le dashboard, qui lit uniquement l'entrepôt, retrouve bien 6\,559\,132 courses pour les deux mois réunis.
+
+\section{Data Warehouse en flocon}
+
+Les fichiers TLC servent à enregistrer des courses, pas à analyser. On a donc écrit un modèle en flocon, en SQL, dans \texttt{creation.sql} et \texttt{insertion.sql}. Au centre, \texttt{fact\_trip} contient une ligne par course, les clés vers les dimensions, et les mesures.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 10mm]
+  \node[store] (fact) {\texttt{fact\_trip}\\une ligne par course};
+  \node[box, above left=of fact] (vendor) {\texttt{dim\_vendor}};
+  \node[box, above=of fact] (date) {\texttt{dim\_date}};
+  \node[box, above right=of fact] (rate) {\texttt{dim\_rate\_code}};
+  \node[box, below left=of fact] (pay) {\texttt{dim\_payment\_type}};
+  \node[box, below=of fact] (zone) {\texttt{dim\_zone}\\265 zones};
+  \node[box, below right=of fact] (boro) {\texttt{dim\_borough}\\8 lignes};
+  \draw[arr] (fact) -- (vendor);
+  \draw[arr] (fact) -- (date);
+  \draw[arr] (fact) -- (rate);
+  \draw[arr] (fact) -- (pay);
+  \draw[arr] (fact) -- (zone);
+  \draw[arr] (zone) -- (boro);
+\end{tikzpicture}
+\caption{Modèle en flocon. La zone pointe vers l'arrondissement.}
+\end{figure}
+
+On a pris le flocon plutôt que l'étoile pour une raison simple. Dans une étoile, le nom de l'arrondissement serait recopié dans les 265 zones. Ici, \texttt{dim\_zone} pointe vers \texttt{dim\_borough}, et chaque arrondissement n'est écrit qu'une fois. La jointure en plus ne se sent pas, avec huit arrondissements.
+
+Les fournisseurs, tarifs et paiements viennent du dictionnaire TLC. Les zones viennent de \texttt{taxi\_zone\_lookup.csv}. Les zones 264 et 265 (\emph{Unknown} et \emph{Outside of NYC}) sont dans le fichier officiel, on les a laissées. Le calendrier va de 2024 à 2027, avec pour chaque jour l'année, le trimestre, le mois, le jour de semaine et un indicateur de week-end. On l'avait d'abord arrêté fin 2026, ce qui aurait bloqué un run Airflow sur un mois de 2027.
+
+Les contraintes de \texttt{fact\_trip} reprennent le nettoyage. Si le job Spark laisse passer une durée négative, PostgreSQL refuse la ligne.
+
+\begin{lstlisting}
+./scripts/init_dwh.sh
+\end{lstlisting}
+
+\section{Tableau de bord}
+
+Le sujet laissait le choix entre Tableau, Power BI et Streamlit. On a pris Streamlit : c'est un fichier Python dans le dépôt, et chacun peut le relancer. Toutes les agrégations sont faites par PostgreSQL. Le dashboard ne charge que des résumés, jamais les millions de courses.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../reports/figures/dashboard_2.png}
+\caption{Haut du tableau de bord : filtres, chiffres clés, courses par jour et heures de pointe.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+Indicateur, janvier et février 2025 & Valeur \\
+\midrule
+Courses & 6\,559\,132 \\
+Chiffre d'affaires & 175,2 M\$ \\
+Prix moyen & 26,71 \$ \\
+Distance moyenne & 3,14 mi \\
+Pourboire moyen, paiements par carte & 26,3 \% \\
+\bottomrule
+\end{tabular}
+\caption{Chiffres clés affichés en haut du tableau de bord.}
+\end{table}
+
+La courbe par jour a un creux début janvier, puis un rythme de semaine assez net. La carte des heures de pointe monte en fin d'après-midi en semaine, et reste active tard le week-end. Le creux, c'est vers 4--6~h. Côté paiement, la carte domine (72,2~\%), puis le Flex Fare (15,9~\%) et les espèces (10,5~\%).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../reports/figures/dashboard_1.png}
+\caption{Modes de paiement, top 10 des zones de départ, et détail par arrondissement.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Départ & Courses & Part & Prix moyen & Distance \\
+\midrule
+Manhattan & 5\,841\,603 & 89,1 \% & 22,87 \$ & 2,28 mi \\
+Queens & 533\,385 & 8,1 \% & 67,58 \$ & 11,78 mi \\
+Brooklyn & 135\,939 & 2,1 \% & 29,41 \$ & 5,28 mi \\
+Bronx & 31\,924 & 0,5 \% & 32,13 \$ & 7,07 mi \\
+Unknown (zone 264) & 14\,655 & 0,2 \% & 27,79 \$ & 3,30 mi \\
+Hors NYC (zone 265) & 1\,035 & $<$ 0,1 \% & 80,48 \$ & 7,84 mi \\
+Staten Island & 438 & $<$ 0,1 \% & 41,82 \$ & 9,17 mi \\
+EWR & 153 & $<$ 0,1 \% & 86,61 \$ & 4,23 mi \\
+\bottomrule
+\end{tabular}
+\caption{Activité par arrondissement de départ, lue sur le flocon.}
+\end{table}
+
+Manhattan concentre presque tous les départs, avec des courses courtes. Une course qui part du Queens est environ cinq fois plus longue et trois fois plus chère, parce que JFK et LaGuardia s'y trouvent. JFK est d'ailleurs la seule zone hors Manhattan dans le top 10 des départs. Les lignes Unknown et hors New York sont peu nombreuses, on les a laissées visibles.
+
+\section{Prédiction du prix}
+
+On prédit \texttt{total\_amount} à partir de \texttt{nyc\_clean}. Le sujet demande un RMSE sous 10~\$.
+
+On n'utilise que ce qu'on peut connaître au moment de commander : date, heure, jour de semaine, week-end, zones, distance, passagers, fournisseur, tarif, paiement. Le pourboire, les péages et la durée réelle arrivent trop tard. Les mettre dans le modèle ferait baisser l'erreur, mais ce ne serait plus une prédiction.
+
+Le modèle est un \texttt{HistGradientBoostingRegressor}. Il capte les effets non linéaires, comme les forfaits aéroport, et il gère les valeurs manquantes. Les zones ont 265 valeurs, plus que les 255 catégories natives du modèle. On les remplace par le prix moyen de la zone, calculé en validation croisée pour ne pas fuiter la cible. L'arrêt anticipé limite le surapprentissage. Le découpage est 80/20, graine 42.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llrrrr}
+\toprule
+Cible & Jeu & Courses & RMSE & MAE & R\textsuperscript{2} \\
+\midrule
+\texttt{total\_amount} & apprentissage & 5\,247\,305 & 4,68 \$ & 2,52 \$ & 0,945 \\
+\texttt{total\_amount} & test & 1\,311\,827 & 4,90 \$ & 2,54 \$ & 0,940 \\
+\texttt{fare\_amount} & test & 400\,000 & 3,79 \$ & 1,88 \$ & 0,942 \\
+\bottomrule
+\end{tabular}
+\caption{Performance du modèle. L'objectif RMSE $<$ 10~\$ est atteint.}
+\end{table}
+
+L'écart entre apprentissage et test reste faible, donc on ne voit pas de surapprentissage net. Le prix total est plus dur à prédire que le tarif seul, parce qu'il contient le pourboire. Le mode de paiement fait partie des variables d'entrée, avec les autres informations connues au moment de commander.
+
+Sur un exemple concret, une course de JFK vers Midtown le 14 février 2025 à 18~h~30, au forfait aéroport et payée par carte, le modèle prédit 102,91~\$. La moyenne réelle de ce trajet au forfait est de 96,68~\$, sur 4\,187 courses.
+
+Avant d'entraîner ou de prédire, un contrôle reprend les mêmes bornes que le nettoyage. Une zone 999 est refusée, le script s'arrête, et on n'affiche pas un prix inventé. L'entraînement et l'inférence sont des scripts, pas un notebook. Le modèle a 48 tests unitaires.
+
+\begin{lstlisting}
+cd machine-learning_exercice5
+python train.py --sample 0
+python predict.py --pickup "2025-02-14 18:30" --pu 132 --do 161 \
+    --distance 17.5 --passengers 1 --ratecode 2 --payment 1
+\end{lstlisting}
+
+\section{Orchestration avec Airflow}
+
+Pour l'option, on a pris Airflow plutôt qu'Argo. Argo demande Kubernetes, qu'on n'a pas. Airflow tourne en Docker Compose, comme le reste, et se programme en Python.
+
+Le DAG \texttt{nyc\_taxi\_integration} part le 15 du mois, et traite le mois d'il y a deux mois, parce que la TLC publie en retard. On peut aussi lui passer les mois à la main. Octobre 2026 a servi à tester ce fonctionnement. Il crée le bucket et les tables s'il le faut. Comme \texttt{creation.sql} commence par des \texttt{DROP TABLE}, il ne le lance que si \texttt{fact\_trip} n'existe pas. Il attend ensuite que le fichier soit en ligne (toutes les 6~h, 10 jours au plus), lance la collecte, puis le job de l'exercice 2, puis un contrôle. Un seul run tourne à la fois.
+
+Le contrôle compte les lignes dans \texttt{nyc\_raw}, \texttt{nyc\_clean} et \texttt{fact\_trip}. Il échoue si une étape est vide, s'il reste moins de 85~\% des courses, ou si la table de faits n'a pas le même nombre de lignes que le parquet propre. Chaque contrôle est enregistré dans \texttt{monitoring.pipeline\_run}.
+
+Le code Scala n'a pas été modifié. Le DAG relance les mêmes commandes \texttt{sbt}, dans une image qui contient Java 17.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../reports/figures/airflow_1.png}
+\caption{Le DAG dans Airflow : trois runs réussis, aucune tâche en échec, prochain run le 15 janvier 2027.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Mois & \texttt{nyc\_raw} & \texttt{nyc\_clean} & \texttt{fact\_trip} & Conservées \\
+\midrule
+Janvier 2025 & 3\,475\,226 & 3\,252\,648 & 3\,252\,648 & 93,60 \% \\
+Février 2025 & 3\,577\,543 & 3\,306\,484 & 3\,306\,484 & 92,42 \% \\
+Octobre 2026 & 4\,366\,094 & 4\,144\,709 & 4\,144\,709 & 94,93 \% \\
+\bottomrule
+\end{tabular}
+\caption{Contrôles qualité enregistrés par le DAG. Janvier et février donnent les mêmes chiffres que le job lancé à la main.}
+\end{table}
+
+Testé sur une base vide, le DAG recrée tout puis charge les mois demandés. Sur les captures, un run dure souvent 3 à 6 minutes, mais l'un d'eux a pris environ 30 minutes. Un souci qu'on a mis un moment à comprendre : la première insertion via Airflow s'arrêtait sans message clair, vers 2,2 millions de lignes. En local, avec \texttt{localhost}, ça passait. Dans le réseau Docker, l'option JDBC \texttt{reWriteBatchedInserts} envoyait de trop gros paquets, et Spark et PostgreSQL s'attendaient. On a retiré l'option uniquement dans la config Airflow. Les 35 tests ne lancent pas Spark : ils vérifient le choix des mois, les règles du contrôle qualité, et la structure du DAG.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{../reports/figures/airflow_2.png}
+\caption{Un run manuel : toutes les tâches sont au vert.}
+\end{figure}
+
+\section{Nos principaux choix}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{5.2cm}p{9.2cm}}
+\toprule
+Décision & Raison \\
+\midrule
+Tout lancer dans Docker & chacun a le même environnement, sans installer RustFS, PostgreSQL ou Airflow à la main \\
+Garder les courses Flex Fare & leurs champs vides sont prévus par le dictionnaire \\
+Seuils de rejet larges & n'écarter que les valeurs absurdes, jamais une course longue mais réelle \\
+Un seul job, nettoyage partagé & les deux branches partent des mêmes données nettoyées \\
+Spark en UTC, suppression avant réinsertion & évite un décalage possible des dates, et les doublons en cas de relance \\
+Modèle en flocon & chaque arrondissement est écrit une seule fois \\
+Contraintes SQL alignées sur le nettoyage & une erreur du job serait refusée par la base \\
+Streamlit plutôt que Power BI & code versionné, relançable par tous \\
+Variables connues à la commande seulement & pas de fuite de la cible vers le modèle \\
+Airflow plutôt qu'Argo & pas de Kubernetes sur nos machines \\
+\bottomrule
+\end{tabular}
+\caption{Les choix qui ont le plus pesé sur le résultat.}
+\end{table}
+
+\clearpage
+\section{Reproductibilité}
+
+Tout se relance depuis le dépôt. Après \texttt{docker compose up -d} et la création du bucket, quatre commandes reconstruisent les données : la collecte, le script d'initialisation du DWH, puis le job de l'exercice 2. Le tout prend une quinzaine de minutes, dont environ 6 pour Spark.
+
+\begin{lstlisting}
+docker compose up -d
+python3 scripts/create_bucket.py
+cd spark_data_integration_exercice1 && sbt "run 2025-01 2025-02" && cd ..
+./scripts/init_dwh.sh
+cd spark_data_integration_exercice2
+sbt "runMain fr.cytech.integration.Main 2025-01 2025-02"
+\end{lstlisting}
+
+Le dashboard se lance avec \texttt{streamlit run}, le modèle avec \texttt{train.py}, et Airflow avec son propre Compose dans \texttt{orchestration\_exercice6}, après avoir copié \texttt{.env.example} en \texttt{.env}. Les tests n'ont besoin ni de RustFS ni de PostgreSQL, sauf ceux d'Airflow qui tournent dans le conteneur : 4 tests pour la collecte, 16 pour le nettoyage, 48 pour le modèle, 35 pour le DAG.
+
+\section{Limites}
+
+Le tableau de bord et le modèle portent sur janvier et février 2025. Octobre 2026 n'a été chargé que pour tester l'orchestration. Ça suffit pour monter la chaîne et vérifier les volumes, pas pour parler de saisonnalité.
+
+Les seuils de nettoyage restent des choix. En les bougeant un peu, on déplacerait quelques milliers de courses, sans changer l'allure générale du dashboard.
+
+Le modèle est testé sur un tirage aléatoire des mêmes mois. Ça ne dit pas s'il tiendra sur un mois plus tard, avec d'autres tarifs. Le tester sur octobre 2026, déjà chargé par Airflow, serait la suite logique.
+
+Tout tourne sur une machine, avec des mots de passe simples. C'est acceptable pour le projet, pas pour un vrai déploiement. Le calendrier s'arrête fin 2027 : un mois de 2028 échouera tant qu'il n'est pas prolongé. Datahub, proposé en bonus, n'a pas été installé : trop lourd pour nos PC.
+
+\end{document}

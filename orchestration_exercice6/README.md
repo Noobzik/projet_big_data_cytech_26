@@ -61,7 +61,7 @@ mois.
 | 2025-02 | 3 577 543 | 3 306 484 | 3 306 484 | 92,42 % |
 | 2026-10 | 4 366 094 | 4 144 709 | 4 144 709 | 94,93 % |
 
-Mêmes chiffres que l'exercice 2 lancé à la main. Un run prend 3 à 6 minutes.
+Mêmes chiffres que l'exercice 2 lancé à la main. Sur les captures, un run dure souvent 3 à 6 minutes ; l'un d'eux a pris environ 30 minutes.
 Relancer un mois ne crée pas de doublons.
 
 ## Lancer
@@ -102,7 +102,7 @@ docker compose run --rm --no-deps --entrypoint bash airflow-init \
 
 ## Limites
 
-- `dim_date` (exercice 3) s'arrête fin 2026. Le run du 15 mars 2027, qui traite
-  janvier 2027, échouera tant que le calendrier n'est pas prolongé.
+- `dim_date` (exercice 3) s'arrête fin 2027. Un mois de 2028 échouera tant que
+  le calendrier n'est pas prolongé.
 - Datahub (bonus) n'est pas installé : trop lourd pour nos PC (Kafka,
   Elasticsearch...).

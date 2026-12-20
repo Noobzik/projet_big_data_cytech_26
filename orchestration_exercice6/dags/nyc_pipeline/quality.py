@@ -3,8 +3,8 @@
 # janvier et février 2025 gardent 93,6 % et 92,4 % des courses :
 # en dessous de 85 %, les données ou les règles ont changé
 MIN_KEPT = 0.85
-# Branch2 retire aussi les distances arrondies à 0.00, d'où un petit écart
-MIN_FACT = 0.999
+# Branche 1 et branche 2 doivent produire le même nombre de courses
+MIN_FACT = 1.0
 
 
 def kept_ratio(counts):

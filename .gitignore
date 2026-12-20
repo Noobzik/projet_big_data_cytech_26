@@ -26,3 +26,10 @@ __pycache__/
 # Modèles entraînés
 *.pkl
 *.joblib
+
+# LaTeX
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/missfont.log

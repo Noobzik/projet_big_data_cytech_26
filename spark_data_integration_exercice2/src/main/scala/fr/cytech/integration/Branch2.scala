@@ -20,7 +20,6 @@ object Branch2 {
     val pickup  = col("tpep_pickup_datetime").cast("timestamp")
     val dropoff = col("tpep_dropoff_datetime").cast("timestamp")
     clean
-      .filter(round(col("trip_distance"), 2) > 0) // NUMERIC(8,2) : 0.004 deviendrait 0.00
       .select(
         col("VendorID").cast("short").as("vendor_id"),
         date_format(pickup, "yyyyMMdd").cast("int").as("pickup_date_id"),
