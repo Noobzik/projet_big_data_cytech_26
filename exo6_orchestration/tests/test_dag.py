@@ -1,6 +1,7 @@
 """Structure, schedule, and commands of the integration DAG."""
 
 import ast
+import copy
 import datetime
 import os
 import re
@@ -20,6 +21,12 @@ EXPECTED_TIMEOUTS = {
 EXO1_GUIDE = REPOSITORY / "exo1_data_retrieval/docs/direct-retrieval.md"
 EXO2_GUIDE = REPOSITORY / "exo2_data_ingestion" / "README.md"
 EXO6_GUIDE = PROJECT / "README.md"
+JOBS_DIR = "/opt/jobs"
+MASTER = {"SPARK_MASTER": "spark://spark-master:7077"}
+SPARK_TASKS = [
+    ("retrieve_direct", "exo1.jar"),
+    ("validate_and_load", "exo2.jar"),
+]
 
 
 def spark_submit(command):
@@ -71,6 +78,18 @@ def test_tasks_never_retry_and_stop_at_their_timeout(dag):
     for task in dag.tasks:
         assert task.retries == 0
         assert task.execution_timeout == EXPECTED_TIMEOUTS[task.task_id]
+
+
+@pytest.mark.parametrize("task_id", TASKS)
+def test_exit_status_99_fails_the_task_instead_of_skipping_it(dag, task_id):
+    from airflow.sdk.exceptions import AirflowException, AirflowSkipException
+
+    probe = copy.copy(dag.get_task(task_id))
+    probe.bash_command = "exit 99"
+    with pytest.raises(AirflowException, match="exit code 99") as failure:
+        probe.execute({})
+    assert not isinstance(failure.value, AirflowSkipException)
+    assert dag.get_task(task_id).bash_command != "exit 99"
 
 
 def test_one_validation_feeds_both_branches(commands):
@@ -184,7 +203,7 @@ def test_dag_file_reads_no_environment_or_stored_setting():
     }
 
 
-def run_bash(command, tmp_path, environment, failing=()):
+def run_bash(command, tmp_path, environment, failing=None):
     """Run a task command with stub tools that record their calls.
 
     Parameters
@@ -195,8 +214,8 @@ def run_bash(command, tmp_path, environment, failing=()):
         Directory for the stubs and the call log.
     environment : dict of str to str
         Variables given to the command, in addition to PATH.
-    failing : tuple of str
-        Arguments for which the psql stub exits with status 3.
+    failing : dict of str to int, optional
+        Exit status of a stub whose arguments contain the key.
 
     Returns
     -------
@@ -211,10 +230,10 @@ def run_bash(command, tmp_path, environment, failing=()):
         stub.write_text(
             "#!/bin/sh\n"
             f'echo "{tool} $* | $PGHOST $PGPORT $PGDATABASE $PGUSER'
-            f' $PGPASSWORD" >> {calls}\n'
+            f' $PGPASSWORD" >> {shlex.quote(str(calls))}\n'
             + "".join(
-                f'case "$*" in *{argument}*) exit 3;; esac\n'
-                for argument in failing
+                f'case "$*" in *{argument}*) exit {status};; esac\n'
+                for argument, status in (failing or {}).items()
             )
         )
         stub.chmod(0o755)
@@ -227,19 +246,65 @@ def run_bash(command, tmp_path, environment, failing=()):
     return process, recorded
 
 
-@pytest.mark.parametrize("task_id, jar", [
-    ("retrieve_direct", "/opt/jobs/exo1.jar"),
-    ("validate_and_load", "/opt/jobs/exo2.jar"),
-])
+def run_spark_task(commands, tmp_path, task_id, jars, failing=None):
+    """Run a Spark task with its jars in a temporary jobs directory.
+
+    Parameters
+    ----------
+    commands : dict of str to str
+        Bash command of each task, by task identifier.
+    tmp_path : pathlib.Path
+        Directory for the jobs directory, the stubs, and the call log.
+    task_id : str
+        Identifier of the task to run.
+    jars : list of str
+        Names of the empty jars created in the jobs directory.
+    failing : dict of str to int, optional
+        Exit status of a stub whose arguments contain the key.
+
+    Returns
+    -------
+    tuple
+        The jobs directory, the completed process, and the recorded calls.
+    """
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    for jar in jars:
+        (jobs / jar).touch()
+    command = commands[task_id].replace(JOBS_DIR, shlex.quote(str(jobs)))
+    process, calls = run_bash(command, tmp_path, MASTER, failing)
+    return jobs, process, calls
+
+
+@pytest.mark.parametrize("task_id, jar", SPARK_TASKS)
+def test_spark_task_submits_its_jar_once(commands, tmp_path, task_id, jar):
+    jobs, process, calls = run_spark_task(commands, tmp_path, task_id, [jar])
+    assert process.returncode == 0
+    expected = " ".join(spark_submit(commands[task_id]))
+    expected = expected.replace("$SPARK_MASTER", MASTER["SPARK_MASTER"])
+    expected = expected.replace(JOBS_DIR, str(jobs))
+    assert [call.split(" | ")[0] for call in calls] == [expected]
+    assert f" {jobs}/{jar}" in expected
+
+
+@pytest.mark.parametrize("task_id, jar", SPARK_TASKS)
+def test_failed_submission_returns_its_status(
+        commands, tmp_path, task_id, jar):
+    _, process, calls = run_spark_task(
+        commands, tmp_path, task_id, [jar], failing={"--class": 99})
+    assert process.returncode == 99
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("task_id, jar", SPARK_TASKS)
 def test_missing_jar_stops_the_task_before_spark(
         commands, tmp_path, task_id, jar):
-    if os.path.exists(jar):
-        pytest.skip(f"{jar} exists on this machine")
-    process, calls = run_bash(
-        commands[task_id], tmp_path, {"SPARK_MASTER": "spark://x:7077"})
+    jobs, process, calls = run_spark_task(commands, tmp_path, task_id, [])
     assert process.returncode == 1
-    assert f"Missing {jar}." in process.stderr
-    assert "cp -L" in process.stderr
+    assert process.stderr == (
+        f"Missing {jobs}/{jar}. Build the jar on the host and copy it with"
+        " cp -L, see exo6_orchestration/README.md.\n"
+    )
     assert calls == []
 
 
@@ -270,7 +335,7 @@ def test_warehouse_scripts_receive_the_password_from_the_environment(
 def test_failed_creation_script_stops_before_insertion(commands, tmp_path):
     process, calls = run_bash(
         commands["prepare_warehouse"], tmp_path, WAREHOUSE,
-        failing=("creation.sql",))
+        failing={"creation.sql": 3})
     assert process.returncode == 3
     assert len(calls) == 1 and "creation.sql" in calls[0]
 
