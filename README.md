@@ -1,20 +1,53 @@
-# New York yellow taxis: from a Data Lake to a price prediction service
+<div align="center">
 
-Big Data project of CY Tech. The monthly trip records of the New York yellow taxis (TLC) are collected into a Data Lake, cleaned once by a Spark job with two branches, loaded into a PostgreSQL Data Warehouse shown by a dashboard, and used to train a model that predicts the price of a ride when getting in the cab.
+# 🚕 New York yellow taxis
 
-The report is in [`docs/report/report.pdf`](docs/report/report.pdf).
+### From a Data Lake to a price prediction service
 
-## Members
+*Big Data project, CY Tech, December 2026*
 
-| Name | Class |
-|---|---|
-| Efe Tatar | Groupe A |
-| Marius Brosset | Groupe A |
-| Thibaut Laheurte | Groupe B |
-| Nathan Signoud | Groupe A |
-| Capucine Lardière | Groupe B |
+![Spark](https://img.shields.io/badge/Spark-4.2.0-E25A1C?logo=apachespark&logoColor=white)
+![Scala](https://img.shields.io/badge/Scala-2.13-DC322F?logo=scala&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)
+![LightGBM](https://img.shields.io/badge/LightGBM-price_model-2E7D32)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 
-## Architecture
+[![Report](https://img.shields.io/badge/📄_Read_the_report-PDF-0e3d7e?style=for-the-badge)](docs/report/report.pdf)
+[![Quick start](https://img.shields.io/badge/▶_Quick_start-one_month-1f1f1f?style=for-the-badge)](#quick-start)
+
+<br/>
+
+| 🧹 Rows kept by the cleaning | ⚡ Aggregate vs ride table | 🎯 Price model, test RMSE | 📅 Months loaded |
+|:---:|:---:|:---:|:---:|
+| **99.993%** | **68× faster** | **5.99** (goal < 10) | **2024 + Jan 2025** |
+
+<br/>
+
+<img src="docs/report/figures/dashboard-overview.png" alt="Overview tab of the dashboard" width="85%"/>
+
+</div>
+
+<br/>
+
+The monthly trip records of the New York yellow taxis (TLC) are **collected** into a Data Lake, **cleaned** once by a Spark job with two branches, **loaded** into a PostgreSQL Data Warehouse shown by a **dashboard**, and used to train a model that **predicts the price** of a ride when getting in the cab.
+
+| Step | | Folder |
+|---|---|---|
+| 1. Data collection | TLC files → `nyc-raw` | [`exo1_data_retrieval`](exo1_data_retrieval/README.md) |
+| 2. Cleaning and ingestion | `nyc-raw` → `nyc-clean` + PostgreSQL | [`exo2_data_ingestion`](exo2_data_ingestion/README.md) |
+| 3. Data Warehouse | constellation on a snowflake | [`exo3_sql_olap`](exo3_sql_olap/README.md) |
+| 4. Data visualization | Streamlit, 6 tabs | [`exo4_dashboard`](exo4_dashboard/README.md) |
+| 5. Price prediction | LightGBM + web page with a map | [`exo5_ml_prediction_service`](exo5_ml_prediction_service/README.md) |
+
+## 👥 Members
+
+| Efe Tatar | Marius Brosset | Thibaut Laheurte | Nathan Signoud | Capucine Lardière |
+|:---:|:---:|:---:|:---:|:---:|
+| Groupe A | Groupe A | Groupe B | Groupe B | Groupe B |
+
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -89,19 +122,7 @@ flowchart LR
 - **One cleaning for two uses:** the cleaning job cleans once, keeps the result in memory and writes both branches. The model and the dashboard see the same valid rides.
 - **Reloading without duplicates:** running a month again replaces it in `nyc-clean` and in PostgreSQL. `etl_load` keeps the history of every load.
 
-## Repository layout
-
-| Folder | What it does | Language | Details |
-|---|---|---|---|
-| `exo1_data_retrieval/` | Data collection: TLC files to the `nyc-raw` bucket | Scala, Spark | [README](exo1_data_retrieval/README.md) |
-| `exo2_data_ingestion/` | Cleaning and multi-branch ingestion: `nyc-clean` and PostgreSQL | Scala, Spark | [README](exo2_data_ingestion/README.md) |
-| `exo3_sql_olap/` | Data Warehouse: `creation.sql`, `insertion.sql` (constellation on a snowflake) | SQL | [README](exo3_sql_olap/README.md) |
-| `exo4_dashboard/` | Data visualization: Streamlit dashboard on the warehouse | Python, uv | [README](exo4_dashboard/README.md) |
-| `exo5_ml_prediction_service/` | Price prediction: training, prediction, web page with a map | Python, uv | [README](exo5_ml_prediction_service/README.md) |
-| `docs/report/` | Report (LaTeX source, PDF, figures) | LaTeX | [PDF](docs/report/report.pdf) |
-| `docker-compose.yml` | RustFS, Spark, PostgreSQL | | below |
-
-## Requirements
+## 🧰 Requirements
 
 - Docker (Docker Desktop on Windows)
 - Java 17 or 21 (Spark 4 does not run on Java 8 or 11) and [sbt](https://www.scala-sbt.org/)
@@ -110,7 +131,7 @@ flowchart LR
 
 On Windows, run `sbt` from PowerShell or cmd: Git Bash passes the quotes badly to `sbt.bat`.
 
-## Services
+## 🐳 Services
 
 `docker compose up -d` at the root starts:
 
@@ -123,7 +144,9 @@ On Windows, run `sbt` from PowerShell or cmd: Git Bash passes the quotes badly t
 
 The warehouse tables are created at the first start of PostgreSQL (empty volume). Do not use `docker compose down -v`: it also deletes the Data Lake.
 
-## Quick start on one month
+<a id="quick-start"></a>
+
+## ▶️ Quick start on one month
 
 The whole pipeline on January 2024, in about 20 minutes. Each README gives the details and how to load more months.
 
@@ -150,7 +173,7 @@ The whole pipeline on January 2024, in about 20 minutes. Each README gives the d
    ```
    The model of the report (`lightgbm_final`) is trained on the 12 months of 2024: see "Commands of the LightGBM runs" in its README.
 
-## Tests
+## ✅ Tests
 
 | Folder | Command |
 |---|---|
@@ -160,14 +183,14 @@ The whole pipeline on January 2024, in about 20 minutes. Each README gives the d
 
 None of these tests needs RustFS or PostgreSQL. The SQL scripts were tested on a temporary PostgreSQL database (see the warehouse README).
 
-## Key results
+## 📊 Key results
 
 - **Cleaning:** 99.993% of the rows of March 2024 are kept; only invalid rows are rejected (dropoff before pickup, impossible distances, wrong month).
 - **Warehouse:** the daily aggregate table has 63 times fewer rows than the ride table and answers 68 times faster.
 - **Loaded:** the 12 months of 2024 and January 2025.
 - **Price prediction** (test RMSE, goal under 10): model A, which only knows the zones, the time and the rate code, gets **5.99**; model B, given the real distance, gets **3.81**. The best average-based baseline gets 7.38.
 
-## Limits
+## ⚠️ Limits
 
 - The optional orchestration exercise (Airflow) was not done: each month is run by hand.
 - The buckets `nyc-raw` and `nyc-clean` must be created by hand in the RustFS console.
