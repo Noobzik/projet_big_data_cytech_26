@@ -11,21 +11,188 @@ services:
         - RUSTFS_ADDRESS=0.0.0.0:9000
         - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
         - RUSTFS_CONSOLE_ENABLE=true
-        - RUSTFS_ACCESS_KEY=rustfsadmin
-        - RUSTFS_SECRET_KEY=rustfsadmin
+        - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY:?copier .env.example en .env}
+        - RUSTFS_SECRET_KEY=${S3_SECRET_KEY:?copier .env.example en .env}
         - RUSTFS_VOLUMES=/data
     volumes:
         - rustfs-data:/data
     networks:
         - spark-net
 
+  # Crée le bucket et ses préfixes au démarrage, puis s'arrête.
+  # Un nom de bucket S3 n'accepte pas « _ » : nyc_raw est donc un préfixe du bucket datalake.
+  rustfs-init:
+    image: amazon/aws-cli:2.40.0
+    container_name: rustfs-init
+    depends_on:
+      - rustfs
+    environment:
+      - AWS_ACCESS_KEY_ID=${S3_ACCESS_KEY}
+      - AWS_SECRET_ACCESS_KEY=${S3_SECRET_KEY}
+      - AWS_DEFAULT_REGION=us-east-1
+      - BUCKET=${S3_BUCKET:-datalake}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        S3="aws --endpoint-url http://rustfs:9000"
+        echo "Attente de RustFS..."
+        i=0
+        until $$S3 s3api list-buckets > /dev/null 2>&1; do
+          i=$$((i + 1)); [ $$i -ge 30 ] && echo "RustFS injoignable" && exit 1
+          sleep 2
+        done
+        $$S3 s3api head-bucket --bucket "$$BUCKET" 2>/dev/null || $$S3 s3api create-bucket --bucket "$$BUCKET"
+        for prefix in nyc_raw/ nyc_clean/ quarantine/; do
+          $$S3 s3api put-object --bucket "$$BUCKET" --key "$$prefix" > /dev/null
+        done
+        echo "Bucket $$BUCKET prêt : nyc_raw/, nyc_clean/, quarantine/"
+    restart: "no"
+    networks:
+      - spark-net
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    hostname: postgres
+    ports:
+      # Port hôte = POSTGRES_PORT du .env (5432 par défaut) : à changer si un autre Postgres occupe déjà 5432.
+      # Les conteneurs, eux, joignent toujours postgres:5432.
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:?copier .env.example en .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?copier .env.example en .env}
+      - POSTGRES_READONLY_USER=${POSTGRES_READONLY_USER:?copier .env.example en .env}
+      - POSTGRES_READONLY_PASSWORD=${POSTGRES_READONLY_PASSWORD:?copier .env.example en .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # creation.sql puis insertion.sql (ordre alphabétique), au premier démarrage seulement
+      - ./exo3_sql_olap:/docker-entrypoint-initdb.d:ro
+      - ./references:/opt/tlc-references:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - spark-net
+
+  dashboard:
+    build:
+      context: ./exo4_dashboard
+      dockerfile: Dockerfile
+    container_name: nyc-taxi-dashboard
+    hostname: dashboard
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-nyc_dw}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:?copier .env.example en .env}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?copier .env.example en .env}
+    ports:
+      - "8501:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - spark-net
+
+  # Crée la base mlflow à côté de nyc_dw, puis s'arrête. Un script d'initdb ne suffirait pas :
+  # il ne tourne qu'à la création du volume, et les volumes Postgres existants n'auraient pas la base.
+  mlflow-db-init:
+    image: postgres:16
+    container_name: mlflow-db-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-nyc_dw}
+      PGUSER: ${POSTGRES_USER:?copier .env.example en .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?copier .env.example en .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'mlflow'" | grep -q 1; then
+          echo "Base mlflow déjà présente"
+        else
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE mlflow"
+          echo "Base mlflow créée"
+        fi
+    restart: "no"
+    networks:
+      - spark-net
+
+  # Serveur MLflow (suivi des entraînements et registre des modèles de l'exo 5).
+  #   - métadonnées (runs, métriques, registre) : base Postgres « mlflow », séparée du data warehouse ;
+  #   - artefacts (modèles) : RustFS, s3://datalake/mlflow/.
+  # --serve-artifacts : les clients passent par le serveur pour les artefacts, ils n'ont pas besoin des clés S3.
+  # Port hôte 5001 par défaut : sur macOS, le 5000 est pris par le récepteur AirPlay.
+  mlflow:
+    build:
+      context: ./mlflow_server
+    image: nyc-taxi-mlflow:3.18.1
+    container_name: mlflow
+    hostname: mlflow
+    depends_on:
+      mlflow-db-init:
+        condition: service_completed_successfully
+      rustfs-init:
+        condition: service_completed_successfully
+    environment:
+      # Connexion Postgres par les variables libpq : un mot de passe avec / ou + ne casse pas l'URI.
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?copier .env.example en .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?copier .env.example en .env}
+      MLFLOW_S3_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?copier .env.example en .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?copier .env.example en .env}
+      AWS_DEFAULT_REGION: us-east-1
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql+psycopg:///mlflow
+      - --artifacts-destination=s3://${S3_BUCKET:-datalake}/mlflow
+      - --serve-artifacts
+    ports:
+      - "${MLFLOW_PORT:-5001}:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 6
+    restart: unless-stopped
+    networks:
+      - spark-net
+
   spark-master:
-    image: apache/spark:4.2.0
+    # Cluster Spark : image apache/spark:4.2.0 + connecteur S3A (spark_cluster/Dockerfile).
+    # Les jars des exos 1 et 2 (make jars) sont déposés dans jobs/, monté sur le master :
+    # spark-submit y est lancé en mode client, le driver tourne donc dans ce conteneur.
+    build:
+      context: ./spark_cluster
+    image: nyc-taxi-spark:4.2.0
     container_name: spark-master
     hostname: spark-master
     ports:
       - "8080:8080"
       - "7077:7077"
+    volumes:
+      - ./jobs:/opt/jobs:ro
     environment:
       - SPARK_NO_DAEMONIZE=true
     entrypoint: ["/opt/spark/bin/spark-class"]
@@ -34,7 +201,9 @@ services:
       - spark-net
 
   spark-worker-1:
-    image: apache/spark:4.2.0
+    build:
+      context: ./spark_cluster
+    image: nyc-taxi-spark:4.2.0
     container_name: spark-worker-1
     hostname: spark-worker-1
     depends_on:
@@ -51,7 +220,9 @@ services:
       - spark-net
 
   spark-worker-2:
-    image: apache/spark:4.2.0
+    build:
+      context: ./spark_cluster
+    image: nyc-taxi-spark:4.2.0
     container_name: spark-worker-2
     hostname: spark-worker-2
     depends_on:
@@ -73,3 +244,4 @@ networks:
 
 volumes:
   rustfs-data:
+  pg-data:

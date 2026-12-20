@@ -1,0 +1,126 @@
+# Contrat de données des courses de taxis jaunes (NYC TLC), lu par la branche 1 de l'exo 2.
+# Source des règles : data_dictionary_trip_records_yellow.pdf (version du 18 mars 2025).
+# Principe : on rejette ce qui contredit le dictionnaire TLC. Les valeurs simplement
+# extrêmes (courses très longues, montants très élevés) sont gardées : chaque consommateur
+# (ML, dashboard) filtre selon son usage.
+version: 1
+source: yellow_tripdata
+
+# 1. Renommage en snake_case (Postgres met en minuscules les noms sans guillemets).
+#    La casse de Airport_fee varie selon les années : les deux formes sont prévues.
+rename:
+  VendorID: vendor_id
+  tpep_pickup_datetime: pickup_datetime
+  tpep_dropoff_datetime: dropoff_datetime
+  RatecodeID: ratecode_id
+  PULocationID: pu_location_id
+  DOLocationID: do_location_id
+  Airport_fee: airport_fee
+
+# 2. Colonnes absentes de certains fichiers, ajoutées avec une valeur par défaut.
+#    cbd_congestion_fee n'existe qu'à partir de 2025 : avant, ce frais valait réellement 0.
+missing_columns:
+  cbd_congestion_fee: 0.0
+
+# 3. Remplacement des nulls.
+#    Les courses Flex Fare (payment_type = 0, 10 à 15 % des lignes) n'ont ni RatecodeID, ni passenger_count,
+#    ni congestion_surcharge, ni Airport_fee. RatecodeID devient 99 (« Null/unknown » dans le dictionnaire) :
+#    sans ce remplacement, ces courses seraient rejetées. Les autres restent null : un montant inconnu
+#    n'est pas un montant nul.
+fill_nulls:
+  ratecode_id: 99
+
+# 4. Schéma de sortie de nyc_clean : ordre et types imposés, identiques pour tous les mois.
+#    Les colonnes techniques (source_file, ingested_at, year, month) sont ajoutées par le job.
+output_schema:
+  - { name: vendor_id,             type: int }
+  - { name: pickup_datetime,       type: timestamp_ntz }
+  - { name: dropoff_datetime,      type: timestamp_ntz }
+  - { name: passenger_count,       type: int }
+  - { name: trip_distance,         type: double }
+  - { name: ratecode_id,           type: int }
+  - { name: store_and_fwd_flag,    type: string }
+  - { name: pu_location_id,        type: int }
+  - { name: do_location_id,        type: int }
+  - { name: payment_type,          type: int }
+  - { name: fare_amount,           type: double }
+  - { name: extra,                 type: double }
+  - { name: mta_tax,               type: double }
+  - { name: tip_amount,            type: double }
+  - { name: tolls_amount,          type: double }
+  - { name: improvement_surcharge, type: double }
+  - { name: total_amount,          type: double }
+  - { name: congestion_surcharge,  type: double }
+  - { name: airport_fee,           type: double }
+  - { name: cbd_congestion_fee,    type: double }
+
+# 5. Règles de validation : une expression Spark SQL qui doit être VRAIE pour garder la ligne.
+#    Une expression qui vaut null compte comme un échec.
+#    ${year} et ${month} sont remplacés par le mois du fichier traité.
+rules:
+  - name: vendor_valide
+    description: "Fournisseur connu (1 Creative Mobile, 2 Curb, 6 Myle, 7 Helix)"
+    condition: "vendor_id IN (1, 2, 6, 7)"
+
+  - name: ratecode_valide
+    description: "Code tarifaire du dictionnaire (99 = inconnu)"
+    condition: "ratecode_id IN (1, 2, 3, 4, 5, 6, 99)"
+
+  - name: paiement_valide
+    description: "0 Flex Fare, 1 carte, 2 espèces, 3 gratuit, 4 litige, 5 inconnu, 6 annulé"
+    condition: "payment_type BETWEEN 0 AND 6"
+
+  - name: zones_valides
+    description: "Zones de départ et d'arrivée dans le référentiel TLC (1 à 265)"
+    condition: "pu_location_id BETWEEN 1 AND 265 AND do_location_id BETWEEN 1 AND 265"
+
+  - name: depose_apres_prise_en_charge
+    description: "La dépose a lieu après la prise en charge"
+    condition: "dropoff_datetime > pickup_datetime"
+
+  - name: prise_en_charge_dans_le_mois
+    description: "La course appartient au mois du fichier"
+    condition: "year(pickup_datetime) = ${year} AND month(pickup_datetime) = ${month}"
+
+  - name: distance_positive
+    description: "Distance strictement positive"
+    condition: "trip_distance > 0"
+
+  - name: montants_positifs
+    description: "Aucun montant négatif (remboursements et litiges exclus) ; un supplément inconnu (null) est accepté"
+    condition: >-
+      fare_amount >= 0 AND tip_amount >= 0 AND total_amount >= 0 AND cbd_congestion_fee >= 0
+      AND coalesce(extra, 0) >= 0 AND coalesce(mta_tax, 0) >= 0 AND coalesce(tolls_amount, 0) >= 0
+      AND coalesce(improvement_surcharge, 0) >= 0 AND coalesce(congestion_surcharge, 0) >= 0
+      AND coalesce(airport_fee, 0) >= 0
+
+  - name: store_and_fwd_valide
+    description: "Indicateur d'envoi différé : Y, N ou absent"
+    condition: "store_and_fwd_flag IS NULL OR store_and_fwd_flag IN ('Y', 'N')"
+
+  # Suppléments : valeur de la grille tarifaire TLC, tarifs anciens et actuels acceptés.
+  # Le dictionnaire ne donne pas les montants : il renvoie à la page tarifaire
+  # https://www.nyc.gov/site/tlc/passengers/taxi-fare.page (consultée le 29 novembre 2026).
+  # Une valeur inconnue (null) est acceptée ; une valeur négative passe aussi : elle n'est comptée que par montants_positifs.
+  # round(…, 2) : comparaison au centime, insensible aux erreurs d'arrondi des doubles.
+  - name: mta_tax_tarif
+    description: "0 ou 0.50 (MTA State Surcharge, page tarifaire TLC)"
+    condition: "mta_tax IS NULL OR mta_tax < 0 OR round(mta_tax, 2) IN (0, 0.5)"
+
+  - name: improvement_surcharge_tarif
+    description: "0, 1.00 (page tarifaire TLC) ou 0.30 (ancien tarif, observé dans les données faute de source datée)"
+    condition: "improvement_surcharge IS NULL OR improvement_surcharge < 0 OR round(improvement_surcharge, 2) IN (0, 0.3, 1.0)"
+
+  - name: congestion_surcharge_tarif
+    description: "0, 2.50 (taxi jaune) ou 0.75 (course partagée), page tarifaire TLC"
+    condition: "congestion_surcharge IS NULL OR congestion_surcharge < 0 OR round(congestion_surcharge, 2) IN (0, 0.75, 2.5)"
+
+  - name: airport_fee_tarif
+    description: >-
+      0, 2.00 (tarif actuel, page tarifaire TLC), 1.75 et 1.25 (tarifs observés dans les données
+      d'octobre 2024 et janvier 2025, faute de source datée)
+    condition: "airport_fee IS NULL OR airport_fee < 0 OR round(airport_fee, 2) IN (0, 1.25, 1.75, 2.0)"
+
+  - name: cbd_congestion_fee_tarif
+    description: "0 ou 0.75 (MTA Congestion Pricing toll depuis le 5 janvier 2025, page tarifaire TLC)"
+    condition: "cbd_congestion_fee IS NULL OR cbd_congestion_fee < 0 OR round(cbd_congestion_fee, 2) IN (0, 0.75)"

@@ -1,0 +1,8 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.streamlit
+.git
+.gitignore
+README.md
