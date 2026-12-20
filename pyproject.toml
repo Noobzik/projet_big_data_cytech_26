@@ -1,0 +1,71 @@
+[project]
+name = "projet-big-data-cytech-26"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "boto3>=1.43.126",
+    "dotenv>=0.9.9",
+    "geopandas>=1.1.4",
+    "joblib>=1.6.0",
+    "marimo>=0.25.2",
+    "matplotlib>=3.10.9",
+    "pandas>=2.3.3",
+    "plotly>=7.1.0",
+    "psycopg2-binary>=2.9.13",
+    "pyarrow>=25.0.1",
+    "python-dateutil>=2.9.0.post0",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.3",
+    "requests>=2.34.2",
+    "s3fs>=0.4.2",
+    "scikit-learn>=1.7.2",
+    "sqlalchemy>=2.0.58",
+    "streamlit>=1.65.0",
+]
+
+[project.scripts]
+run-data = "machine_learning_exercice5.data_pipeline:main"         # Simplifier les appels
+run-model = "machine_learning_exercice5.model_pipeline:main"
+run-streamlit = "machine_learning_exercice5.main:run_streamlit"
+run-all = "machine_learning_exercice5.main:main"
+
+[build-system]
+requires = ["hatchling"]                              # Redirection de commandes
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["machine_learning_exercice5"]
+
+[tool.uv]
+package = true
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 120          # 79 en PEP 8 stricte, 88- en entreprise
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle (erreurs PEP 8)
+    "W",   # pycodestyle (avertissements PEP 8)
+    "F",   # Pyflakes (variables/imports inutilisés, wildcard *)
+    "I",   # isort (tri alphabétique et groupement des imports)
+    "B",   # flake8-bugbear (pièges classiques Python)
+    "UP",  # pyupgrade (modernisation syntaxe Python 3.10+)
+    "N",   # pep8-naming (CamelCase pour classes, snake_case pour fonctions)
+    "D",   # pydocstyle (conventions des docstrings)
+]
+ignore = [
+    "D100", # Ignorer docstring manquante en haut de module si non souhaité
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"      # Vérifie le format Args: / Returns: / Raises:

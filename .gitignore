@@ -1,0 +1,12 @@
+.vscode
+.venv
+.idea
+.env
+__pycache__/
+.ollamassist
+
+.bsp/
+.metals/
+project/
+target/
+data/

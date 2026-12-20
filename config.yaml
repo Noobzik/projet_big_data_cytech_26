@@ -1,0 +1,116 @@
+rustfs:
+  endpoint: "http://localhost:9000"
+  bucket_name: "nyc-bucket"
+  target_dir: "nyc_raw"
+  processed_dir: "nyc_processed"
+
+nyc_tlc:
+  base_url: "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_{}.parquet"
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+
+machine_learning:
+  # paramètres généraux
+  random_state: 42
+  train_size: 0.80
+  test_size: 0.20
+  target_column: "total_amount"
+
+  # chemins des fichiers (relatifs à la racine du projet)
+  input_dir: "data/model_input"
+  model_dir: "data/model"
+  output_dir: "data/model_output"
+
+  # colonnes jamais lues : inutiles
+  default_drop_columns: [
+    "store_and_fwd_flag",
+    "VendorID",
+    "request_source",
+    "row_id",
+    "source_month"
+  ]
+
+  # colonnes jamais lues : composantes directes de la cible
+  target_component_columns: [
+    "fare_amount",
+    "extra",
+    "mta_tax",
+    "tip_amount",
+    "tolls_amount",
+    "improvement_surcharge",
+    "congestion_surcharge",
+    "Airport_fee",
+    "airport_fee",
+    "cbd_congestion_fee"
+  ]
+
+  # features complétées par la moyenne (les autres par le mode)
+  mean_features: ["trip_distance", "duration", "mean_speed"]
+
+  feature_defaults_filename: "feature_defaults.joblib"
+  # numéro du modèle : nom du fichier
+  model_filenames:
+    1: "mean_baseline.joblib"      # moyenne
+    2: "taxi_fare_rules.joblib"    # règles tarifaires
+    3: "linear_regression.joblib"  # régression linéaire
+    4: "random_forest.joblib"      # forêt aléatoire
+
+  prediction_batch_size: 100000
+
+  # paramètres du modèle Standard Metered Fare
+  standard_metered_fare:
+    intercept: 3.00
+    slope: 0.70
+    distance_unit_miles: 0.2
+    time_unit_minutes: 1.0
+    speed_threshold_mph: 12.0
+    improvement_surcharge: 1.00
+    mta_tax: 0.50
+    night_surcharge: 1.00
+    night_start_hour: 20
+    night_end_hour: 6
+    rush_surcharge: 2.50
+    rush_start_hour: 16
+    rush_end_hour: 20
+
+  # paramètres du modèle Random Forest
+  random_forest:
+    n_estimators: 10
+    max_depth: 5
+    max_features: 0.5
+    min_samples_leaf: 2
+    max_train_rows: 200000
+
+app:
+  name: "ML exercice 5"
+  version: "1.0"
+
+streamlit:
+  taxi_zone_lookup_url: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
+  currency: "$"
+
+  # numéro du modèle : libellé affiché
+  model_labels:
+    1: "Baseline"
+    2: "Standard Metered Fare"
+    3: "Régression linéaire"
+    4: "Random Forest"
+
+  # unité de chaque feature (vide = sans unité)
+  feature_units:
+    trip_distance: "mi"
+    passenger_count: "personnes"
+    duration: "min"
+    mean_speed: "mi/min"
+    year: ""
+    month: "1-12"
+    day: "1-31"
+    weekday: "0 = lundi"
+    hour: "h (0-23)"
+    minute: "min (0-59)"
+    PULocationID: "id de zone"
+    DOLocationID: "id de zone"
+    RatecodeID: "code"
+    payment_type: "code"
