@@ -85,7 +85,7 @@ Docker Compose network.
 | Variable | Local profile | Cluster profile | Used by |
 |---|---|---|---|
 | `TAXI_MONTHS` | `2026-05,2026-06,2026-07` | same | `exo1`, `exo2`, `exo4`, `exo6` |
-| `SPARK_MASTER` | `local[*]` | `spark://spark-master:7077` | `exo1`, `exo2`, `exo6` |
+| `SPARK_MASTER` | `local[2]`, except `local[*]` for `retrieve` | `spark://spark-master:7077` | `exo1`, `exo2`, `exo6` |
 | `S3_ENDPOINT` | `http://localhost:9000` | `http://rustfs:9000` | `exo1`, `exo2`, `exo4`, `exo5` |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `rustfsadmin` | same | `exo1`, `exo2`, `exo4`, `exo5` |
 | `S3_BUCKET` | `nyc-taxi` | same | `exo1`, `exo2`, `exo4`, `exo5` |
