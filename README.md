@@ -12,7 +12,9 @@ PostgreSQL, and a Spark cluster, both retrieval modes of exercise 1, the
 shared Spark validation, cleaned Parquet publication, and warehouse load of
 exercise 2, the warehouse scripts and analytical queries of exercise 3, the
 dashboard of exercise 4, and the training and inference scripts of exercise 5.
-The end-to-end pipeline is not implemented yet.
+Together they run the complete pipeline, from the TLC files to the dashboard and
+the fare estimate. The optional Airflow orchestration of exercise 6 schedules its
+retrieval, warehouse, and validation steps.
 Independent UV projects provide pinned Python development tools and a verified
 Marimo smoke notebook. M1.1 development toolchain checks and M1.3 infrastructure
 checks are complete. M2.1 source identification is complete, and M2.2 stages and
@@ -41,11 +43,18 @@ July, with an RMSE of 10.0389 USD, above the 10 USD target. It was recorded on
 16 December 2026. M6.3 saves the tested model and estimates the total amount of one request
 with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
 [inference guide](exo5_ml_prediction_service/README.md#inference) gives the commands.
-M6 is complete, and M8.1 is ready to start.
+M6 is complete. M8.1 reproduced the complete workflow on the three months from an export of
+the repository, on the host and on the Spark cluster, and was verified on 19 December 2026. The
+[workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2 is ready
+to start. M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
+both branches in one scheduled Airflow DAG, verified on 19 December 2026.
+The optional M7.2 estimates one request with the versioned model on an
+[interactive page](exo5_ml_prediction_service/README.md#interactive-page), offline, verified on
+20 December 2026.
 
 ## Project Structure
 
-![Project folder map showing data retrieval, ingestion, SQL analytics, dashboard, and fare prediction modules.](docs/diagrams/project-structure.svg)
+![Project folder map showing data retrieval, ingestion, SQL analytics, dashboard, fare prediction, and orchestration modules.](docs/diagrams/project-structure.svg)
 
 See the [assignment specification](docs/instructions/instructions.pdf) and
 [course instructions](docs/instructions/README.md) for requirements and submission details.
@@ -79,6 +88,9 @@ the inputs known at pickup, the training, validation, and test months, and the e
 
 See the [model evaluation](docs/model-evaluation.md) for the datasets, the June decisions, the
 selected model, and its July scores.
+
+See the [workflow acceptance](docs/workflow-acceptance.md) for the commands that reproduce the
+complete workflow on the three months, with the expected and measured result of each step.
 
 ## Setup
 
@@ -135,7 +147,7 @@ uv run --locked flake8 .
 
 These checks require no Docker services or taxi data. The dashboard declares
 Altair, PyArrow, psycopg, and Streamlit. The prediction service declares NumPy,
-PyArrow, scikit-learn, and tzdata.
+PyArrow, scikit-learn, Streamlit, and tzdata.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 
@@ -246,9 +258,23 @@ read-only transaction, then check all of them on the loaded warehouse, with Rust
 the [warehouse guide](exo3_sql_olap/README.md) for the constraints, rerun rules, query
 conventions, expected results, decisions, and verified platform.
 
+## Orchestration
+
+Optional exercise 6 runs the direct retrieval, the warehouse scripts, and the validation job with
+both branches, in this order, as the Airflow DAG `nyc_taxi_integration`. The `airflow` service
+starts only with its Compose profile, and its UI is at <http://localhost:8085>:
+
+```bash
+docker compose --profile orchestration up -d --build
+```
+
+The jars of exercises 1 and 2 are built on the host first. See the
+[orchestration guide](exo6_orchestration/README.md) for the build, the password, the schedule,
+supervision, and the limits.
+
 ## Roadmap
 
-[![Project roadmap showing eight milestones, parallel dashboard and prediction branches, optional extensions, and transversal activities. A red dot marks M3 Validation and Cleaning as the current stage.](docs/diagrams/roadmap.svg)](docs/roadmap.md)
+[![Project roadmap showing eight milestones, parallel dashboard and prediction branches, optional extensions, and transversal activities. A red dot marks M8 Final Delivery as the current stage.](docs/diagrams/roadmap.svg)](docs/roadmap.md)
 
 See the [detailed roadmap](docs/roadmap.md) for the task Gantt, prerequisites, and expected outputs.
 
