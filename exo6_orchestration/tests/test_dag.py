@@ -211,7 +211,8 @@ def run_bash(command, tmp_path, environment, failing=None):
     command : str
         Bash command of a task.
     tmp_path : pathlib.Path
-        Directory for the stubs and the call log.
+        Directory for the stubs and the call log, and working directory
+        of the command.
     environment : dict of str to str
         Variables given to the command, in addition to PATH.
     failing : dict of str to int, optional
@@ -240,7 +241,7 @@ def run_bash(command, tmp_path, environment, failing=None):
     process = subprocess.run(
         ["bash", "-c", command],
         env={"PATH": f"{stubs}:{os.environ['PATH']}", **environment},
-        capture_output=True, text=True,
+        capture_output=True, text=True, cwd=tmp_path,
     )
     recorded = calls.read_text().splitlines() if calls.exists() else []
     return process, recorded
@@ -265,13 +266,16 @@ def run_spark_task(commands, tmp_path, task_id, jars, failing=None):
     Returns
     -------
     tuple
-        The jobs directory, the completed process, and the recorded calls.
+        The jobs directory name, relative to `tmp_path`, the completed
+        process, and the recorded calls.
     """
-    jobs = tmp_path / "jobs"
-    jobs.mkdir()
+    # Relative to the working directory, so no temporary path reaches the
+    # command text, where spaces or quotes would break its quoting.
+    jobs = "jobs"
+    (tmp_path / jobs).mkdir()
     for jar in jars:
-        (jobs / jar).touch()
-    command = commands[task_id].replace(JOBS_DIR, shlex.quote(str(jobs)))
+        (tmp_path / jobs / jar).touch()
+    command = commands[task_id].replace(JOBS_DIR, jobs)
     process, calls = run_bash(command, tmp_path, MASTER, failing)
     return jobs, process, calls
 
@@ -299,7 +303,10 @@ def test_failed_submission_returns_its_status(
 @pytest.mark.parametrize("task_id, jar", SPARK_TASKS)
 def test_missing_jar_stops_the_task_before_spark(
         commands, tmp_path, task_id, jar):
-    jobs, process, calls = run_spark_task(commands, tmp_path, task_id, [])
+    # Two consecutive spaces would collapse if the path reached the command.
+    workdir = tmp_path / "two  spaces"
+    workdir.mkdir()
+    jobs, process, calls = run_spark_task(commands, workdir, task_id, [])
     assert process.returncode == 1
     assert process.stderr == (
         f"Missing {jobs}/{jar}. Build the jar on the host and copy it with"
