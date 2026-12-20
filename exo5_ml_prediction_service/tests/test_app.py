@@ -95,6 +95,14 @@ def rewrite(source, target, change):
         archive.writestr(artifacts.MANIFEST, json.dumps(manifest))
 
 
+def scored(directory, **scores):
+    """Run a copy of the page whose manifest holds other July scores."""
+    page = copy(directory, None)
+    rewrite(ARCHIVE, directory / artifacts.ARCHIVE,
+            lambda manifest: manifest["evaluation"].update(scores))
+    return run(page)
+
+
 def better(manifest):
     """Change the July scores and enable the inbound direction."""
     manifest["evaluation"].update(rmse=9.5, mae=4.25, r2=0.8,
@@ -134,6 +142,17 @@ def failed(page):
     return error.value
 
 
+def typed(page, text):
+    """Type a passenger count and run the page again."""
+    page.text_input(key="passenger_count").set_value(text)
+    return page.run()
+
+
+def sent(requests):
+    """Return the passenger count of the last request."""
+    return requests[-1][0]["passenger_count"]
+
+
 def test_the_internal_example_matches_predict_py(versioned, requests,
                                                  offline):
     model, manifest = versioned
@@ -155,7 +174,7 @@ def test_the_request_has_the_fields_with_native_integers(requests):
     page = run()
     page.selectbox(key="pickup_zone").set_value(100)
     page.selectbox(key="destination_zone").set_value(200)
-    page.number_input(key="passenger_count").set_value(3)
+    page.text_input(key="passenger_count").set_value("3")
     page.date_input(key="pickup_date").set_value(date(2026, 12, 31))
     page.time_input(key="pickup_time").set_value(time(23, 59))
     page.run()
@@ -210,6 +229,72 @@ def test_an_unknown_count_is_sent_as_none(versioned, requests):
     assert shown(page) == round(expected, 2)
 
 
+@pytest.mark.parametrize("text", [
+    "3.5", "2.0", "1e2", "", "null", "true", "two",
+    pytest.param("9" * 5000, id="5000-digits"),
+])
+def test_a_typed_count_that_is_no_integer_is_sent_as_typed(requests, text):
+    page = run()
+    assert shown(page) == 98.36
+    assert refused(typed(page, text)) == "invalid_passenger_count"
+    assert type(sent(requests)) is str and sent(requests) == text
+    assert json.loads(page.code[0].value) == requests[-1][0]
+
+
+def test_a_negative_typed_count_is_sent_as_an_integer(requests):
+    page = run()
+    assert shown(page) == 98.36
+    assert refused(typed(page, "-1")) == "invalid_passenger_count"
+    assert type(sent(requests)) is int and sent(requests) == -1
+
+
+@pytest.mark.parametrize("count", [
+    0, 7, 2 ** 53 + 1, 2 ** 1024 - 2 ** 970 - 1,
+], ids=["zero", "seven", "above-double-precision", "largest-finite"])
+def test_a_typed_integer_is_sent_exactly(requests, count):
+    page = typed(run(), str(count))
+    assert shown(page) == 98.36
+    assert type(sent(requests)) is int and sent(requests) == count
+    # The exact digits prove that no double rounded the shown request.
+    assert str(count) in page.code[0].value
+    assert json.loads(page.code[0].value) == requests[-1][0]
+
+
+def test_a_typed_integer_beyond_float64_is_refused(requests):
+    count = 2 ** 1024 - 2 ** 970
+    page = typed(run(), str(count))
+    assert refused(page) == "invalid_passenger_count"
+    assert type(sent(requests)) is int and sent(requests) == count
+
+
+def test_an_invalid_typed_count_keeps_the_order_of_reasons():
+    page = typed(run(), "3.5")
+    page.selectbox(key="destination_zone").set_value(265)
+    assert refused(page.run()) == "invalid_passenger_count"
+    assert refused(typed(page, "2")) == "outbound_disabled"
+    page.selectbox(key="destination_zone").set_value(132)
+    page.date_input(key="pickup_date").set_value(date(2026, 3, 8))
+    page.time_input(key="pickup_time").set_value(time(2, 30))
+    assert refused(typed(page, "3.5")) == "invalid_pickup_datetime"
+    page.selectbox(key="pickup_zone").set_value(264)
+    assert refused(page.run()) == "zone_264"
+
+
+def test_only_the_unknown_box_sends_none(requests):
+    page = typed(run(), "0")
+    assert type(sent(requests)) is int and sent(requests) == 0
+    page.checkbox(key="unknown_count").check()
+    page.run()
+    assert sent(requests) is None
+    page.checkbox(key="unknown_count").uncheck()
+    page.run()
+    assert type(sent(requests)) is int and sent(requests) == 0
+    assert refused(typed(page, "3.5")) == "invalid_passenger_count"
+    page.checkbox(key="unknown_count").check()
+    assert shown(page.run()) == 98.36
+    assert sent(requests) is None
+
+
 @pytest.mark.parametrize("damage", ["missing", "truncated", "version"])
 def test_an_unusable_archive_shows_an_error(tmp_path, damage):
     page = copy(tmp_path, None if damage == "missing" else ARCHIVE)
@@ -233,9 +318,95 @@ def test_missing_time_zone_data_shows_an_error(monkeypatch):
     assert refused(page.run()) == "zone_264"
 
 
-def test_a_failed_load_is_not_cached(tmp_path):
+def test_a_missing_archive_that_appears_later_loads(tmp_path):
     page = AppTest.from_file(str(copy(tmp_path, None)), default_timeout=60)
     assert failed(page.run()).startswith("The saved model cannot be loaded")
+    shutil.copy(ARCHIVE, tmp_path / artifacts.ARCHIVE)
+    assert shown(page.run()) == 98.36
+
+
+def test_a_load_that_failed_on_unchanged_bytes_runs_again(tmp_path,
+                                                          monkeypatch):
+    load = artifacts.load
+    loads = []
+
+    def flaky(path):
+        loads.append(path)
+        if len(loads) == 1:
+            raise ValueError("the first load fails")
+        return load(path)
+
+    monkeypatch.setattr(artifacts, "load", flaky)
+    page = AppTest.from_file(str(copy(tmp_path)), default_timeout=60)
+    assert failed(page.run()) == (
+        "The saved model cannot be loaded: the first load fails")
+    assert shown(page.run()) == 98.36
+    assert shown(page.run()) == 98.36
+    assert len(loads) == 2
+
+
+def test_an_undefined_r2_is_shown_as_not_available(tmp_path, versioned):
+    _, manifest = versioned
+    scores = manifest["evaluation"]
+    page = scored(tmp_path, r2=None)
+    assert [metric.value for metric in page.metric] == [
+        f"{scores['rmse']:.4f}", f"{scores['mae']:.4f}", "n/a",
+        f"{scores['servedTrips']:,}"]
+    assert page.caption[0].value == ("The July RMSE misses the target of an "
+                                     "RMSE below 10 USD.")
+    assert shown(page) == 98.36
+
+
+def test_undefined_scores_leave_the_target_unassessed(tmp_path):
+    page = scored(tmp_path, rmse=None, mae=None, r2=None, servedTrips=0)
+    assert [metric.value for metric in page.metric] == [
+        "n/a", "n/a", "n/a", "0"]
+    assert page.caption[0].value == (
+        "The July RMSE is undefined, so the target of an RMSE below 10 USD "
+        "is not assessed.")
+    assert shown(page) == 98.36
+
+
+def test_an_rmse_at_the_target_misses_it(tmp_path):
+    page = scored(tmp_path, rmse=10.0)
+    assert page.metric[0].value == "10.0000"
+    assert page.caption[0].value == ("The July RMSE misses the target of an "
+                                     "RMSE below 10 USD.")
+    assert shown(page) == 98.36
+
+
+def test_a_negative_r2_is_shown(tmp_path):
+    page = scored(tmp_path, r2=-0.25)
+    assert page.metric[2].value == "-0.2500"
+    assert shown(page) == 98.36
+
+
+@pytest.mark.parametrize("change", [
+    lambda manifest: manifest.update(evaluation={}),
+    lambda manifest: manifest.update(evaluation=[]),
+    lambda manifest: manifest["evaluation"].update(rmse="10.0389"),
+    lambda manifest: manifest["evaluation"].update(rmse=True),
+    lambda manifest: manifest["evaluation"].update(rmse=10 ** 400),
+    lambda manifest: manifest["evaluation"].pop("r2"),
+    lambda manifest: manifest["evaluation"].update(servedTrips=None),
+    lambda manifest: manifest["evaluation"].update(servedTrips=True),
+    lambda manifest: manifest["evaluation"].update(servedTrips=-1),
+], ids=["empty-object", "list", "string-rmse", "boolean-rmse", "huge-rmse",
+        "missing-r2", "null-trips", "boolean-trips", "negative-trips"])
+def test_unusable_july_scores_show_an_error(tmp_path, change):
+    page = copy(tmp_path, None)
+    archive = tmp_path / artifacts.ARCHIVE
+    rewrite(ARCHIVE, archive, change)
+    assert failed(run(page)) == (
+        f"The saved model cannot be loaded: {artifacts.MANIFEST} of "
+        f"{archive} holds no usable July scores")
+
+
+def test_unusable_july_scores_are_not_cached(tmp_path):
+    page = AppTest.from_file(str(copy(tmp_path, None)), default_timeout=60)
+    rewrite(ARCHIVE, tmp_path / artifacts.ARCHIVE,
+            lambda manifest: manifest["evaluation"].update(rmse="10.0389"))
+    assert failed(page.run()).startswith("The saved model cannot be loaded: ")
     shutil.copy(ARCHIVE, tmp_path / artifacts.ARCHIVE)
     assert shown(page.run()) == 98.36
 
@@ -299,10 +470,11 @@ def test_the_archive_is_found_beside_the_page(tmp_path, monkeypatch):
 def test_the_page_has_no_upload_and_no_path():
     page = run()
     assert not page.file_uploader
-    assert not page.text_input and not page.text_area
+    assert not page.text_area and not page.number_input
+    assert [widget.key for widget in page.text_input] == ["passenger_count"]
     assert [widget.key for widget in [
         *page.date_input, *page.time_input, *page.selectbox,
-        *page.checkbox, *page.number_input]] == [
+        *page.checkbox, *page.text_input]] == [
         "pickup_date", "pickup_time", "pickup_zone", "destination_zone",
         "unknown_count", "passenger_count"]
 
