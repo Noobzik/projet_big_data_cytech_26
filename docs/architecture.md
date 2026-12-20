@@ -26,6 +26,8 @@ named in the [interface table](#interfaces).
 6. `exo4_dashboard` reads the warehouse. Its exploratory analysis reads `nyc_cleaned/`.
 7. `exo5_ml_prediction_service` trains on `nyc_cleaned/` and saves a model artifact.
    Its inference script loads that artifact.
+8. `exo6_orchestration` optionally runs the direct retrieval of step 1, the scripts of step 5,
+   and the job of steps 2 to 4 with both flags, in this order, as one Airflow DAG.
 
 Both branches consume the same validated dataset. Neither branch reads the output of the other.
 
@@ -36,6 +38,7 @@ infrastructure up -> creation.sql -> insertion.sql -> exo2
 infrastructure up -> exo1 -> exo2
 exo2 branch 1 -> exo5, exo4 exploration
 exo2 branch 2 -> exo4 dashboard
+exo6: exo1 direct -> creation.sql -> insertion.sql -> exo2 with both branches
 ```
 
 ## Components
@@ -51,6 +54,7 @@ exo2 branch 2 -> exo4 dashboard
 | PostgreSQL | Data warehouse serving analytical queries | Storing raw files | PostgreSQL | M1.3, M4.2 |
 | `exo4_dashboard` | Explore cleaned data and visualize warehouse indicators | Writing to the warehouse | Streamlit, Marimo for notebooks | M5.1–M5.3 |
 | `exo5_ml_prediction_service` | Train and evaluate the fare prediction model as the [prediction specification](prediction-specification.md) defines, save it, and run inference | Reading the warehouse | Python scripts with UV | M6.1–M6.3 |
+| `exo6_orchestration` | Schedule and supervise the direct retrieval, the warehouse scripts, and the validation job with both branches, in this order | Business rules and checks, training, the dashboard | Airflow 3.4.1 in Docker Compose, `spark-submit`, `psql` | M7.1 |
 
 ## Interfaces
 
@@ -70,6 +74,7 @@ this table accurate. Consumers depend only on what the interface states.
 | I9 | RustFS to `exo4` and `exo5` | Read-only access to `nyc_cleaned/yellow_tripdata/` following the I5 contract. A month is usable only when four checks pass. Its `summary.json` and its `publication.json` both exist. They agree on `contractVersion`, `source.sha256`, and `reference.lookupSha256`. `rows.accepted` of the summary equals `cleaned.rows` of the receipt. The files stored under the cleaned partition of the month are exactly the `cleaned.objects` of the receipt, with the same keys and sizes. A summary alone never certifies a cleaned partition. The checks hold only when they run, so a reader reads exactly the files that the receipt lists, never the partition directory, and runs the checks again after reading. See [how to read a cleaned month](../exo2_data_ingestion/README.md#reading-a-cleaned-month). | M3.3 (reader rule), M5.1, M6.2 (access) |
 | I10 | `exo5` training to inference | `train.py --save-model` writes the ZIP archive `exo5_ml_prediction_service/build/fare-v1.zip`, or the path given to the option. It holds exactly `model.pkl`, the pickled model that the July test scored, and `manifest.json`, with the format version, the frozen selection, the runtime versions, the July scores, and the SHA-256 of `model.pkl`. The archive replaces an earlier one only after it loads back with the same estimates. `predict.py` loads `models/fare-v1.zip` by default, relative to the current directory. Before unpickling, it checks the two members, the manifest, format version 1, the runtime versions, and the digest of `model.pkl`. The repository versions `models/fare-v1.zip`, so a clone and the source ZIP of the submission hold it. A run replaces it only when given its path. See the [saved model](../exo5_ml_prediction_service/README.md#saved-model). | M6.3 |
 | I11 | Reference staging to RustFS | Original dictionary PDF and zone CSV staged at `data/reference/tlc/<snapshot-id>/`, then published unchanged to `s3a://nyc-taxi/nyc_reference/tlc/<snapshot-id>/` with source filenames. The catalog and machine-readable reference descriptor identify the snapshot and SHA-256 checksums. The exact snapshot was published and remotely verified in M2.3. Its descriptor lives under `nyc_metadata/tlc/references/`. | M2.1 (inventory), M2.3 (publication) |
+| I12 | `exo6` to `exo1`, `exo3`, and `exo2` | DAG `nyc_taxi_integration` in `exo6_orchestration/dags/`, run by the `airflow` service of the Compose profile `orchestration`. Its tasks `retrieve_direct`, `prepare_warehouse`, and `validate_and_load` run in this order, each only after the previous one succeeds. They run the documented commands unchanged: `spark-submit --class nyctaxi.cli.RetrieveDirect` on `/opt/jobs/exo1.jar`, `psql -X -q -v ON_ERROR_STOP=1` on `/opt/exo3_sql_olap/creation.sql`, then `insertion.sql`, and one `spark-submit --class nyctaxi.cli.Validate` on `/opt/jobs/exo2.jar` with `--publish-cleaned --load-warehouse`, both `spark-submit` commands in client mode with the driver host `airflow`. The jars are the sbt builds of exercises 1 and 2, copied with `cp -L` into the ignored `exo6_orchestration/build/jobs/` and mounted read-only, as is `exo3_sql_olap/`. The months come from `TAXI_MONTHS` and the connection values from the cluster profile. A command that exits with a status other than 0 fails its task, and the next tasks do not start. See the [orchestration guide](../exo6_orchestration/README.md). | M7.1 |
 
 ## Configuration
 
@@ -79,17 +84,17 @@ Docker Compose network.
 
 | Variable | Local profile | Cluster profile | Used by |
 |---|---|---|---|
-| `TAXI_MONTHS` | `2026-05,2026-06,2026-07` | same | `exo1`, `exo2`, `exo4` |
-| `SPARK_MASTER` | `local[2]`, except `local[*]` for `retrieve` | `spark://spark-master:7077` | `exo1`, `exo2` |
+| `TAXI_MONTHS` | `2026-05,2026-06,2026-07` | same | `exo1`, `exo2`, `exo4`, `exo6` |
+| `SPARK_MASTER` | `local[2]`, except `local[*]` for `retrieve` | `spark://spark-master:7077` | `exo1`, `exo2`, `exo6` |
 | `S3_ENDPOINT` | `http://localhost:9000` | `http://rustfs:9000` | `exo1`, `exo2`, `exo4`, `exo5` |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `rustfsadmin` | same | `exo1`, `exo2`, `exo4`, `exo5` |
 | `S3_BUCKET` | `nyc-taxi` | same | `exo1`, `exo2`, `exo4`, `exo5` |
 | `RAW_DIR` | `data/raw` at the repository root | not used | `exo1` |
-| `PG_HOST` | `localhost` | `postgres` | `exo2`, `exo3`, `exo4` |
-| `PG_PORT` | `5432` | same | `exo2`, `exo3`, `exo4` |
-| `PG_DATABASE` | `nyc_taxi` | same | `exo2`, `exo3`, `exo4` |
-| `PG_USER` | `nyc_taxi` | same | `exo2`, `exo3`, `exo4` |
-| `PG_PASSWORD` | no default | same | `exo2`, `exo3`, `exo4` |
+| `PG_HOST` | `localhost` | `postgres` | `exo2`, `exo3`, `exo4`, `exo6` |
+| `PG_PORT` | `5432` | same | `exo2`, `exo3`, `exo4`, `exo6` |
+| `PG_DATABASE` | `nyc_taxi` | same | `exo2`, `exo3`, `exo4`, `exo6` |
+| `PG_USER` | `nyc_taxi` | same | `exo2`, `exo3`, `exo4`, `exo6` |
+| `PG_PASSWORD` | no default | same | `exo2`, `exo3`, `exo4`, `exo6` |
 | `PG_SCHEMA` | `dw` | same | `exo2`, `exo4` |
 
 Both M2.2 entry points use the same retrieval engine. The `retrieve` task accepts
@@ -190,6 +195,13 @@ does not load `.env`, and needs no RustFS, PostgreSQL, or Spark. The
 [inference](../exo5_ml_prediction_service/README.md#inference) sections of the guide define the
 artifact, the request, the refusal reasons, and the exit statuses.
 
+M7.1 adds the `airflow` service, started only with `--profile orchestration`. It receives the
+cluster profile values and `TAXI_MONTHS` from Docker Compose. Its task commands read
+`SPARK_MASTER` and the `PG_*` variables when they run, and the jobs read `TAXI_MONTHS` and the
+`S3_*` variables as in the cluster profile. The DAG file reads no variable when Airflow parses
+it. The [orchestration guide](../exo6_orchestration/README.md) defines the tasks, the
+schedule, the run, the supervision, and the limits.
+
 The Spark JDBC URL is `jdbc:postgresql://${PG_HOST}:${PG_PORT}/${PG_DATABASE}`.
 The dashboard passes the same connection values to psycopg.
 The RustFS credentials are the development values of the local stack. `PG_PASSWORD` is read
@@ -244,6 +256,16 @@ M2.4 and the full reproduction in M8.1. Each owner task implements them, and M8.
 | D33 | A request is a JSON object whose only fields are `pickup_datetime`, `pickup_zone`, `destination_zone`, and `passenger_count`. Any other field makes the document not a request, and a zone key or a passenger count is never converted. The text is strict JSON, so a name repeated in one object and the constants `NaN`, `Infinity`, and `-Infinity` are refused | The specification refuses converted values, and an outcome such as `total_amount` must never enter inference. The `json` module of Python keeps the last value of a repeated name and accepts these constants, so one text could be read as two different requests. |
 | D34 | A refused request takes the first reason that applies. The order is the four zone reasons of D25, then `invalid_pickup_datetime`, `invalid_passenger_count`, `inbound_disabled`, and `outbound_disabled` | Each refusal has one reason, and a direction is judged only on a request that is otherwise valid. |
 | D35 | Inference is the command `predict.py`, which handles one request per run, offline, and exits with status 0 for an estimate or a refusal, 1 for an artifact that cannot be loaded, and 2 for a command line or a document that is not valid. It checks the command line and the document before it loads the artifact. Status 1 also covers a pickup date and time that passed its other checks when no time zone data holds `America/New_York` | The assignment asks for scripts, and a refusal is a valid answer of the service, so it ends like an estimate. An invalid document is an error of the caller whatever the artifact, and missing time zone data is a fault of the installation, not of the request. |
+| D36 | M7.1 orchestrates with Apache Airflow, not Argo Workflows | Argo needs a Kubernetes cluster, and Airflow runs as one more Docker Compose service beside the existing stack. |
+| D37 | The `airflow` service builds from the exact tag `apache/airflow:3.4.1-python3.14`, and the UV project of `exo6` pins `apache-airflow==3.4.1` and `apache-airflow-providers-standard==1.22.1`, locked with the official constraints file of Airflow 3.4.1 for Python 3.14. The image installs no package. The DAG imports only `airflow.sdk` and `airflow.providers.standard` | 3.4.1 is the latest stable release of Airflow 3 on 19 December 2026, an exact tag rebuilds the same image, and the offline tests parse the DAG with the versions that the scheduler runs. |
+| D38 | The service runs only with the Compose profile `orchestration`, on `spark-net` with the host name `airflow`, the cluster environment, and `TAXI_MONTHS`, and publishes only its UI, on `127.0.0.1:8085` | `docker compose up` keeps starting the five existing services unchanged, host port 8080 belongs to the Spark master UI, and the development UI stays off the network. |
+| D39 | Airflow runs as `airflow standalone`, with its LocalExecutor and its SQLite metadata database in the named volume `airflow-home`, and the Ivy cache in the named volume `airflow-ivy` | Airflow 3.4.1 accepts SQLite with LocalExecutor, the DAG runs one task at a time, and no run writes into the repository. |
+| D40 | At the first start, `start_airflow.py` writes a random admin password, mode 0600, to a temporary file that it renames to the password file of the Airflow home, then starts `airflow standalone` | `airflow standalone` prints the password that it generates and prints none when the file exists, so no versioned file and no log holds it. The rename leaves no partial file after an interrupted start. |
+| D41 | Each Spark task runs `spark-submit` in client mode in the `airflow` container, with the driver host `airflow` and the executors on the two workers. The image copies the JDK and `/opt/spark` of `apache/spark:4.2.0`, `spark-defaults.conf` is mounted read-only, and `psql` is the client of the base image | The driver uses the Spark, Scala, and Java builds of the workers without a Docker socket or `docker exec`, and the base image already holds `psql` 18.7. |
+| D42 | The jars are built on the host and copied with `cp -L` into the ignored `exo6_orchestration/build/jobs/`, mounted read-only at `/opt/jobs/`, and a task whose jar is missing fails before `spark-submit` | The image needs no sbt, and the tasks run the builds that the guides of exercises 1 and 2 document. |
+| D43 | The DAG `nyc_taxi_integration` runs `retrieve_direct`, `prepare_warehouse`, and `validate_and_load` strictly in this order, and the last task is one `Validate` run with `--publish-cleaned` and `--load-warehouse` | D3 keeps one job for both branches, D4 requires the tables before branch 2, and only one run may write a month at a time. |
+| D44 | The schedule is `@monthly` from 1 December 2026 UTC, without catchup, paused at creation, with one active run, one active task, no retry, and timeouts of 30, 5, and 45 minutes | Each run replays every month of `TAXI_MONTHS` without duplicates, a retry or a second run could write a month that a stopped task still writes, and each timeout is at least three times the longest measured duration of its task. |
+| D45 | Supervision uses the Airflow grid, graph, Gantt, durations, and task logs, and the Spark master and worker UIs, with no metrics service and no published application UI | Both jobs set `spark.ui.enabled=false`, so no application UI listens on port 4040, and enabling it would change exercises 1 and 2. |
 
 ## Open Points
 

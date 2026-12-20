@@ -13,7 +13,8 @@ shared Spark validation, cleaned Parquet publication, and warehouse load of
 exercise 2, the warehouse scripts and analytical queries of exercise 3, the
 dashboard of exercise 4, and the training and inference scripts of exercise 5.
 Together they run the complete pipeline, from the TLC files to the dashboard and
-the fare estimate.
+the fare estimate. The optional Airflow orchestration of exercise 6 schedules its
+retrieval, warehouse, and validation steps.
 Independent UV projects provide pinned Python development tools and a verified
 Marimo smoke notebook. M1.1 development toolchain checks and M1.3 infrastructure
 checks are complete. M2.1 source identification is complete, and M2.2 stages and
@@ -45,11 +46,12 @@ with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
 M6 is complete. M8.1 reproduced the complete workflow on the three months from an export of
 the repository, on the host and on the Spark cluster, and was verified on 19 December 2026. The
 [workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2 is ready
-to start.
+to start. M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
+both branches in one scheduled Airflow DAG, verified on 19 December 2026.
 
 ## Project Structure
 
-![Project folder map showing data retrieval, ingestion, SQL analytics, dashboard, and fare prediction modules.](docs/diagrams/project-structure.svg)
+![Project folder map showing data retrieval, ingestion, SQL analytics, dashboard, fare prediction, and orchestration modules.](docs/diagrams/project-structure.svg)
 
 See the [assignment specification](docs/instructions/instructions.pdf) and
 [course instructions](docs/instructions/README.md) for requirements and submission details.
@@ -252,6 +254,20 @@ read-only transaction, then check all of them on the loaded warehouse, with Rust
 `check_results.sh` compares the query results with the reference values of the load. See
 the [warehouse guide](exo3_sql_olap/README.md) for the constraints, rerun rules, query
 conventions, expected results, decisions, and verified platform.
+
+## Orchestration
+
+Optional exercise 6 runs the direct retrieval, the warehouse scripts, and the validation job with
+both branches, in this order, as the Airflow DAG `nyc_taxi_integration`. The `airflow` service
+starts only with its Compose profile, and its UI is at <http://localhost:8085>:
+
+```bash
+docker compose --profile orchestration up -d --build
+```
+
+The jars of exercises 1 and 2 are built on the host first. See the
+[orchestration guide](exo6_orchestration/README.md) for the build, the password, the schedule,
+supervision, and the limits.
 
 ## Roadmap
 
