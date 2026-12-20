@@ -21,7 +21,7 @@ the ZIP, and sent by email with the link.
 | Part | Content |
 |---|---|
 | Repository | The public repository <https://github.com/mcrayssac/ING3_IAA_GB_BD>, where every task reached `main` through a pull request |
-| Submitted state | The merge commit of the M8.3 pull request on `main`, marked by the annotated tag `submission` |
+| Submitted state | The merge commit of the final pull request on `main`, from branch `chore/submission-readiness`, marked by the annotated tag `submission` |
 | Report | [`docs/report/report.pdf`](report/report.pdf), the final report of M8.2, 18 pages |
 | Source ZIP | `ING3_IAA_GB_BD.zip`, built from the tag, with the tracked files of the submitted state in one folder `ING3_IAA_GB_BD/` |
 
@@ -37,6 +37,8 @@ ignores.
 
 The ZIP holds no trip data. [Exercise 1](../exo1_data_retrieval/README.md) downloads the three
 monthly files, and the [source catalog](data-sources.md) gives their checksums. The ZIP holds the
+dictionary and the zone lookup of the [reference snapshot](data-sources.md#reference-snapshot),
+which `upload` publishes, because TLC no longer serves that dictionary. It also holds the
 versioned model `exo5_ml_prediction_service/models/fare-v1.zip`, so inference and the
 interactive page run without a new training.
 
@@ -121,17 +123,23 @@ uv lock --check
 `scalafmt --check` did not run, since no Scala or sbt file changed after the M8.1 rerun on
 `60b0eff`. Extraction on Windows and Linux was not tested.
 
+On 20 December 2026, the final review repeated these suites, with the same versions, on a copy
+of the tree of `chore/submission-readiness` outside the repository. The copy held the 346 files
+that Git tracks on that branch, the reference snapshot included, and gave the counts of the
+table.
+
 ## Delivery Steps
 
-After the merge of the M8.3 pull request, before 06:00 on 21 December 2026:
+After the merge of the final pull request, before 06:00 on 21 December 2026:
 
-1. Tag the merge commit of the M8.3 pull request, #52, rather than the head of `main`, so a
-    later merge does not change the submitted state. `git log` prints the subject
-    `Merge pull request #52` before the tag is created:
+1. Tag the merge commit of the final pull request, from branch `chore/submission-readiness`,
+    rather than the head of `main`, so a later merge does not change the submitted state.
+    `git log` prints the subject `Merge pull request #<number> from
+    mcrayssac/chore/submission-readiness` before the tag is created:
 
     ```bash
     git fetch origin
-    merge=$(gh pr view 52 --json mergeCommit --jq .mergeCommit.oid)
+    merge=$(gh pr view chore/submission-readiness --repo mcrayssac/ING3_IAA_GB_BD --json mergeCommit --jq .mergeCommit.oid)
     git log -1 --format='%H %s' "$merge"
     git tag -a submission -m "Submission of 21 December 2026" "$merge"
     git push origin submission
