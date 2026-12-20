@@ -244,6 +244,14 @@ Sans serveur, `train.py` garde tout en local, dans `mlruns/`.
 - **Exemple vérifié** : de Midtown Center à JFK, un vendredi à 18 h 30,
   17,5 miles, forfait JFK : **85,32 $**. C'est le même prix par l'API et
   par `predict.py`.
+- **Utilisation par le dashboard** : l'onglet « Fare quote » du dashboard
+  (exercice 4) envoie le formulaire à `POST /predict` et affiche le prix
+  renvoyé. Test de bout en bout avec le modèle du registre : conteneur du
+  dashboard construit depuis `main`, API lancée sur la machine hôte ; le
+  conteneur la joint par `host.docker.internal`. Même trajet vers JFK, un
+  dimanche à 10 h 32 : le dashboard affiche **80,12 $**, le prix que l'API
+  donne directement pour cette demande
+  ([capture](../reports/figures/fare-quote.jpg)).
 
 ### 6.3 Qualité
 
@@ -370,6 +378,10 @@ uv run uvicorn taxi_fare.api:app --port 8000   # API, puis http://localhost:8000
 uv run python drift.py                         # rapport Evidently, environ 1 min
 uv run python toll_effect.py                   # démo du péage, moins d'une minute
 ```
+
+Pour que le dashboard Docker joigne l'API, la lancer avec
+`--host 0.0.0.0 --port 8000` : sans `--host`, uvicorn n'écoute que sur la
+machine hôte et le conteneur ne peut pas l'atteindre.
 
 Interface MLflow : http://localhost:5001 (définir
 `MLFLOW_TRACKING_URI=http://localhost:5001` dans le `.env`).
