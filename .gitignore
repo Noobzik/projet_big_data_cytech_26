@@ -1,0 +1,12 @@
+data/
+.metals/
+.bloop/
+.bsp/
+.vscode/
+target/
+
+# Python : environnements et fichiers générés
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]

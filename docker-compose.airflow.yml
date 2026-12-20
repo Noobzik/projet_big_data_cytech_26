@@ -1,0 +1,32 @@
+# Overlay facultatif : docker compose -f docker-compose.yml -f docker-compose.airflow.yml up -d --build
+services:
+  airflow:
+    build:
+      context: ./exo6_orchestration
+    env_file:
+      - .env
+    environment:
+      AIRFLOW_HOME: /opt/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+      AIRFLOW__CORE__DAG_RUN_CONF_OVERRIDES_PARAMS: "true"
+      AIRFLOW__SCHEDULER__CREATE_CRON_DATA_INTERVALS: "false"
+    command: standalone
+    group_add:
+      - "${AIRFLOW_DOCKER_GID:-0}"
+    ports:
+      - "127.0.0.1:${AIRFLOW_HOST_PORT:-8083}:8080"
+    volumes:
+      - airflow-home:/opt/airflow
+      - ./exo6_orchestration/dags:/opt/airflow/dags:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - spark-net
+    depends_on:
+      - spark-master
+      - postgres
+      - rustfs
+volumes:
+  airflow-home:
