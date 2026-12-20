@@ -111,7 +111,7 @@ b9e9f0ecfa6bd9cc847283379173fd764fe1ab76d2fa143329f541cb1f479993  data_dictionar
 1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed  taxi_zone_lookup.csv
 ```
 
-The directory is relative to the repository root and is ignored by Git:
+The directory is relative to the repository root and is versioned in Git:
 
 ```text
 data/reference/tlc/20260919T204934Z/
@@ -124,7 +124,11 @@ s3a://nyc-taxi/nyc_reference/tlc/20260919T204934Z/data_dictionary_trip_records_y
 s3a://nyc-taxi/nyc_reference/tlc/20260919T204934Z/taxi_zone_lookup.csv
 ```
 
-The catalog is versioned in Git. The PDF and CSV are not included in a clone.
+The catalog, the PDF, and the CSV are versioned in Git, so a clone holds the snapshot. On
+20 December 2026, TLC served a newer dictionary, dated November 05, 2026, of 264,000 bytes
+with SHA-256 `b63d8cd2693c25b522f0da9b3544b47dd462ef8d5daf1ab96b95e1518ff37c62`, while the
+zone lookup kept the checksum above. A new download of the dictionary therefore cannot
+represent this snapshot.
 Both RustFS objects were uploaded and verified on 2026-09-22. Retain the staged copies. A fresh download must match the recorded checksum
 before it can represent this snapshot. If the source changes, create a new
 timestamped snapshot and update the catalog explicitly. Do not overwrite an
