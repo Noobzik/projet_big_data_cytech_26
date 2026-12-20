@@ -4,58 +4,157 @@ A CY Tech Big Data coursework project using New York City taxi trip records.
 The project covers data retrieval, ingestion and validation, SQL analytics,
 a dashboard, and a fare prediction service.
 
-## Current Status
+## Status
 
-The repository contains exercise scaffolding, a pinned Scala toolchain with
-local Spark smoke tests, a verified Docker Compose stack for RustFS,
-PostgreSQL, and a Spark cluster, both retrieval modes of exercise 1, the
-shared Spark validation, cleaned Parquet publication, and warehouse load of
-exercise 2, the warehouse scripts and analytical queries of exercise 3, the
-dashboard of exercise 4, and the training and inference scripts of exercise 5.
-Together they run the complete pipeline, from the TLC files to the dashboard and
-the fare estimate. The optional Airflow orchestration of exercise 6 schedules its
-retrieval, warehouse, and validation steps.
-Independent UV projects provide pinned Python development tools and a verified
-Marimo smoke notebook. M1.1 development toolchain checks and M1.3 infrastructure
-checks are complete. M2.1 source identification is complete, and M2.2 stages and
-fully verifies the three monthly trip files locally. M2.3 publishes the trip
-files, dictionary, zone lookup, and provenance to RustFS, with remote checksum
-checks and full Spark reads. M2.4 streams the trip files from TLC straight into
-RustFS and checks them against pinned checksums and schemas, on the host or
-through `spark-submit` on the Spark cluster. M2 is complete. M3.1 defines
-version 1 of the cleaned data contract for the Spark ingestion job. M3.2 applies
-it to the raw files in RustFS, quarantines rejected rows, and publishes a
-validation summary for each month.
-M3.3 publishes the accepted rows as cleaned Parquet, with a receipt for each month.
-It was verified on 8 December 2026, on the host and on the Spark cluster.
-M4.1 defines the business questions and the dimensional model of the warehouse,
-and M4.2 creates its tables, constraints, and reference data in PostgreSQL.
-M4.3 loads the accepted rows into the warehouse in the same Spark job. It was verified
-on 10 December 2026, on the host and on the Spark cluster.
-M4.4 answers the twelve business questions with read-only SQL queries, verified on the
-loaded warehouse on 11 December 2026. M4 is complete.
-M5.1 selects the dashboard indicators. M5.2 connects a Streamlit dashboard to the warehouse
-with certified, read-only reads. It was verified on 15 December 2026. M5.3 shows the indicators
-with charts and filters from one certified read, verified on 15 December 2026. M5 is complete.
-M6.1 defines the target, the inputs, and the evaluation protocol of the fare estimate.
-M6.2 trains and compares the models on May and June, then tests the selected model once on
-July, with an RMSE of 10.0389 USD, above the 10 USD target. It was recorded on
-16 December 2026. M6.3 saves the tested model and estimates the total amount of one request
-with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
-[inference guide](exo5_ml_prediction_service/README.md#inference) gives the commands.
-M6 is complete. M8.1 reproduced the complete workflow on the three months from an export of
-the repository, on the host and on the Spark cluster, and was verified on 19 December 2026. The
-[workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2
-consolidates the results, the dashboard screenshots, and the limits in the
-[final report](docs/report/report.pdf), verified on 20 December 2026. M8.3 prepares the
-[submission package](docs/submission.md). An archive of the M8.3 branch was checked and tested
-on 20 December 2026, and the submitted ZIP is built from the tagged merge commit after the
-merge. M8 is complete.
-M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
-both branches in one scheduled Airflow DAG, verified on 19 December 2026.
-The optional M7.2 estimates one request with the versioned model on an
-[interactive page](exo5_ml_prediction_service/README.md#interactive-page), offline, verified on
-20 December 2026.
+The five exercises of the assignment and the optional exercise 6 are complete. On
+19 December 2026, the complete workflow ran on the May, June, and July 2026 files from an
+export of the repository, on the host and on the Spark cluster, as the
+[workflow acceptance](docs/workflow-acceptance.md) records. The
+[final report](docs/report/report.pdf) presents the choices of each exercise, the dashboard
+screenshots, the measured results, and the limits.
+
+| Exercise | Folder | Delivered | Guide |
+|---|---|---|---|
+| 1. Retrieval | `exo1_data_retrieval/` | Download of the three monthly files to `data/raw/`, upload to `nyc_raw/` in RustFS, and direct retrieval into RustFS | [Retrieval guide](exo1_data_retrieval/README.md) |
+| 2. Ingestion | `exo2_data_ingestion/` | One Spark job that validates each month against the TLC dictionary, writes cleaned Parquet to RustFS in branch 1, and loads PostgreSQL in branch 2 | [Validation guide](exo2_data_ingestion/README.md) |
+| 3. Warehouse | `exo3_sql_olap/` | Snowflake model, `creation.sql`, `insertion.sql`, and twelve analytical queries | [Warehouse guide](exo3_sql_olap/README.md) |
+| 4. Dashboard | `exo4_dashboard/` | Streamlit dashboard of 22 indicators read from the warehouse, and a Marimo exploration notebook | [Dashboard guide](exo4_dashboard/README.md) |
+| 5. Prediction | `exo5_ml_prediction_service/` | Training and inference scripts, the versioned model `models/fare-v1.zip`, and an optional Streamlit page | [Prediction guide](exo5_ml_prediction_service/README.md) |
+| 6. Orchestration, optional | `exo6_orchestration/` | Airflow DAG that runs the direct retrieval, the warehouse scripts, and the Spark job | [Orchestration guide](exo6_orchestration/README.md) |
+
+The fare model reaches a July RMSE of 10.0389 USD, above the 10 USD target of the assignment.
+The final report presents this result as a limitation.
+
+## How to Test
+
+### Prerequisites
+
+| Tool | Version | Setup |
+|---|---|---|
+| Docker with Docker Compose | Any recent release | [Setup](#setup) |
+| JDK | 21, selected through `JAVA_HOME` | [Scala toolchain](docs/scala-toolchain.md) |
+| sbt | 2.0.9, pinned by each Scala module | [Scala toolchain](docs/scala-toolchain.md) |
+| UV | 0.12.17, required by each Python project, which installs CPython 3.14.7 | [Python toolchain](docs/python-toolchain.md) |
+
+With another UV version installed, replace `uv` with `uvx --from uv==0.12.17 uv` in the
+commands below. The first builds download sbt, the Maven and Python dependencies, and CPython,
+and can take several minutes. The complete workflow also downloads about 200 MB of trip files
+from TLC.
+
+### Checks Without Services
+
+These checks need no Docker service and no taxi data. From the repository root:
+
+```bash
+(cd exo1_data_retrieval && sbt --batch 'compile; testFull; shutdown')
+(cd exo2_data_ingestion && sbt --batch 'compile; testFull; shutdown')
+./exo3_sql_olap/tests/runner_test.sh
+for project in exo4_dashboard exo5_ml_prediction_service exo6_orchestration; do
+    (cd "$project" && uv sync --locked && uv run --locked pytest && uv run --locked flake8 .)
+done
+```
+
+| Module | Expected |
+|---|---|
+| exo1, exo2 | 70 and 180 tests pass |
+| exo3 | `runner_test.sh: 12 cases passed` |
+| exo4, exo5, exo6 | 308, 533, and 39 tests pass, with the live tests deselected, and no `flake8` output |
+
+### Complete Workflow
+
+The steps run in this order, from the repository root unless a command enters a module. Each
+step uses the output of the previous one.
+
+1. Start the services. Copy the template, set a password of your choice for `PG_PASSWORD`
+    in `.env`, then start the stack. The services use the fixed container names `rustfs`,
+    `postgres`, `spark-master`, `spark-worker-1`, and `spark-worker-2`, and the ports 9000,
+    9001, 5432, 7077, 8080, 8081, and 8082, so other containers with these names must be
+    removed first:
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    ```bash
+    docker compose up -d
+    ```
+
+2. Exercise 1. Download the three months to `data/raw/`, publish them with the reference
+    snapshot to RustFS, then run the direct retrieval, which reuses the published objects:
+
+    ```bash
+    (cd exo1_data_retrieval && sbt --batch 'retrieve; shutdown')
+    (cd exo1_data_retrieval && sbt --batch 'upload; shutdown')
+    (cd exo1_data_retrieval && sbt --batch 'retrieveDirect; shutdown')
+    ```
+
+    Each month is `downloaded and fully verified`, then the five sources are `uploaded`, then
+    the three months are `reused`. The bucket `nyc-taxi` is visible in the RustFS console at
+    <http://localhost:9001>, with `rustfsadmin` as user and password.
+
+3. Exercise 3. Create the warehouse tables and the reference data, then test the scripts on a
+    disposable database:
+
+    ```bash
+    docker compose exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < exo3_sql_olap/creation.sql
+    docker compose exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < exo3_sql_olap/insertion.sql
+    ./exo3_sql_olap/tests/run_tests.sh
+    ```
+
+    The last line printed is `all exo3 SQL tests passed`.
+
+4. Exercise 2. Run the Spark job with both branches, the cleaned Parquet in RustFS and the
+    warehouse load:
+
+    ```bash
+    export PG_PASSWORD="$(sed -n 's/^PG_PASSWORD=//p' .env)"
+    (cd exo2_data_ingestion && sbt --batch 'validate --publish-cleaned --load-warehouse; shutdown')
+    ```
+
+    The report ends with `Summary: 3/3 months validated`, with `fact_trip rows` 4090836,
+    3837248, and 3530109. The run took 6 to 9 minutes on the acceptance host.
+
+5. Exercise 3. Check the results of the twelve analytical queries on the loaded warehouse:
+
+    ```bash
+    ./exo3_sql_olap/tests/check_results.sh
+    ```
+
+    The last line printed is `all nyc_taxi result checks passed`.
+
+6. Exercise 4. Open the dashboard at <http://localhost:8501>:
+
+    ```bash
+    cd exo4_dashboard
+    set -a; . ../.env; set +a
+    uv run --locked streamlit run dashboard.py --server.headless true
+    ```
+
+    The page shows `All 3 months are certified`, then the 22 indicators in nine tabs. Stop it
+    with Ctrl+C, then return to the repository root.
+
+7. Exercise 5. Estimate one request offline with the versioned model, train and test the model
+    again on the cleaned Parquet, and open the optional page at <http://127.0.0.1:8502>:
+
+    ```bash
+    cd exo5_ml_prediction_service
+    uv run --locked python predict.py --input examples/internal.json
+    uv run --locked python train.py
+    uv run --locked streamlit run app.py --server.port 8502 --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false
+    ```
+
+    `predict.py` prints `{"status": "estimated", "estimate_usd": 98.36, "reason": null}` and
+    needs no service. `train.py` takes about 90 seconds and 4 GB of memory, and prints
+    `July: 3487800 served trips, RMSE 10.0389, MAE 5.3536, R2 0.7633.`
+
+8. Optional exercise 6. Run the Airflow DAG, as the [orchestration](#orchestration) section
+    gives.
+
+9. Stop the services. `docker compose down` keeps the RustFS and PostgreSQL volumes, and
+    `docker compose down -v` also removes them.
+
+The [workflow acceptance](docs/workflow-acceptance.md) gives the expected result of every step,
+the cluster runs, the replays, and the refusals.
 
 ## Project Structure
 
@@ -75,7 +174,7 @@ interfaces, configuration, and design decisions.
 
 The base dataset is the [NYC Taxi and Limousine Commission (TLC) Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
 TLC publishes monthly Parquet files and provides data dictionaries and taxi zone
-lookup tables on that page. The project will use yellow taxi trip records for
+lookup tables on that page. The project uses yellow taxi trip records for
 **May, June, and July 2026**.
 
 See the [source catalog](docs/data-sources.md) for verified monthly URLs and
@@ -188,8 +287,10 @@ have priority over these environment variables:
 
 See the [retrieval guide](exo1_data_retrieval/README.md) for PowerShell commands,
 local Spark configuration, explicit refresh, recovery, and verification.
-Existing downloads without sidecars require explicit refresh. With the project's
-RustFS service running and the cataloged reference files staged locally, publish
+Existing downloads without sidecars require explicit refresh. The repository versions
+the dictionary and the zone lookup of reference snapshot `20260919T204934Z` in
+`data/reference/tlc/20260919T204934Z/`, because TLC now serves a newer dictionary that
+no longer matches the snapshot. With the project's RustFS service running, publish
 verified sources from inside `exo1_data_retrieval`:
 
 ```bash
@@ -292,14 +393,14 @@ See the [detailed roadmap](docs/roadmap.md) for the task Gantt, prerequisites, a
 ## Collaborators
 
 - [Maxime CRAYSSAC](https://github.com/mcrayssac)
-- [PAUL PITIOT](https://github.com/Paul-Pitiot-Cytech-Grp7-Mi)
+- [Paul PITIOT](https://github.com/Paul-Pitiot-Cytech-Grp7-Mi)
 
 ## License
 
 Project-authored code and documentation are licensed under the
 [Apache License 2.0](LICENSE).
 
-Copyright 2026 Maxime CRAYSSAC and PAUL PITIOT.
+Copyright 2026 Maxime CRAYSSAC and Paul PITIOT.
 
 External TLC datasets and supplied course materials retain their respective
 terms and are not covered by this project license.
