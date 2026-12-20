@@ -1,82 +1,81 @@
-# Exercice 4 : dashboard
+# Exercise 4: dashboard
 
-Tableau de bord Streamlit branché sur le Data Warehouse PostgreSQL (tables de l'exo 3, remplies par l'exo 2). Il ne fait que lire la base.
+Streamlit dashboard connected to the PostgreSQL Data Warehouse (tables of exercise 3, filled by exercise 2). It only reads the database.
 
-## Prérequis
+## Requirements
 
-- [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` sous Windows)
-- PostgreSQL lancé (`docker compose up -d` à la racine du repo) et au moins un mois chargé par l'exo 2 (`sbt "run ingest 2024 1"` dans `exo2_data_ingestion/`)
-- Internet pour le fond de carte uniquement (les contours des zones sont dans `assets/`)
+- [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv` on Windows)
+- PostgreSQL running (`docker compose up -d` at the root of the repo) and at least one month loaded by exercise 2 (`sbt "run ingest 2024 1"` in `exo2_data_ingestion/`)
+- Internet for the street background of the map only (the outlines of the zones are in `assets/`)
 
-## Lancement
+## Usage
 
-Depuis `exo4_dashboard/` :
+From `exo4_dashboard/`:
 
 ```
-uv sync                          # crée .venv et installe les dépendances de uv.lock
-uv run streamlit run app.py      # ouvre le dashboard sur http://localhost:8501
-uv run pytest                    # tests unitaires (sans base de données)
+uv sync                          # creates .venv and installs the dependencies of uv.lock
+uv run streamlit run app.py      # opens the dashboard on http://localhost:8501
+uv run pytest                    # unit tests (no database needed)
 uv run flake8 app.py src tests   # PEP 8
 ```
 
-Si la page d'estimation de l'exo 5 tourne déjà sur le port 8501 : `uv run streamlit run app.py --server.port 8502`.
+If the price page of exercise 5 is already running on port 8501: `uv run streamlit run app.py --server.port 8502`.
 
-La connexion par défaut est celle du `docker-compose.yml` (`localhost:5432`, base `nyc_taxi_dw`, `postgres` / `postgres`). Elle peut être changée avec les variables d'environnement `DW_HOST`, `DW_PORT`, `DW_NAME`, `DW_USER` et `DW_PASSWORD`.
+The default connection is the one of `docker-compose.yml` (`localhost:5432`, database `nyc_taxi_dw`, `postgres` / `postgres`). It can be changed with the environment variables `DW_HOST`, `DW_PORT`, `DW_NAME`, `DW_USER` and `DW_PASSWORD`.
 
-## Contenu
+## Content
 
-Une rangée de filtres en haut s'applique à tous les onglets : période, arrondissement de prise en charge, type de paiement, vendeur, et le mois des vues horaires.
+A row of filters at the top applies to every tab: period, pickup borough, payment type, vendor, and the month of the hourly views.
 
-| Onglet | Ce qu'il montre | Table lue |
+| Tab | What it shows | Table read |
 |---|---|---|
-| Overview | indicateurs clés (courses, chiffre d'affaires net, prix moyen, distance, durée, part des annulations), courses par jour, chiffre d'affaires par mois | `agg_trip_daily` |
-| Map | carte des 263 zones colorée par nombre de courses, prix moyen ou distance moyenne ; zones les plus fréquentées ; comparaison des arrondissements | `agg_trip_daily` |
-| City rhythm | courses par jour de la semaine ; heatmap jour x heure ; vitesse moyenne par heure | `agg_trip_daily`, `fact_trip` (1 mois) |
-| Payments & tips | part de chaque type de paiement, lignes d'annulation par type, taux de pourboire par carte (par arrondissement et par heure) | `agg_trip_daily`, `fact_trip` (1 mois) |
-| Airports & routes | prises en charge à JFK, LaGuardia et Newark ; prix moyen par code tarifaire ; trajets origine → destination les plus fréquents | `agg_trip_daily`, `fact_trip` (1 mois) |
-| Data loads | historique des chargements mensuels de l'exo 2 : lignes chargées et rejetées par mois | `etl_load` |
+| Overview | key figures (rides, net revenue, average price, distance, duration, share of cancellations), rides per day, revenue per month | `agg_trip_daily` |
+| Map | map of the 263 zones coloured by number of rides, average price or average distance; busiest zones; comparison of the boroughs | `agg_trip_daily` |
+| City rhythm | rides per day of the week; day x hour heatmap; average speed per hour | `agg_trip_daily`, `fact_trip` (1 month) |
+| Payments & tips | share of each payment type, cancellation rows per type, card tip rate (per borough and per hour) | `agg_trip_daily`, `fact_trip` (1 month) |
+| Airports & routes | pickups at JFK, LaGuardia and Newark; average price per rate code; most frequent origin → destination routes | `agg_trip_daily`, `fact_trip` (1 month) |
+| Data loads | history of the monthly loads of exercise 2: rows loaded and rejected per month | `etl_load` |
 
-Chaque graphique a un tableau dépliable avec les chiffres affichés.
+Each chart has a collapsible table with the figures shown.
 
-## Choix
+## Choices
 
-**Lecture de `agg_trip_daily` d'abord.** Cette table de l'exo 3 a été faite pour le dashboard : 63 fois moins de lignes que `fact_trip` (mesuré par l'exo 3). Sur l'année 2024, les vues agrégées répondent en moins de 0,2 s.
+**Read `agg_trip_daily` first.** This table of exercise 3 was made for the dashboard: 63 times fewer rows than `fact_trip` (measured in exercise 3). Over the year 2024, the aggregated views answer in less than 0.2 s.
 
-**Vues horaires et trajets sur un mois de `fact_trip`.** L'heure de la course et la zone de dépose ne sont pas dans `agg_trip_daily`. Plutôt que de modifier le schéma de l'exo 3, ces vues lisent `fact_trip` pour **un mois choisi** (filtre « Month »), ce que l'index BRIN sur la date rend rapide : environ 2 à 3 s par mois, puis 10 min de cache. Ajouter une table `agg_trip_hourly` à l'exo 3 rendrait ces vues instantanées sur toute l'année ; le groupe a choisi de ne pas toucher au schéma.
+**Hourly views and routes on one month of `fact_trip`.** The time of the ride and the dropoff zone are not in `agg_trip_daily`. Rather than changing the schema of exercise 3, these views read `fact_trip` for **one chosen month** ("Month" filter), which the BRIN index on the date makes fast: about 2 to 3 s per month, then 10 min of cache. Adding an `agg_trip_hourly` table to exercise 3 would make these views instant over the whole year; the group chose not to touch the schema.
 
-**Les moyennes sont des rapports de sommes**, calculés après le filtrage (`metrics.py`). Par exemple, le taux de pourboire est `SUM(tip) / SUM(fare)` et non la moyenne des `tip / fare` de chaque course : sur janvier 2024, cette dernière dépasse 50 % à certaines heures à cause de courses au prix presque nul.
+**Averages are ratios of sums**, computed after filtering (`metrics.py`). For example, the tip rate is `SUM(tip) / SUM(fare)` and not the mean of each ride's `tip / fare`: on January 2024, the latter exceeds 50% at some hours because of rides with a near-zero price.
 
-**Définitions reprises de l'exo 3.**
-- Une course remboursée apparaît deux fois dans les données (la course, puis une ligne de montants négatifs). Le nombre de courses ne compte pas les lignes d'annulation, mais le chiffre d'affaires est **net** (les deux lignes s'annulent).
-- Le pourboire n'est enregistré que pour les paiements par carte (il vaut toujours 0 en espèces) : les vues sur les pourboires ne portent que sur les paiements par carte.
-- Vitesse = distance totale / durée totale des courses de l'heure, sans les annulations ni les courses de moins d'1 minute ou de plus de 3 heures.
+**Definitions taken from exercise 3.**
+- A refunded ride appears twice in the data (the ride, then a row of negative amounts). The number of rides does not count the cancellation rows, but the revenue is **net** (both rows cancel out).
+- The tip is only recorded for card payments (it is always 0 in cash): the tip views only cover card payments.
+- Speed = total distance / total duration of the rides of the hour, without the cancellations nor the rides shorter than 1 minute or longer than 3 hours.
 
-**Couleurs.** Un seul bleu pour une série, une rampe de bleus (du clair au foncé) pour les valeurs de la carte et de la heatmap. Les catégories sont sur un axe, jamais distinguées par la couleur seule. Pas de camemberts : les parts sont en barres triées.
+**Colours.** A single blue for one series, a ramp of blues (light to dark) for the values of the map and the heatmap. Categories are on an axis, never told apart by colour alone. No pie charts: shares are shown as sorted bars.
 
-## Organisation du code
+## Code layout
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `app.py` | la page Streamlit : filtres, onglets, mise en cache des requêtes |
-| `src/nyc_dashboard/config.py` | connexion à la base et chemins |
-| `src/nyc_dashboard/db.py` | exécution d'une requête en lecture (SQLAlchemy + psycopg 3) |
-| `src/nyc_dashboard/queries.py` | les requêtes SQL et le filtre commun (`Filters`, `where_clause`) |
-| `src/nyc_dashboard/metrics.py` | moyennes et taux calculés à partir des sommes, contrôle des colonnes reçues |
-| `src/nyc_dashboard/charts.py` | les graphiques Plotly (style commun, barres, lignes, heatmap, carte) |
-| `assets/taxi_zones.geojson` | contours des zones de taxi, copiés de l'exo 5 (`scripts/build_zones.py`) |
-| `tests/` | 32 tests `pytest` : requêtes (dates, bornes des mois, filtres), indicateurs (annulations, moyennes pondérées, divisions par zéro), graphiques |
+| `app.py` | the Streamlit page: filters, tabs, query caching |
+| `src/nyc_dashboard/config.py` | database connection and paths |
+| `src/nyc_dashboard/db.py` | running a read query (SQLAlchemy + psycopg 3) |
+| `src/nyc_dashboard/queries.py` | the SQL queries and the shared filter (`Filters`, `where_clause`) |
+| `src/nyc_dashboard/metrics.py` | averages and rates computed from the sums, check of the columns received |
+| `src/nyc_dashboard/charts.py` | the Plotly charts (shared style, bars, lines, heatmap, map) |
+| `assets/taxi_zones.geojson` | outlines of the taxi zones, copied from exercise 5 (`scripts/build_zones.py`) |
+| `tests/` | 32 `pytest` tests: queries (dates, month bounds, filters), indicators (cancellations, weighted averages, divisions by zero), charts |
 
-Les docstrings suivent le format NumpyDoc ; pour générer un squelette : `uv run pyment -o numpydoc -w <fichier.py>`.
+Docstrings follow the NumpyDoc format; to generate a skeleton: `uv run pyment -o numpydoc -w <file.py>`.
 
-## Ce que montrent les données (janvier 2024)
+## What the data shows (January 2024)
 
-- 89 % des prises en charge sont à Manhattan, pour des courses courtes (2,3 miles, 22,63 $ en moyenne). Le Queens ne pèse que 9 %, mais avec 12,4 miles et 69,88 $ par course : ce sont les aéroports. JFK est la 3e zone de départ de la ville.
-- La vitesse moyenne tombe à environ 10 mph entre 10 h et 18 h, contre près de 20 mph à 5 h du matin.
-- Le jeudi est le jour le plus chargé, le lundi et le dimanche les plus calmes, avec des courses plus longues.
-- Le taux de pourboire par carte est de 24 % à Manhattan et de 20 % dans le Queens, mais de 6 % à Brooklyn et 1 % dans le Bronx (premiers mois de 2024).
-- Les trajets les plus fréquents sont courts et restent dans l'Upper East Side.
+- 89% of pickups are in Manhattan, for short rides (2.3 miles, $22.63 on average). Queens weighs only 9%, but with 12.4 miles and $69.88 per ride: these are the airports. JFK is the 3rd pickup zone of the city.
+- The average speed falls to about 10 mph between 10 AM and 6 PM, against nearly 20 mph at 5 AM.
+- Thursday is the busiest day, Monday and Sunday the quietest, with longer rides.
+- The card tip rate is 24% in Manhattan and 20% in Queens, but 6% in Brooklyn and 1% in the Bronx (first months of 2024).
+- The most frequent routes are short and stay in the Upper East Side.
 
-## État
+## Status
 
-- Fait : projet uv, connexion au warehouse, 6 onglets, filtres communs, carte des zones, tests unitaires, flake8
-- À faire : captures d'écran sur les 12 mois de 2024 pour le rapport (`docs/`)
+- Done: uv project, connection to the warehouse, 6 tabs, shared filters, map of the zones, unit tests, flake8, screenshots in the report (`docs/report/figures/`)
