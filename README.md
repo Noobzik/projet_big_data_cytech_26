@@ -48,8 +48,9 @@ the repository, on the host and on the Spark cluster, and was verified on 19 Dec
 [workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2
 consolidates the results, the dashboard screenshots, and the limits in the
 [final report](docs/report/report.pdf), verified on 20 December 2026. M8.3 prepares the
-[submission package](docs/submission.md), with the source ZIP built from the tagged merge commit,
-verified on 20 December 2026. M8 is complete.
+[submission package](docs/submission.md). An archive of the M8.3 branch was checked and tested
+on 20 December 2026, and the submitted ZIP is built from the tagged merge commit after the
+merge. M8 is complete.
 M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
 both branches in one scheduled Airflow DAG, verified on 19 December 2026.
 The optional M7.2 estimates one request with the versioned model on an

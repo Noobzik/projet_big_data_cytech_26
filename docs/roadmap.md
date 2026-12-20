@@ -349,10 +349,10 @@ dashboard views, the evaluation protocol, and the two optional extensions M7.1 a
 
 **M8.3 is complete.** The [submission package](submission.md), verified on **20 December 2026**,
 defines the public repository, the source ZIP, and the deposit of the report on Teams, with an
-email. `git archive` builds the ZIP from the tag `submission` of the merge commit, so it holds the
-350 tracked files and no `.env`, trip data, or build output. Extracted alone, the archive
-passed the ordinary suites of the six modules. The tag, the ZIP, and both deposits follow the
-merge, before 06:00 on 21 December 2026.
+email. An archive of the M8.3 branch held the 350 tracked files and no `.env`, trip data, or
+build output, and, extracted alone, passed the ordinary suites of the six modules. The submitted
+ZIP is built with `git archive` from the tag `submission` of the merge commit. The tag, this
+ZIP, and both deposits follow the merge, before 06:00 on 21 December 2026.
 
 ## Transversal Activities
 
