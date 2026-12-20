@@ -34,7 +34,8 @@ target of the assignment, as finding [F5](#findings) records.
 - HTTPS access to the TLC download host, from the host and from the `spark-master` container.
 - The dictionary PDF and the zone lookup CSV of snapshot `20260919T204934Z` in
     `data/reference/tlc/20260919T204934Z/`, with the SHA-256 of the
-    [source catalog](data-sources.md#reference-snapshot). A clone does not hold them.
+    [source catalog](data-sources.md#reference-snapshot). A clone of the accepted commits did
+    not hold them, and the repository now versions them.
 
 ## Suites Without Services
 

@@ -139,8 +139,9 @@ decoded the objects through S3A.
 All **70 ordinary tests** and all **8 explicit RustFS tests** passed. The
 [source catalog](data-sources.md#verified-direct-retrieval--m24) records receipt
 keys, versions, and limitations. M3.2 also depended on the M3.1 data contract,
-which was accepted on **6 December 2026**. All local staging files remain ignored
-by Git. Other operating systems have not been tested.
+which was accepted on **6 December 2026**. The trip files staged in `data/raw/`
+remain ignored by Git, while the repository versions the reference snapshot of
+`data/reference/`. Other operating systems have not been tested.
 
 ### M3. Data Validation and Cleaning — Exercise 2, Branch 1
 

@@ -332,7 +332,7 @@ The form reads the four fields of a request:
   default range of `st.date_input` around the default date.
 - The pickup and destination zones are the keys 1 to 265 of
   `datasets.ZONE_KEYS`, without names. The names are in the zone lookup on
-  RustFS or in the ignored `data/reference/`, so showing them would add a data
+  RustFS or in `data/reference/`, so showing them would add a data
   source to the page.
 - The passenger count is a text field, because a number field of the browser
   converts the typed text before the page sees it, `3.5` to 3, `2.0` to 2, and

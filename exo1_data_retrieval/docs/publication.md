@@ -15,7 +15,7 @@ Run [local retrieval](../README.md) first. Keep the reference PDF and CSV at
 repository-root `data/reference/tlc/20260919T204934Z/`. Their expected checksums
 are in the [source catalog](../../docs/data-sources.md#reference-snapshot) and
 the committed [reference descriptor](../src/main/resources/tlc-reference-snapshot.json).
-The files themselves are ignored and are not included in a clone.
+The repository versions both files, so a clone holds them.
 
 Start the project's RustFS service. On a fresh setup, create the ignored `.env`
 as described in the [root setup](../../README.md#setup), then run
