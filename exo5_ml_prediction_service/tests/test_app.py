@@ -87,3 +87,12 @@ def test_page_without_a_model(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
     page = AppTest.from_file(str(config.PROJECT_DIR / "app.py"), default_timeout=60).run()
     assert "No trained model" in page.error[0].value
+
+
+def test_page_uses_the_model_given_after_the_arguments(monkeypatch, tmp_path, trips):
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "empty")  # no lightgbm_final there
+    pipeline = get_model("route_linear", min_pair_count=2).fit(trips, trips[config.TARGET])
+    evaluation.save_model(pipeline, {}, tmp_path / "quickstart.joblib")
+    monkeypatch.setattr("sys.argv", ["app.py", "--model", str(tmp_path / "quickstart.joblib")])
+    page = AppTest.from_file(str(config.PROJECT_DIR / "app.py"), default_timeout=60).run()
+    assert not page.error

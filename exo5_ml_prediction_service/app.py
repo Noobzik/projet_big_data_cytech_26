@@ -3,9 +3,13 @@
 Example
 -------
     uv run streamlit run app.py
+    uv run streamlit run app.py -- --model models/quickstart.joblib
 """
 
+import argparse
+import sys
 from datetime import date, datetime, time
+from pathlib import Path
 
 import pandas as pd
 import pydeck as pdk
@@ -15,7 +19,26 @@ from taxi_fare import config, evaluation
 from taxi_fare.validation import validate_request_frame
 from taxi_fare.zones import load_outlines, suggest_rate_code, zone_table
 
-MODEL_FILE = config.MODELS_DIR / "lightgbm_final.joblib"
+
+def model_file(argv=None):
+    """Read the model to use from the arguments given after ``--``.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments of the page; ``sys.argv[1:]`` by default.
+
+    Returns
+    -------
+    pathlib.Path
+        The model file, ``models/lightgbm_final.joblib`` by default.
+    """
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", type=Path, default=config.MODELS_DIR / "lightgbm_final.joblib")
+    return parser.parse_known_args(sys.argv[1:] if argv is None else argv)[0].model
+
+
+MODEL_FILE = model_file()
 
 RATE_LABELS = {
     1: "Standard",

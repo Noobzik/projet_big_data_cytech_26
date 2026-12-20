@@ -1,190 +1,190 @@
-# Exercice 2 : nettoyage des données et ingestion multi-branche
+# Exercise 2: data cleaning and multi-branch ingestion
 
-Lit les fichiers parquet bruts déposés par l'exo 1 dans RustFS (`nyc-raw`), les valide selon le dictionnaire de données de la TLC, puis :
-- **branche 1** : écrit un parquet propre dans RustFS, pour le Machine Learning (exo 5) ;
-- **branche 2** : charge les courses dans le Data Warehouse PostgreSQL (tables de l'exo 3).
+Reads the raw parquet files stored by exercise 1 in RustFS (`nyc-raw`), validates them against the TLC data dictionary, then:
+- **branch 1**: writes a clean parquet to RustFS, for Machine Learning (exercise 5);
+- **branch 2**: loads the rides into the PostgreSQL Data Warehouse (tables of exercise 3).
 
-Comme le demande le sujet, c'est **un seul job Spark par mois, avec des branches** :
-
-```
-parquet brut du mois (nyc-raw)
-   │  nettoyage (Cleaner) : rejet des lignes invalides, correction des codes manquants
-   │  (gardé en mémoire pour les deux branches)
-   ├──► branche 1 : parquet propre (nyc-clean), pour l'exo 5
-   └──► branche 2 : ajout des clés de l'entrepôt en mémoire → PostgreSQL (fact_trip, agg_trip_daily, etl_load)
-```
-
-## Prérequis
-
-- Java 17 ou 21, sbt, Docker
-- RustFS lancé et rempli par l'exo 1 (`docker compose up -d` à la racine, puis `sbt "run ingest <année> <mois>"` dans `exo1_data_retrieval/`)
-- Bucket **`nyc-clean`** créé dans la console RustFS (http://localhost:9001, `rustfsadmin` / `rustfsadmin`), pour la branche 1
-- PostgreSQL lancé (`docker compose up -d`) avec les tables de l'exo 3 (créées automatiquement au premier démarrage, voir `exo3_sql_olap/README.md`), pour la branche 2
-- Pour lire un fichier local plutôt que RustFS : un fichier téléchargé dans `data/raw/` par l'exo 1 (`sbt "run download 2024 3"`)
-
-## Lancement
-
-Depuis `exo2_data_ingestion/` :
+As the subject asks, it is **a single Spark job per month, with branches**:
 
 ```
-sbt "run ingest 2024 3"                             # job mensuel : nettoyage + branches 1 et 2 (lit nyc-raw)
-sbt "run ingest 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"    # idem en lisant un fichier local
-sbt "run profile 2024 3"                            # profil qualité du mois 2024-03 dans RustFS
-sbt "run profile 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"   # idem sur un fichier local
-sbt "run explore"                                   # schéma, nombre de lignes et extrait de nyc-raw/yellow/
-sbt "run explore <chemin>"                          # idem sur un autre chemin (dossier ou fichier parquet)
-sbt test                                            # tests unitaires (nettoyage et branche 2)
+raw parquet of the month (nyc-raw)
+   │  cleaning (Cleaner): rejects invalid rows, fixes missing codes
+   │  (kept in memory for both branches)
+   ├──► branch 1: clean parquet (nyc-clean), for exercise 5
+   └──► branch 2: warehouse keys added in memory → PostgreSQL (fact_trip, agg_trip_daily, etl_load)
 ```
 
-Sous Windows, lancer `sbt` depuis PowerShell ou cmd (Git Bash transmet mal les guillemets à `sbt.bat`). L'avertissement Spark sur `winutils.exe` / `HADOOP_HOME` est sans effet.
+## Requirements
 
-`ingest` peut être relancé pour le même mois : il remplace le dossier du mois dans `nyc-clean` et les courses du mois dans PostgreSQL, sans doublons. Il vérifie d'abord que PostgreSQL répond et que son calendrier (`dim_date`, 2020-2030) couvre le mois, pour échouer tout de suite avec un message clair plutôt qu'après plusieurs minutes.
+- Java 17 or 21, sbt, Docker
+- RustFS running and filled by exercise 1 (`docker compose up -d` at the root, then `sbt "run ingest <year> <month>"` in `exo1_data_retrieval/`)
+- Bucket **`nyc-clean`** created in the RustFS console (http://localhost:9001, `rustfsadmin` / `rustfsadmin`), for branch 1
+- PostgreSQL running (`docker compose up -d`) with the tables of exercise 3 (created automatically at the first start, see `exo3_sql_olap/README.md`), for branch 2
+- To read a local file instead of RustFS: a file downloaded into `data/raw/` by exercise 1 (`sbt "run download 2024 3"`)
 
-## Organisation du code
+## Usage
 
-`src/main/scala/fr/cytech/ingestion/` :
+From `exo2_data_ingestion/`:
 
-| Fichier | Rôle |
+```
+sbt "run ingest 2024 3"                             # monthly job: cleaning + branches 1 and 2 (reads nyc-raw)
+sbt "run ingest 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"    # same, reading a local file
+sbt "run profile 2024 3"                            # quality profile of the month 2024-03 in RustFS
+sbt "run profile 2024 3 ../data/raw/yellow_tripdata_2024-03.parquet"   # same on a local file
+sbt "run explore"                                   # schema, number of rows and sample of nyc-raw/yellow/
+sbt "run explore <path>"                            # same on another path (folder or parquet file)
+sbt test                                            # unit tests (cleaning and branch 2)
+```
+
+On Windows, run `sbt` from PowerShell or cmd (Git Bash passes quotes badly to `sbt.bat`). The Spark warning about `winutils.exe` / `HADOOP_HOME` has no effect.
+
+`ingest` can be run again for the same month: it replaces the folder of the month in `nyc-clean` and the rides of the month in PostgreSQL, without duplicates. It first checks that PostgreSQL answers and that its calendar (`dim_date`, 2020-2030) covers the month, so that it fails at once with a clear message rather than after several minutes.
+
+## Code layout
+
+`src/main/scala/fr/cytech/ingestion/`:
+
+| File | Role |
 |---|---|
-| `Main.scala` | point d'entrée, lecture des arguments |
-| `SparkConfig.scala` | session Spark locale configurée pour RustFS (S3) et en UTC, noms des buckets et chemins d'un mois |
-| `WarehouseConfig.scala` | connexion à PostgreSQL (`localhost:5432`, base `nyc_taxi_dw`, `postgres` / `postgres`) |
-| `TlcDictionary.scala` | codes autorisés par le dictionnaire de la TLC (vendeurs, tarifs, paiements, zones). **Doit rester identique aux données de référence de `exo3_sql_olap/insertion.sql`**, sinon l'insertion échoue sur les clés étrangères |
-| `Cleaner.scala` | règles de nettoyage, communes aux deux branches (voir « Règles de nettoyage ») |
-| `Ingestion.scala` | job mensuel : lecture, nettoyage, écriture des deux branches, résumé des lignes rejetées |
-| `Warehouse.scala` | branche 2 : clés de l'entrepôt et chargement dans PostgreSQL |
-| `Profiler.scala` | profil qualité d'un mois (lecture seule) |
+| `Main.scala` | entry point, reading the arguments |
+| `SparkConfig.scala` | local Spark session configured for RustFS (S3) and in UTC, bucket names and paths of a month |
+| `WarehouseConfig.scala` | connection to PostgreSQL (`localhost:5432`, database `nyc_taxi_dw`, `postgres` / `postgres`) |
+| `TlcDictionary.scala` | codes allowed by the TLC dictionary (vendors, rates, payments, zones). **Must stay identical to the reference data of `exo3_sql_olap/insertion.sql`**, otherwise the insertion fails on the foreign keys |
+| `Cleaner.scala` | cleaning rules, shared by both branches (see "Cleaning rules") |
+| `Ingestion.scala` | monthly job: reading, cleaning, writing both branches, summary of the rejected rows |
+| `Warehouse.scala` | branch 2: warehouse keys and loading into PostgreSQL |
+| `Profiler.scala` | quality profile of a month (read only) |
 
-`src/test/scala/fr/cytech/ingestion/` : 25 tests unitaires sur de petites tables construites en mémoire (pas besoin de RustFS ni de PostgreSQL) :
-- `CleanerSpec.scala` (20 tests) : au moins un par règle de nettoyage ;
-- `WarehouseSpec.scala` (5 tests) : colonnes envoyées à `fact_trip`, clé de date, `load_id` ;
-- `TestSpark.scala` : session Spark locale partagée par les tests.
+`src/test/scala/fr/cytech/ingestion/`: 25 unit tests on small tables built in memory (neither RustFS nor PostgreSQL needed):
+- `CleanerSpec.scala` (20 tests): at least one per cleaning rule;
+- `WarehouseSpec.scala` (5 tests): columns sent to `fact_trip`, date key, `load_id`;
+- `TestSpark.scala`: local Spark session shared by the tests.
 
-## Sortie de la branche 1 (`nyc-clean`)
+## Output of branch 1 (`nyc-clean`)
 
-Même rangement que les données brutes : `nyc-clean/yellow/year=2024/month=03/` (fichiers `part-*.parquet`). Spark ajoute les colonnes `year` et `month` en lisant tout le dossier `yellow/`.
+Same layout as the raw data: `nyc-clean/yellow/year=2024/month=03/` (`part-*.parquet` files). Spark adds the `year` and `month` columns when reading the whole `yellow/` folder.
 
-Les colonnes ont les noms de la table `fact_trip` de l'exo 3 et le même type quel que soit le mois :
+The columns have the names of the `fact_trip` table of exercise 3 and the same type whatever the month:
 
-| Colonne | Type | Colonne brute |
+| Column | Type | Raw column |
 |---|---|---|
 | `vendor_id`, `rate_code_id`, `payment_type_id`, `pickup_location_id`, `dropoff_location_id`, `passenger_count` | int | `VendorID`, `RatecodeID`, `payment_type`, `PULocationID`, `DOLocationID`, `passenger_count` |
-| `pickup_datetime`, `dropoff_datetime` | timestamp (sans fuseau horaire) | `tpep_pickup_datetime`, `tpep_dropoff_datetime` |
-| `store_and_fwd_flag` | string | même nom |
-| `trip_distance` et tous les montants (`fare_amount`, ..., `total_amount`, `airport_fee`, `cbd_congestion_fee`) | double | mêmes noms (`Airport_fee` renommé) ; `cbd_congestion_fee` est NULL avant 2025 |
+| `pickup_datetime`, `dropoff_datetime` | timestamp (without time zone) | `tpep_pickup_datetime`, `tpep_dropoff_datetime` |
+| `store_and_fwd_flag` | string | same name |
+| `trip_distance` and all the amounts (`fare_amount`, ..., `total_amount`, `airport_fee`, `cbd_congestion_fee`) | double | same names (`Airport_fee` renamed); `cbd_congestion_fee` is NULL before 2025 |
 
-Pour l'exo 5 : `passenger_count` peut être NULL (inconnu), `rate_code_id` vaut 99 quand il est inconnu, et les annulations (montants négatifs) sont présentes. Voir « Règles de nettoyage » pour filtrer le jeu d'entraînement.
+For exercise 5: `passenger_count` can be NULL (unknown), `rate_code_id` is 99 when it is unknown, and the cancellations (negative amounts) are present. See "Cleaning rules" to filter the training set.
 
-## Le profil qualité (`profile`)
+## The quality profile (`profile`)
 
-Pour un mois donné, sans rien écrire, il affiche :
-- le nombre de valeurs NULL par colonne ;
-- les problèmes de dates : prise en charge hors du mois du fichier, dépose avant la prise en charge, durée nulle ou supérieure à 24 h ;
-- les codes absents du dictionnaire de la TLC (vendeur, tarif, paiement, zones hors 1-265, indicateur Y/N) ;
-- les valeurs suspectes : 0 passager, plus de 6 passagers, distance nulle ou > 100 miles, montants négatifs, prix > 500 $ ;
-- la cohérence de `total_amount` avec la somme de ses composantes ;
-- pour les montants négatifs : combien sont l'annulation d'une autre ligne (même course, montant opposé) ;
-- des tableaux par vendeur et par type de paiement, la répartition des codes, et les quantiles (min, 1 %, médiane, 99 %, max) des distances, durées et montants.
+For a given month, without writing anything, it prints:
+- the number of NULL values per column;
+- the date problems: pickup outside the month of the file, dropoff before pickup, duration of zero or above 24 h;
+- the codes missing from the TLC dictionary (vendor, rate, payment, zones outside 1-265, Y/N flag);
+- the suspicious values: 0 passengers, more than 6 passengers, distance of zero or > 100 miles, negative amounts, price > $500;
+- whether `total_amount` matches the sum of its parts;
+- for the negative amounts: how many cancel another row (same ride, opposite amount);
+- tables per vendor and per payment type, the distribution of the codes, and the quantiles (min, 1%, median, 99%, max) of the distances, durations and amounts.
 
-Les seuils (100 miles, 500 $, 24 h, 6 passagers) servent seulement à signaler des valeurs ; ce ne sont pas encore des règles de rejet.
+The thresholds (100 miles, $500, 24 h, 6 passengers) only flag values; they are not rejection rules.
 
-## Résultats sur mars 2024 (3 582 628 courses)
+## Results on March 2024 (3,582,628 rides)
 
-**Les codes sont propres.** Aucun vendeur, tarif, paiement ou zone hors du dictionnaire. Seuls les vendeurs 1, 2 et 6 apparaissent.
+**The codes are clean.** No vendor, rate, payment or zone outside the dictionary. Only vendors 1, 2 and 6 appear.
 
-**Les courses « Flex Fare » (paiement 0) expliquent toutes les valeurs NULL.** 426 190 courses (11,9 %) ont `payment_type = 0` ; ce sont exactement celles qui n'ont ni `passenger_count`, ni `RatecodeID`, ni `store_and_fwd_flag`, ni `congestion_surcharge`, ni `Airport_fee`. Ce n'est pas une donnée manquante au hasard, mais un autre type de course (prix fixé à la réservation). Les 460 courses du vendeur 6 sont toutes de ce type.
+**"Flex Fare" rides (payment 0) explain all the NULL values.** 426,190 rides (11.9%) have `payment_type = 0`; they are exactly those with no `passenger_count`, `RatecodeID`, `store_and_fwd_flag`, `congestion_surcharge` or `Airport_fee`. This is not data missing at random, but another kind of ride (price set at booking). The 460 rides of vendor 6 are all of this kind.
 
-**Les montants négatifs sont des annulations, pas des erreurs de saisie.** 1,6 % des courses ont un montant négatif. Ils sont concentrés sur les paiements « no charge » (30 % de ces courses) et « dispute » (46 %), quasi absents en espèces (2 %) et absents en carte bancaire.
+**Negative amounts are cancellations, not typing errors.** 1.6% of the rides have a negative amount. They are concentrated on the "no charge" (30% of these rides) and "dispute" (46%) payments, almost absent in cash (2%) and absent with cards.
 
-**Une annulation est une deuxième ligne, pas une deuxième course.** Sur les 44 311 lignes dont `total_amount` est négatif, 38 899 (88 %) ont une « jumelle » positive : même vendeur, mêmes heures, mêmes zones, et dans 38 391 cas exactement le montant opposé. La course est donc enregistrée une fois, puis annulée par une ligne de signe contraire. Garder les deux lignes donne le bon chiffre d'affaires net (elles s'annulent), mais compter chaque ligne comme une course compterait ces courses deux fois. 5 412 lignes négatives n'ont pas de jumelle dans le mois.
+**A cancellation is a second row, not a second ride.** Of the 44,311 rows with a negative `total_amount`, 38,899 (88%) have a positive "twin": same vendor, same times, same zones, and in 38,391 cases exactly the opposite amount. The ride is therefore recorded once, then cancelled by a row of opposite sign. Keeping both rows gives the right net revenue (they cancel out), but counting each row as a ride would count these rides twice. 5,412 negative rows have no twin in the month.
 
-**`passenger_count = 0` vient presque uniquement du vendeur 1** (4,6 % de ses courses, contre 0,01 % pour le vendeur 2) : le chauffeur ne remplit pas le champ. 0 veut donc dire « inconnu », pas « aucun passager ».
+**`passenger_count = 0` comes almost only from vendor 1** (4.6% of its rides, against 0.01% for vendor 2): the driver does not fill the field. 0 therefore means "unknown", not "no passenger".
 
-**`total_amount` n'est pas toujours la somme de ses composantes** (30,6 % des courses). Pour le vendeur 1, c'est le cas de 91,7 % des courses, dont 75,5 % parce que le supplément congestion (2,50 $) est **déjà compris dans `extra`** et compté une deuxième fois dans `congestion_surcharge`. Le reste des écarts (vendeur 1 et 11 % des courses du vendeur 2) n'est pas encore expliqué. Conséquences : `total_amount` est la valeur de référence (elle vient du taximètre), il ne faut pas additionner `extra` et `congestion_surcharge` dans le dashboard, et les composantes ne doivent pas servir de variables pour prédire le prix (exo 5).
+**`total_amount` is not always the sum of its parts** (30.6% of the rides). For vendor 1, this is the case for 91.7% of the rides, 75.5% of them because the congestion surcharge ($2.50) is **already included in `extra`** and counted a second time in `congestion_surcharge`. The rest of the gaps (vendor 1 and 11% of the rides of vendor 2) is not explained yet. Consequences: `total_amount` is the reference value (it comes from the meter), `extra` and `congestion_surcharge` must not be added up in the dashboard, and the parts must not be used as variables to predict the price (exercise 5).
 
-**Peu de problèmes de dates.** 23 courses hors du mois (19 le 29/02, 2 le 01/04, 2 le 31/12/2002), 117 déposes avant la prise en charge, 1 011 durées nulles, 20 durées de plus de 24 h.
+**Few date problems.** 23 rides outside the month (19 on 29/02, 2 on 01/04, 2 on 31/12/2002), 117 dropoffs before pickup, 1,011 durations of zero, 20 durations above 24 h.
 
-**Piège du fuseau horaire.** Les heures des courses n'ont pas de fuseau horaire (heure locale de New York). Une première version du profil, qui calculait les durées avec `timestampdiff` dans le fuseau de l'ordinateur (Europe/Paris), trouvait 637 déposes avant la prise en charge au lieu de 117 : la nuit du 31 mars 2024, la France passe à l'heure d'été et l'heure 02:00-02:59 n'existe pas, Spark décale donc ces heures d'une heure. Le même piège est apparu dans la branche 2 : l'écriture JDBC de Spark convertit les heures avec le fuseau de la JVM (et non celui de Spark SQL), et une course du 31/03 à 02:53 arrivait dans PostgreSQL à 03:53, après sa dépose, ce que la contrainte `chk_trip_chronology` refusait. Le job fixe maintenant **les deux** fuseaux à UTC (pas d'heure d'été) : celui de Spark SQL et celui de la JVM (`SparkConfig`). La règle des 24 h et la clé de date sont en plus calculées sans fuseau ; des tests unitaires vérifient ces cas. Vérification dans PostgreSQL : les 3 127 courses du 31/03 entre 02:00 et 02:59 ont gardé leur heure de New York.
+**Time zone trap.** The times of the rides have no time zone (New York local time). A first version of the profile, which computed the durations with `timestampdiff` in the time zone of the computer (Europe/Paris), found 637 dropoffs before pickup instead of 117: on the night of 31 March 2024, France switches to summer time and the hour 02:00-02:59 does not exist, so Spark shifts these times by one hour. The same trap appeared in branch 2: Spark's JDBC writer converts times with the time zone of the JVM (and not that of Spark SQL), and a ride of 31/03 at 02:53 arrived in PostgreSQL at 03:53, after its dropoff, which the `chk_trip_chronology` constraint refused. The job now sets **both** time zones to UTC (no summer time): that of Spark SQL and that of the JVM (`SparkConfig`). The 24 h rule and the date key are also computed without a time zone; unit tests check these cases. Check in PostgreSQL: the 3,127 rides of 31/03 between 02:00 and 02:59 kept their New York time.
 
-**Distances et montants extrêmes.** 2,4 % de distances nulles, 122 courses de plus de 100 miles (maximum 176 836 miles), 30 prix au-delà de 500 $. La médiane est de 1,75 mile, 12,5 minutes et 20,52 $ au total ; 99 % des courses font moins de 19,9 miles et de 103,36 $.
+**Extreme distances and amounts.** 2.4% of distances of zero, 122 rides above 100 miles (maximum 176,836 miles), 30 prices above $500. The median is 1.75 miles, 12.5 minutes and $20.52 in total; 99% of the rides are shorter than 19.9 miles and cheaper than $103.36.
 
-## Règles de nettoyage (décidées)
+## Cleaning rules (decided)
 
-**Principe : l'exo 2 rejette seulement ce qui est invalide ; l'exo 5 choisit lui-même ses données d'entraînement.**
+**Principle: exercise 2 only rejects what is invalid; exercise 5 chooses its own training data.**
 
-- *Invalide* : la ligne viole le dictionnaire de la TLC, une contrainte de la base, ou la physique (dépose avant la prise en charge, course de 176 836 miles). Elle est fausse pour tout usage : l'exo 2 la retire, de la même façon pour les deux branches.
-- *Atypique mais réelle* : une annulation, une course à distance nulle, un prix négocié à 600 $. Ces lignes décrivent l'activité réelle : l'entrepôt les garde. Savoir si elles aident ou gênent le modèle est une question de ML, traitée dans l'exo 5 (en Python, mesurée par la RMSE).
+- *Invalid*: the row breaks the TLC dictionary, a constraint of the database, or physics (dropoff before pickup, ride of 176,836 miles). It is wrong for any use: exercise 2 removes it, in the same way for both branches.
+- *Unusual but real*: a cancellation, a ride with a distance of zero, a negotiated price of $600. These rows describe the real activity: the warehouse keeps them. Whether they help or hurt the model is an ML question, handled in exercise 5 (in Python, measured by the RMSE).
 
-Le parquet de la branche 1 contient donc des données **valides**, pas des données déjà filtrées pour un modèle précis.
+The parquet of branch 1 therefore holds **valid** data, not data already filtered for one model.
 
-| Cas | Proportion (mars 2024) | Exo 2 (les deux branches) | Exo 5 (pistes) |
+| Case | Share (March 2024) | Exercise 2 (both branches) | Exercise 5 (ideas) |
 |---|---|---|---|
-| Prise en charge hors du mois du fichier | 0,001 % | **rejet** (nécessaire au rechargement idempotent de l'exo 3) | — |
-| Dépose avant la prise en charge | 0,003 % | **rejet** (contrainte `chk_trip_chronology`) | — |
-| Code hors dictionnaire | 0 % | **rejet** (clés étrangères) | — |
-| Durée > 24 h | 0,001 % | **rejet** (taximètre resté allumé) | — |
-| Distance > 500 miles | < 0,001 % | **rejet** (impossible) | — |
-| `RatecodeID` NULL (Flex Fare) | 11,9 % | remplacé par 99 (« inconnu ») | — |
-| `passenger_count = 0` ou > 6 | 1,1 % | remplacé par NULL (« inconnu ») | — |
-| Montants négatifs (annulations) | 1,6 % | **gardés** : le chiffre d'affaires net en tient compte ; l'agrégat de l'exo 3 ne les compte pas comme des courses | à exclure |
-| Distance ou durée nulle | 2,4 % / 0,03 % | gardées | à exclure |
-| Prix > 500 $, distance entre 100 et 500 miles | < 0,01 % | gardés | à tester (par ex. retirer les 0,1 % extrêmes) |
-| Paiements Flex Fare, no charge, dispute (0, 3, 4) | 14,4 % | gardés | entraîner sur carte et espèces (1, 2) seulement, à tester |
+| Pickup outside the month of the file | 0.001% | **rejected** (needed by the idempotent reload of exercise 3) | — |
+| Dropoff before pickup | 0.003% | **rejected** (`chk_trip_chronology` constraint) | — |
+| Code outside the dictionary | 0% | **rejected** (foreign keys) | — |
+| Duration > 24 h | 0.001% | **rejected** (meter left running) | — |
+| Distance > 500 miles | < 0.001% | **rejected** (impossible) | — |
+| `RatecodeID` NULL (Flex Fare) | 11.9% | replaced by 99 ("unknown") | — |
+| `passenger_count = 0` or > 6 | 1.1% | replaced by NULL ("unknown") | — |
+| Negative amounts (cancellations) | 1.6% | **kept**: the net revenue accounts for them; the aggregate of exercise 3 does not count them as rides | to exclude |
+| Distance or duration of zero | 2.4% / 0.03% | kept | to exclude |
+| Price > $500, distance between 100 and 500 miles | < 0.01% | kept | to test (for example removing the 0.1% most extreme) |
+| Flex Fare, no charge, dispute payments (0, 3, 4) | 14.4% | kept | train on card and cash (1, 2) only, to test |
 
-## Résultat du nettoyage sur mars 2024
+## Result of the cleaning on March 2024
 
-`sbt "run ingest 2024 3"` :
+`sbt "run ingest 2024 3"`:
 
-| | Lignes | Part |
+| | Rows | Share |
 |---|---|---|
-| Lues | 3 582 628 | 100 % |
-| **Valides (écrites dans `nyc-clean`)** | **3 582 373** | 99,993 % |
-| Rejetées | 255 | 0,007 % |
-| dont dépose avant la prise en charge | 117 | 0,003 % |
-| dont distance > 500 miles | 95 | 0,003 % |
-| dont prise en charge hors du mois | 23 | 0,001 % |
-| dont durée > 24 h | 20 | 0,001 % |
+| Read | 3,582,628 | 100% |
+| **Valid (written to `nyc-clean`)** | **3,582,373** | 99.993% |
+| Rejected | 255 | 0.007% |
+| of which dropoff before pickup | 117 | 0.003% |
+| of which distance > 500 miles | 95 | 0.003% |
+| of which pickup outside the month | 23 | 0.001% |
+| of which duration > 24 h | 20 | 0.001% |
 
-Presque tout est gardé : c'est voulu (seules les lignes invalides sont rejetées). Les corrections touchent davantage de lignes : environ 426 000 codes tarifaires manquants (courses Flex Fare) remplacés par 99, et environ 40 000 nombres de passagers (0 ou plus de 6) remplacés par NULL.
+Almost everything is kept, on purpose (only invalid rows are rejected). The fixes touch more rows: about 426,000 missing rate codes (Flex Fare rides) replaced by 99, and about 40,000 numbers of passengers (0 or more than 6) replaced by NULL.
 
-## Branche 2 : chargement dans PostgreSQL
+## Branch 2: loading into PostgreSQL
 
-Elle suit la procédure de chargement mensuel de l'exo 3 (voir `exo3_sql_olap/README.md`) :
+It follows the monthly loading procedure of exercise 3 (see `exo3_sql_olap/README.md`):
 
-| Étape | Quoi |
+| Step | What |
 |---|---|
-| 0 | vérifier que PostgreSQL répond et que `dim_date` couvre le mois (au début du job, avant tout calcul) |
-| 1 | ouvrir le chargement : `INSERT INTO etl_load ... RETURNING load_id` (statut `running`) |
-| 2 | `SELECT delete_month(année, mois)` : supprime les courses du mois déjà présentes, quel que soit le chargement qui les a insérées |
-| 3 | en mémoire : ajouter `pickup_date_id` (`AAAAMMJJ`) et `load_id` aux courses nettoyées |
-| 4 | écrire les courses dans `fact_trip` (Spark JDBC, 4 connexions en parallèle, insertions groupées par 10 000) |
-| 5 | `SELECT refresh_agg_month(année, mois)` : recalcule `agg_trip_daily` pour ce mois |
-| 6 | clôturer : statut `success`, lignes lues / chargées / rejetées, heure de fin |
+| 0 | check that PostgreSQL answers and that `dim_date` covers the month (at the start of the job, before any computation) |
+| 1 | open the load: `INSERT INTO etl_load ... RETURNING load_id` (status `running`) |
+| 2 | `SELECT delete_month(year, month)`: deletes the rides of the month already present, whatever load inserted them |
+| 3 | in memory: add `pickup_date_id` (`YYYYMMDD`) and `load_id` to the cleaned rides |
+| 4 | write the rides into `fact_trip` (Spark JDBC, 4 connections in parallel, inserts in batches of 10,000) |
+| 5 | `SELECT refresh_agg_month(year, month)`: recomputes `agg_trip_daily` for this month |
+| 6 | close the load: status `success`, rows read / loaded / rejected, end time |
 
-En cas d'erreur, le chargement est marqué `failed` et l'erreur est relancée. **Relancer le mois suffit à réparer** : l'étape 2 supprime ce qu'un chargement raté a pu laisser. Les étapes 0, 1, 2, 5 et 6 sont de petites requêtes SQL envoyées par une connexion JDBC simple ; seule l'étape 4 passe par Spark. Les courses nettoyées sont gardées en mémoire (`persist`) entre les deux branches, pour ne pas relire et renettoyer le fichier brut.
+On error, the load is marked `failed` and the error is raised again. **Running the month again is enough to repair it**: step 2 deletes what a failed load may have left. Steps 0, 1, 2, 5 and 6 are small SQL queries sent through a plain JDBC connection; only step 4 goes through Spark. The cleaned rides are kept in memory (`persist`) between the two branches, so as not to read and clean the raw file again.
 
-Les heures de `etl_load` (`started_at`, `finished_at`) sont en UTC.
+The times of `etl_load` (`started_at`, `finished_at`) are in UTC.
 
-### Résultat sur mars 2024
+### Result on March 2024
 
-| Vérification | Résultat |
+| Check | Result |
 |---|---|
-| Durée | 4 min 21 s pour tout le job, dont 3 min 08 s pour la branche 2 |
-| `etl_load` | statut `success`, 3 582 628 lues, 3 582 373 chargées, 255 rejetées |
-| `fact_trip` | 3 582 373 lignes (1 Go avec ses index) |
-| `agg_trip_daily` | 56 452 lignes (63 fois moins que `fact_trip`) : 3 538 064 courses et 44 309 lignes d'annulation, mêmes totaux que `fact_trip` (chiffre d'affaires net 97 154 428,29 $) |
-| Rechargement | un deuxième chargement du mois a d'abord supprimé les 3 582 373 courses du précédent : une seule copie du mois |
-| Index BRIN sur la date | 56 Ko (contre 154 Mo pour le B-tree de la clé primaire) |
+| Duration | 4 min 21 s for the whole job, of which 3 min 08 s for branch 2 |
+| `etl_load` | status `success`, 3,582,628 read, 3,582,373 loaded, 255 rejected |
+| `fact_trip` | 3,582,373 rows (1 GB with its indexes) |
+| `agg_trip_daily` | 56,452 rows (63 times fewer than `fact_trip`): 3,538,064 rides and 44,309 cancellation rows, same totals as `fact_trip` (net revenue $97,154,428.29) |
+| Reload | a second load of the month first deleted the 3,582,373 rides of the previous one: a single copy of the month |
+| BRIN index on the date | 56 KB (against 154 MB for the B-tree of the primary key) |
 
-Volume à prévoir : environ 1 Go par mois dans PostgreSQL, donc **20 à 30 Go pour deux ans**. Le disque de Docker doit être sur un lecteur qui a cette place (Docker Desktop → Settings → Resources → Advanced → Disk image location).
+Volume to plan: about 1 GB per month in PostgreSQL, so **20 to 30 GB for two years**. Docker's disk must be on a drive with this much space (Docker Desktop → Settings → Resources → Advanced → Disk image location).
 
-## Problèmes rencontrés sous Windows
+## Problems met on Windows
 
-- **Un autre PostgreSQL installé sur Windows** (service `postgresql-x64-*`) peut occuper le port 5432 : Spark se connecte alors à lui et non au conteneur (erreur d'authentification, en français). Solution : arrêter le service (`Stop-Service postgresql-x64-18` en administrateur, puis `Set-Service ... -StartupType Manual`).
-- **Disque C: plein** : le disque virtuel de Docker est sur C: par défaut et grossit avec PostgreSQL. Le déplacer sur un autre lecteur (voir ci-dessus) : quitter Docker Desktop, `wsl --shutdown`, relancer Docker Desktop, puis changer l'emplacement du disque.
-- Un chargement interrompu brutalement (machine ou Docker arrêtés) peut rester au statut `running` dans `etl_load` : le relancer suffit, l'ancienne ligne reste dans l'historique.
+- **Another PostgreSQL installed on Windows** (service `postgresql-x64-*`) can hold port 5432: Spark then connects to it and not to the container (authentication error, in French). Fix: stop the service (`Stop-Service postgresql-x64-18` as administrator, then `Set-Service ... -StartupType Manual`).
+- **Drive C: full**: Docker's virtual disk is on C: by default and grows with PostgreSQL. Move it to another drive (see above): quit Docker Desktop, `wsl --shutdown`, start Docker Desktop again, then change the location of the disk.
+- A load stopped abruptly (computer or Docker shut down) can stay with the status `running` in `etl_load`: running it again is enough, the old row stays in the history.
 
-## État
+## Status
 
-- Fait : lecture des données brutes depuis RustFS (`explore`), profil qualité d'un mois (`profile`), règles de nettoyage implémentées et testées (`Cleaner`), branche 1 (parquet propre vers `nyc-clean`), branche 2 (chargement PostgreSQL idempotent avec suivi dans `etl_load`), 25 tests unitaires ; tout vérifié sur mars 2024
-- À faire : charger les autres mois (au moins deux ans)
+- Done: reading the raw data from RustFS (`explore`), quality profile of a month (`profile`), cleaning rules implemented and tested (`Cleaner`), branch 1 (clean parquet to `nyc-clean`), branch 2 (idempotent PostgreSQL loading tracked in `etl_load`), 25 unit tests; all checked on March 2024
+- Loaded: the 12 months of 2024 and January 2025, in `nyc-clean` and in PostgreSQL
