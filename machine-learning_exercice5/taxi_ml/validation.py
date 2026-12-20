@@ -78,8 +78,9 @@ def check_feature_values(df):
             df["PULocationID"].between(config.ZONE_MIN, config.ZONE_MAX),
         "DOLocationID hors de 1 à 265":
             df["DOLocationID"].between(config.ZONE_MIN, config.ZONE_MAX),
+        # round(..., 2) : comme l'ex. 2, 0.004 mile deviendrait 0.00
         "trip_distance hors de ]0, 100] miles":
-            (distance > 0) & (distance <= config.MAX_DISTANCE_MILES),
+            (distance.round(2) > 0) & (distance <= config.MAX_DISTANCE_MILES),
         # Vide autorisé : l'ex. 2 remplace 0 passager par « inconnu »
         "passenger_count hors de 1 à 9 (vide autorisé)":
             passengers.isna()

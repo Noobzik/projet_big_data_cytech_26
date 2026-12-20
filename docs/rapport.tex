@@ -41,7 +41,7 @@
 \noindent
 Le sujet nous place dans une entreprise qui veut exploiter les courses de yellow taxi publiées chaque mois par la TLC. On devait monter toute la chaîne : collecter les fichiers, les nettoyer, les charger dans un entrepôt fait pour l'analyse, les montrer dans un tableau de bord, et prédire le prix d'une course. L'orchestration était en option. On l'a faite avec Airflow. On a aussi monté DataHub, le bonus, pour cataloguer les tables et les fichiers.
 
-Tout tourne en local avec Docker. Pour janvier et février 2025, on a collecté 7\,052\,769 courses brutes. Après validation, il en reste 6\,559\,132, soit environ 93~\%, à la fois dans \texttt{nyc\_clean} et dans \texttt{fact\_trip}. Le tableau de bord montre une activité très concentrée sur Manhattan. Le modèle de prix atteint un RMSE de 4,90~\$ sur le jeu de test, sous l'objectif de 10~\$. Ce rapport explique les choix, les chiffres, et ce qui a coincé.
+Tout tourne en local avec Docker. Pour janvier 2025, février 2025 et octobre 2026, on a collecté 11\,418\,863 courses brutes. Après validation, il en reste 10\,703\,841, soit environ 94~\%, à la fois dans \texttt{nyc\_clean} et dans \texttt{fact\_trip}. Le tableau de bord montre une activité très concentrée sur Manhattan. Le modèle de prix atteint un RMSE de 6,21~\$ sur le jeu de test, sous l'objectif de 10~\$. Ce rapport explique les choix, les chiffres, et ce qui a coincé.
 \end{abstract}
 
 \tableofcontents
@@ -49,7 +49,7 @@ Tout tourne en local avec Docker. Pour janvier et février 2025, on a collecté 
 
 \section{Contexte et démarche}
 
-La TLC publie un fichier parquet par mois et par type de taxi. On a travaillé sur les yellow taxi de janvier et février 2025, puis sur octobre 2026 pour tester Airflow. Une ligne décrit une course : horaires, zones de départ et d'arrivée (265 zones), distance, passagers, fournisseur, tarif, paiement, et le détail des montants. Depuis 2025, il y a aussi \texttt{cbd\_congestion\_fee}.
+La TLC publie un fichier parquet par mois et par type de taxi. On a travaillé sur les yellow taxi de janvier et février 2025, puis sur octobre 2026, d'abord pour tester Airflow, ensuite pour le tableau de bord et le modèle. Une ligne décrit une course : horaires, zones de départ et d'arrivée (265 zones), distance, passagers, fournisseur, tarif, paiement, et le détail des montants. Depuis 2025, il y a aussi \texttt{cbd\_congestion\_fee}.
 
 On s'est donné trois règles communes. L'infrastructure tourne dans Docker, pour que chacun ait le même environnement. Chaque étape écrit à un endroit fixe, relu par l'étape suivante. Et relancer un mois ne doit jamais créer de doublons.
 
@@ -99,7 +99,7 @@ Le programme Scala de l'exercice 1 prend un ou plusieurs mois. Il lit le parquet
 
 \begin{lstlisting}
 cd spark_data_integration_exercice1
-sbt "run 2025-01 2025-02"
+sbt "run 2025-01 2025-02 2026-10"
 \end{lstlisting}
 
 Le bucket doit exister avant. On peut le créer sur l'interface RustFS (port 9001), ou avec \texttt{scripts/create\_bucket.py}.
@@ -112,10 +112,10 @@ Mois & Courses brutes & Collecte \\
 \midrule
 Janvier 2025 & 3\,475\,226 & programme Spark \\
 Février 2025 & 3\,577\,543 & programme Spark \\
-Octobre 2026 & 4\,366\,094 & programme Spark, lancé par Airflow \\
+Octobre 2026 & 4\,366\,094 & programme Spark \\
 \bottomrule
 \end{tabular}
-\caption{Fichiers présents dans \texttt{datalake/nyc\_raw}. Octobre 2026 n'a été chargé que pour tester l'orchestration.}
+\caption{Fichiers présents dans \texttt{datalake/nyc\_raw}.}
 \end{table}
 
 \section{Nettoyage et ingestion}
@@ -156,13 +156,14 @@ Mois & Brut & \texttt{nyc\_clean} & \texttt{fact\_trip} \\
 \midrule
 Janvier 2025 & 3\,475\,226 & 3\,252\,648 & 3\,252\,648 \\
 Février 2025 & 3\,577\,543 & 3\,306\,484 & 3\,306\,484 \\
-Total & 7\,052\,769 & 6\,559\,132 & 6\,559\,132 \\
+Octobre 2026 & 4\,366\,094 & 4\,144\,709 & 4\,144\,709 \\
+Total & 11\,418\,863 & 10\,703\,841 & 10\,703\,841 \\
 \bottomrule
 \end{tabular}
-\caption{Les deux branches gardent le même nombre de courses. Le job prend environ 6 minutes pour les deux mois.}
+\caption{Les deux branches gardent le même nombre de courses. Le job prend environ 8 minutes pour les trois mois.}
 \end{table}
 
-Janvier conserve 93,60~\% des courses, février 92,42~\%. Le dashboard, qui lit uniquement l'entrepôt, retrouve bien 6\,559\,132 courses pour les deux mois réunis.
+Janvier conserve 93,60~\% des courses, février 92,42~\%, octobre 2026 94,93~\%. Le dashboard, qui lit uniquement l'entrepôt, retrouve bien 10\,703\,841 courses pour les trois mois réunis.
 
 \section{Data Warehouse en flocon}
 
@@ -212,19 +213,19 @@ Le sujet laissait le choix entre Tableau, Power BI et Streamlit. On a pris Strea
 \centering
 \begin{tabular}{lr}
 \toprule
-Indicateur, janvier et février 2025 & Valeur \\
+Indicateur, janvier 2025, février 2025 et octobre 2026 & Valeur \\
 \midrule
-Courses & 6\,559\,132 \\
-Chiffre d'affaires & 175,2 M\$ \\
-Prix moyen & 26,71 \$ \\
-Distance moyenne & 3,14 mi \\
-Pourboire moyen, paiements par carte & 26,3 \% \\
+Courses & 10\,703\,841 \\
+Chiffre d'affaires & 308,0 M\$ \\
+Prix moyen & 28,78 \$ \\
+Distance moyenne & 3,34 mi \\
+Pourboire moyen, paiements par carte & 25,8 \% \\
 \bottomrule
 \end{tabular}
 \caption{Chiffres clés affichés en haut du tableau de bord.}
 \end{table}
 
-La courbe par jour a un creux début janvier, puis un rythme de semaine assez net. La carte des heures de pointe monte en fin d'après-midi en semaine, et reste active tard le week-end. Le creux, c'est vers 4--6~h. Côté paiement, la carte domine (72,2~\%), puis le Flex Fare (15,9~\%) et les espèces (10,5~\%).
+La courbe par jour montre janvier et février 2025, un trou jusqu'en octobre 2026, puis octobre. On n'a pas chargé les mois du milieu. La carte des heures de pointe monte en fin d'après-midi en semaine, et reste active tard le week-end. Le creux, c'est vers 4--6~h. Côté paiement, la carte domine (68,5~\%), puis le Flex Fare (21,0~\%) et les espèces (9,4~\%).
 
 \begin{figure}[H]
 \centering
@@ -238,20 +239,20 @@ La courbe par jour a un creux début janvier, puis un rythme de semaine assez ne
 \toprule
 Départ & Courses & Part & Prix moyen & Distance \\
 \midrule
-Manhattan & 5\,841\,603 & 89,1 \% & 22,87 \$ & 2,28 mi \\
-Queens & 533\,385 & 8,1 \% & 67,58 \$ & 11,78 mi \\
-Brooklyn & 135\,939 & 2,1 \% & 29,41 \$ & 5,28 mi \\
-Bronx & 31\,924 & 0,5 \% & 32,13 \$ & 7,07 mi \\
-Unknown (zone 264) & 14\,655 & 0,2 \% & 27,79 \$ & 3,30 mi \\
-Hors NYC (zone 265) & 1\,035 & $<$ 0,1 \% & 80,48 \$ & 7,84 mi \\
-Staten Island & 438 & $<$ 0,1 \% & 41,82 \$ & 9,17 mi \\
-EWR & 153 & $<$ 0,1 \% & 86,61 \$ & 4,23 mi \\
+Manhattan & 9\,474\,933 & 88,5 \% & 24,79 \$ & 2,48 mi \\
+Queens & 878\,977 & 8,2 \% & 68,91 \$ & 11,64 mi \\
+Brooklyn & 274\,632 & 2,6 \% & 35,61 \$ & 5,59 mi \\
+Bronx & 53\,857 & 0,5 \% & 35,84 \$ & 7,30 mi \\
+Unknown & 18\,256 & 0,2 \% & 29,95 \$ & 3,62 mi \\
+N/A (hors NYC) & 1\,921 & $<$ 0,1 \% & 89,34 \$ & 7,68 mi \\
+Staten Island & 988 & $<$ 0,1 \% & 48,67 \$ & 9,78 mi \\
+EWR & 277 & $<$ 0,1 \% & 101,38 \$ & 3,13 mi \\
 \bottomrule
 \end{tabular}
 \caption{Activité par arrondissement de départ, lue sur le flocon.}
 \end{table}
 
-Manhattan concentre presque tous les départs, avec des courses courtes. Une course qui part du Queens est environ cinq fois plus longue et trois fois plus chère, parce que JFK et LaGuardia s'y trouvent. JFK est d'ailleurs la seule zone hors Manhattan dans le top 10 des départs. Les lignes Unknown et hors New York sont peu nombreuses, on les a laissées visibles.
+Manhattan concentre presque tous les départs, avec des courses courtes. Une course qui part du Queens est environ cinq fois plus longue et presque trois fois plus chère, parce que JFK et LaGuardia s'y trouvent. JFK est d'ailleurs la seule zone hors Manhattan dans le top 10 des départs. Les lignes Unknown et hors New York sont peu nombreuses, on les a laissées visibles.
 
 \section{Prédiction du prix}
 
@@ -267,9 +268,9 @@ Le modèle est un \texttt{HistGradientBoostingRegressor}. Il capte les effets no
 \toprule
 Cible & Jeu & Courses & RMSE & MAE & R\textsuperscript{2} \\
 \midrule
-\texttt{total\_amount} & apprentissage & 5\,247\,305 & 4,68 \$ & 2,52 \$ & 0,945 \\
-\texttt{total\_amount} & test & 1\,311\,827 & 4,90 \$ & 2,54 \$ & 0,940 \\
-\texttt{fare\_amount} & test & 400\,000 & 3,79 \$ & 1,88 \$ & 0,942 \\
+\texttt{total\_amount} & apprentissage & 8\,563\,072 & 6,11 \$ & 3,42 \$ & 0,914 \\
+\texttt{total\_amount} & test & 2\,140\,769 & 6,21 \$ & 3,43 \$ & 0,911 \\
+\texttt{fare\_amount} & test & 400\,000 & 5,23 \$ & 2,69 \$ & 0,903 \\
 \bottomrule
 \end{tabular}
 \caption{Performance du modèle. L'objectif RMSE $<$ 10~\$ est atteint.}
@@ -277,9 +278,9 @@ Cible & Jeu & Courses & RMSE & MAE & R\textsuperscript{2} \\
 
 L'écart entre apprentissage et test reste faible, donc on ne voit pas de surapprentissage net. Le prix total est plus dur à prédire que le tarif seul, parce qu'il contient le pourboire. Le mode de paiement fait partie des variables d'entrée, avec les autres informations connues au moment de commander.
 
-Sur un exemple concret, une course de JFK vers Midtown le 14 février 2025 à 18~h~30, au forfait aéroport et payée par carte, le modèle prédit 102,91~\$. La moyenne réelle de ce trajet au forfait est de 96,68~\$, sur 4\,187 courses.
+Sur un exemple concret, une course de JFK vers Midtown le 14 février 2025 à 18~h~30, au forfait aéroport et payée par carte, le modèle prédit 101,75~\$. La moyenne réelle de ce trajet au forfait est de 99,15~\$, sur 6\,284 courses.
 
-Avant d'entraîner ou de prédire, un contrôle reprend les mêmes bornes que le nettoyage. Une zone 999 est refusée, le script s'arrête, et on n'affiche pas un prix inventé. L'entraînement et l'inférence sont des scripts, pas un notebook. Le modèle a 48 tests unitaires.
+Avant d'entraîner ou de prédire, un contrôle reprend les mêmes bornes que le nettoyage, y compris l'arrondi de la distance à deux décimales. Une zone 999 est refusée, le script s'arrête, et on n'affiche pas un prix inventé. L'entraînement et l'inférence sont des scripts, pas un notebook. Le modèle a 50 tests unitaires.
 
 \begin{lstlisting}
 cd machine-learning_exercice5
@@ -292,7 +293,7 @@ python predict.py --pickup "2025-02-14 18:30" --pu 132 --do 161 \
 
 Pour l'option, on a pris Airflow plutôt qu'Argo. Argo demande Kubernetes, qu'on n'a pas. Airflow tourne en Docker Compose, comme le reste, et se programme en Python.
 
-Le DAG \texttt{nyc\_taxi\_integration} part le 15 du mois, et traite le mois d'il y a deux mois, parce que la TLC publie en retard. On peut aussi lui passer les mois à la main. Octobre 2026 a servi à tester ce fonctionnement. Il crée le bucket et les tables s'il le faut. Comme \texttt{creation.sql} commence par des \texttt{DROP TABLE}, il ne le lance que si \texttt{fact\_trip} n'existe pas. Il attend ensuite que le fichier soit en ligne (toutes les 6~h, 10 jours au plus), lance la collecte, puis le job de l'exercice 2, puis un contrôle. Un seul run tourne à la fois.
+Le DAG \texttt{nyc\_taxi\_integration} part le 15 du mois, et traite le mois d'il y a deux mois, parce que la TLC publie en retard. On peut aussi lui passer les mois à la main. Octobre 2026 a d'abord servi à tester ce fonctionnement. Il crée le bucket et les tables s'il le faut. Comme \texttt{creation.sql} commence par des \texttt{DROP TABLE}, il ne le lance que si \texttt{fact\_trip} n'existe pas. Il attend ensuite que le fichier soit en ligne (toutes les 6~h, 10 jours au plus), lance la collecte, puis le job de l'exercice 2, puis un contrôle. Un seul run tourne à la fois.
 
 Le contrôle compte les lignes dans \texttt{nyc\_raw}, \texttt{nyc\_clean} et \texttt{fact\_trip}. Il échoue si une étape est vide, s'il reste moins de 85~\% des courses, ou si la table de faits n'a pas le même nombre de lignes que le parquet propre. Chaque contrôle est enregistré dans \texttt{monitoring.pipeline\_run}.
 
@@ -332,7 +333,7 @@ Le bonus demandait un catalogue. On a pris DataHub : il ne recopie pas les cours
 
 DataHub tourne aussi dans Docker. Il lui faut Kafka, OpenSearch et MySQL, donc environ 8~Go de RAM. On le lance à part, pas en même temps qu'Airflow et Spark. Le service de métadonnées écoute sur le port 18080, pour laisser 8080 à Airflow. L'interface est sur le port 9002.
 
-Les recettes sont dans \texttt{datahub/postgres.yml} et \texttt{datahub/rustfs.yml}. RustFS parle S3, donc le connecteur S3 suffit, à condition de pointer vers \texttt{http://localhost:9000}. La lignée entre le lac et l'entrepôt n'apparaît pas toute seule : DataHub ne voit pas le job Spark.
+Les recettes sont dans \texttt{datahub/postgres.yml} et \texttt{datahub/rustfs.yml}. RustFS parle S3, donc le connecteur S3 suffit, à condition de pointer vers \texttt{http://localhost:9000}. DataHub ne voit pas le job Spark, donc \texttt{datahub/lineage.py} déclare les liens \texttt{nyc\_raw} $\rightarrow$ \texttt{nyc\_clean} $\rightarrow$ \texttt{fact\_trip}.
 
 \begin{figure}[H]
 \centering
@@ -344,7 +345,7 @@ Les recettes sont dans \texttt{datahub/postgres.yml} et \texttt{datahub/rustfs.y
 \centering
 \includegraphics[width=\textwidth]{../reports/figures/datahub_2.png}
 \end{minipage}
-\caption{À gauche, les colonnes de \texttt{fact\_trip}. À droite, les quatre parquet mensuels dans \texttt{nyc\_raw} et \texttt{nyc\_clean}.}
+\caption{À gauche, la lignée de \texttt{fact\_trip} depuis les trois parquet de \texttt{nyc\_clean}. À droite, les six fichiers mensuels dans \texttt{nyc\_raw} et \texttt{nyc\_clean}.}
 \end{figure}
 
 \section{Nos principaux choix}
@@ -372,27 +373,27 @@ Airflow plutôt qu'Argo & pas de Kubernetes sur nos machines \\
 
 \section{Reproductibilité}
 
-Tout se relance depuis le dépôt. Après \texttt{docker compose up -d} et la création du bucket, quatre commandes reconstruisent les données : la collecte, le script d'initialisation du DWH, puis le job de l'exercice 2. Le tout prend une quinzaine de minutes, dont environ 6 pour Spark.
+Tout se relance depuis le dépôt. Après \texttt{docker compose up -d} et la création du bucket, la collecte, l'initialisation du DWH et le job de l'exercice 2 reconstruisent les données, en une quinzaine de minutes dont environ 8 pour Spark.
 
 \begin{lstlisting}
 docker compose up -d
 python3 scripts/create_bucket.py
-cd spark_data_integration_exercice1 && sbt "run 2025-01 2025-02" && cd ..
+cd spark_data_integration_exercice1 && sbt "run 2025-01 2025-02 2026-10" && cd ..
 ./scripts/init_dwh.sh
 cd spark_data_integration_exercice2
-sbt "runMain fr.cytech.integration.Main 2025-01 2025-02"
+sbt "runMain fr.cytech.integration.Main 2025-01 2025-02 2026-10"
 \end{lstlisting}
 
-Le dashboard se lance avec \texttt{streamlit run}, le modèle avec \texttt{train.py}, et Airflow avec son propre Compose dans \texttt{orchestration\_exercice6}, après avoir copié \texttt{.env.example} en \texttt{.env}. DataHub se lance ensuite avec \texttt{DATAHUB\_MAPPED\_GMS\_PORT=18080 datahub docker quickstart}, puis les deux recettes d'ingestion. Les tests n'ont besoin ni de RustFS ni de PostgreSQL, sauf ceux d'Airflow qui tournent dans le conteneur : 4 tests pour la collecte, 16 pour le nettoyage, 48 pour le modèle, 35 pour le DAG.
+Le dashboard se lance avec \texttt{streamlit run}, le modèle avec \texttt{train.py}, et Airflow avec son propre Compose dans \texttt{orchestration\_exercice6}, après avoir copié \texttt{.env.example} en \texttt{.env}. DataHub se lance ensuite avec \texttt{DATAHUB\_MAPPED\_GMS\_PORT=18080 datahub docker quickstart}, puis les deux recettes d'ingestion et \texttt{datahub/lineage.py}. Les tests n'ont besoin ni de RustFS ni de PostgreSQL, sauf ceux d'Airflow qui tournent dans le conteneur : 4 tests pour la collecte, 16 pour le nettoyage, 50 pour le modèle, 35 pour le DAG.
 
 \section{Limites}
 
-Le tableau de bord et le modèle portent sur janvier et février 2025. Octobre 2026 n'a été chargé que pour tester l'orchestration. Ça suffit pour monter la chaîne et vérifier les volumes, pas pour parler de saisonnalité.
+Le tableau de bord et le modèle portent sur janvier 2025, février 2025 et octobre 2026. Les mois du milieu n'ont pas été chargés. Ça suffit pour monter la chaîne, pas pour parler de saisonnalité.
 
 Les seuils de nettoyage restent des choix. En les bougeant un peu, on déplacerait quelques milliers de courses, sans changer l'allure générale du dashboard.
 
-Le modèle est testé sur un tirage aléatoire des mêmes mois. Ça ne dit pas s'il tiendra sur un mois plus tard, avec d'autres tarifs. Le tester sur octobre 2026, déjà chargé par Airflow, serait la suite logique.
+Le modèle principal est testé sur un tirage aléatoire des trois mois. Entraîné seulement sur 2025 puis testé sur octobre 2026, le RMSE passe à 9,07~\$, encore sous l'objectif de 10~\$. Les tarifs ont bougé, l'erreur aussi.
 
-Tout tourne sur une machine, avec des mots de passe simples. C'est acceptable pour le projet, pas pour un vrai déploiement. Le calendrier s'arrête fin 2027 : un mois de 2028 échouera tant qu'il n'est pas prolongé. DataHub catalogue les schémas, mais pas le trajet exact des courses entre Spark, le lac et l'entrepôt.
+Tout tourne sur une machine, avec des mots de passe simples. C'est acceptable pour le projet, pas pour un vrai déploiement. Le calendrier s'arrête fin 2027. La lignée DataHub est déclarée à la main, parce que le catalogue ne voit pas le job Spark.
 
 \end{document}

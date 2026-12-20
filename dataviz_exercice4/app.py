@@ -70,7 +70,14 @@ c[4].metric("Pourboire moyen (CB)", f"{kpi['pourboire']:.1f} %")
 # 3- Évolution par jour et heures de pointe
 gauche, droite = st.columns(2)
 jour = query(f"SELECT d.full_date AS jour, COUNT(*) AS courses {FROM} {WHERE} GROUP BY 1 ORDER BY 1", *filtres)
-gauche.plotly_chart(px.line(jour, x="jour", y="courses", title="Courses par jour"), width="stretch")
+jour["jour"] = pd.to_datetime(jour["jour"])
+# Les mois chargés ne se suivent pas toujours : on laisse un trou plutôt
+# qu'une droite entre février 2025 et octobre 2026.
+calendrier = pd.date_range(jour["jour"].min(), jour["jour"].max(), freq="D")
+jour = jour.set_index("jour").reindex(calendrier).rename_axis("jour").reset_index()
+fig_jour = px.line(jour, x="jour", y="courses", title="Courses par jour")
+fig_jour.update_traces(connectgaps=False)
+gauche.plotly_chart(fig_jour, width="stretch")
 
 hm = query(f"SELECT d.day_of_week AS dow, f.pickup_hour AS heure, COUNT(*) AS courses {FROM} {WHERE} GROUP BY 1, 2",
            *filtres)

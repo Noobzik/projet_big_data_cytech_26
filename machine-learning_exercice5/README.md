@@ -4,14 +4,14 @@ Modèle de machine learning traditionnel qui prédit le prix payé d'une course 
 
 ## Résultats
 
-Modèle final entraîné sur toutes les courses de janvier et février 2025 (80 % entraînement, 20 % test, tirage aléatoire, graine 42) :
+Modèle final entraîné sur toutes les courses de janvier 2025, février 2025 et octobre 2026 (80 % entraînement, 20 % test, tirage aléatoire, graine 42) :
 
 | Cible | Courses (entraînement / test) | RMSE test | MAE test | R² test |
 | --- | --- | --- | --- | --- |
-| `total_amount` (prix payé, défaut) | 5 247 305 / 1 311 827 | **4,90 $** | 2,54 $ | 0,940 |
-| `fare_amount` (tarif seul, comparaison, 2 M de courses) | 1 600 000 / 400 000 | 3,79 $ | 1,88 $ | 0,942 |
+| `total_amount` (prix payé, défaut) | 8 563 072 / 2 140 769 | **6,21 $** | 3,43 $ | 0,911 |
+| `fare_amount` (tarif seul, comparaison, 2 M de courses) | 1 600 000 / 400 000 | 5,23 $ | 2,69 $ | 0,903 |
 
-L'objectif du sujet (RMSE < 10) est atteint pour les deux cibles. L'écart entre entraînement et test est faible (4,68 contre 4,90 $) : pas de surapprentissage.
+L'objectif du sujet (RMSE < 10) est atteint pour les deux cibles. L'écart entre entraînement et test est faible (6,11 contre 6,21 $) : pas de surapprentissage. Entraîné seulement sur 2025 puis testé sur octobre 2026, le RMSE monte à 9,07 $, encore sous 10 $.
 
 `total_amount` est plus difficile à prédire que `fare_amount`, car il contient le pourboire, choisi par le client et enregistré seulement pour les paiements par carte.
 
@@ -44,7 +44,7 @@ Les zones ont 265 valeurs, plus que les 255 catégories gérées nativement. Ell
 - colonnes présentes ;
 - fournisseur, tarif et mode de paiement connus ;
 - zones de 1 à 265 ;
-- distance dans ]0, 100] miles ;
+- distance dans ]0, 100] miles après arrondi à 2 décimales, comme le nettoyage Spark ;
 - passagers de 1 à 9 ou vide ;
 - date lisible ;
 - cible dans ]0, 1 000] $.
@@ -67,8 +67,8 @@ python train.py --sample 0 --target total_amount
 # Prédiction d'une course : JFK -> Midtown, forfait aéroport, carte
 python predict.py --pickup "2025-02-14 18:30" --pu 132 --do 161 \
     --distance 17.5 --passengers 1 --ratecode 2 --payment 1
-# -> Prix estimé (total_amount) : 102.91 $
-#    (moyenne réelle de ce trajet au forfait : 96,68 $ sur 4 187 courses)
+# -> Prix estimé (total_amount) : 101.75 $
+#    (moyenne réelle de ce trajet au forfait : 99,15 $ sur 6 284 courses)
 
 # Prédiction d'un fichier de courses
 python predict.py --input courses.csv --output predictions.csv
@@ -81,7 +81,7 @@ Variables d'environnement optionnelles : `RUSTFS_ENDPOINT`, `RUSTFS_ACCESS_KEY`,
 ## Qualité du code
 
 ```bash
-python -m pytest     # 48 tests : contrôle des entrées, variables, modèle
+python -m pytest     # 50 tests : contrôle des entrées, variables, modèle
 flake8               # norme PEP 8 (configuration dans setup.cfg)
 ```
 

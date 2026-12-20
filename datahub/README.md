@@ -27,9 +27,12 @@ Le bucket, le flocon et les jobs Spark doivent déjà avoir tourné.
 ```bash
 datahub ingest -c datahub/postgres.yml
 datahub ingest -c datahub/rustfs.yml
+python3 datahub/lineage.py
+# si le module datahub n'est pas dans le Python système :
+# /opt/homebrew/opt/datahub/libexec/bin/python datahub/lineage.py
 ```
 
-On y retrouve `fact_trip` et les dimensions, plus les parquet de `nyc_raw` et `nyc_clean`. La lignée entre le lac et l'entrepôt n'est pas reconstruite toute seule : DataHub ne voit pas le job Spark.
+On y retrouve `fact_trip` et les dimensions, plus les parquet de `nyc_raw` et `nyc_clean`. DataHub ne voit pas le job Spark, donc `lineage.py` déclare les liens `nyc_raw` → `nyc_clean` → `fact_trip`.
 
 Captures : `reports/figures/datahub_1.png` et `datahub_2.png`.
 

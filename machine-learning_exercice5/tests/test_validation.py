@@ -13,6 +13,7 @@ INVALID_VALUES = [
     ("PULocationID", 0, "PULocationID"),
     ("DOLocationID", 266, "DOLocationID"),
     ("trip_distance", 0.0, "trip_distance"),
+    ("trip_distance", 0.004, "trip_distance"),
     ("trip_distance", 150.0, "trip_distance"),
     ("trip_distance", np.nan, "trip_distance"),
     ("passenger_count", 12, "passenger_count"),

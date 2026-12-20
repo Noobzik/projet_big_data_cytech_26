@@ -7,7 +7,7 @@ Le programme télécharge un ou plusieurs mois de yellow taxi depuis le site TLC
 RustFS doit tourner, et le bucket `datalake` doit exister.
 
 ```bash
-sbt "run 2025-01 2025-02"
+sbt "run 2025-01 2025-02 2026-10"
 ```
 
 Sans argument, le programme prend `2025-01`.

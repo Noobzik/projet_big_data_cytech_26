@@ -125,7 +125,7 @@ python3 scripts/create_bucket.py
 
 ```bash
 cd spark_data_integration_exercice1
-sbt "run 2025-01 2025-02"
+sbt "run 2025-01 2025-02 2026-10"
 cd ..
 ```
 
@@ -139,11 +139,11 @@ cd ..
 
 ### 5. Nettoyage et ingestion (exercice 2)
 
-Environ 6 minutes pour janvier et février 2025.
+Environ 8 minutes pour janvier 2025, février 2025 et octobre 2026.
 
 ```bash
 cd spark_data_integration_exercice2
-sbt "runMain fr.cytech.integration.Main 2025-01 2025-02"
+sbt "runMain fr.cytech.integration.Main 2025-01 2025-02 2026-10"
 cd ..
 ```
 
@@ -211,6 +211,7 @@ brew install datahub-project/tap/datahub
 DATAHUB_MAPPED_GMS_PORT=18080 datahub docker quickstart
 datahub ingest -c datahub/postgres.yml
 datahub ingest -c datahub/rustfs.yml
+python3 datahub/lineage.py
 ```
 
 Interface : http://localhost:9002 (`datahub` / `datahub`). Pour arrêter : `datahub docker quickstart --stop`. Détail : [`datahub/README.md`](datahub/README.md).
@@ -222,7 +223,7 @@ Captures : [`reports/figures/datahub_1.png`](reports/figures/datahub_1.png), [`r
 ```bash
 cd spark_data_integration_exercice1 && sbt test && cd ..    # 4 tests
 cd spark_data_integration_exercice2 && sbt test && cd ..    # 16 tests
-cd machine-learning_exercice5 && python -m pytest && cd ..  # 48 tests
+cd machine-learning_exercice5 && python -m pytest && cd ..  # 50 tests
 ```
 
 Les tests Scala et ceux du modèle n'ont besoin ni de RustFS ni de PostgreSQL.
@@ -237,19 +238,19 @@ docker compose run --rm --no-deps --entrypoint bash airflow-init \
 
 ## Résultats
 
-Janvier et février 2025, après nettoyage, lus dans le dashboard :
+Janvier 2025, février 2025 et octobre 2026, après nettoyage, lus dans le dashboard :
 
 | Mesure | Valeur |
 | --- | --- |
-| Courses | 6 559 132 |
-| Chiffre d'affaires | 175,2 M$ |
-| Prix moyen | 26,71 $ |
-| Distance moyenne | 3,14 mi |
-| Pourboire moyen (carte) | 26,3 % |
+| Courses | 10 703 841 |
+| Chiffre d'affaires | 308,0 M$ |
+| Prix moyen | 28,78 $ |
+| Distance moyenne | 3,34 mi |
+| Pourboire moyen (carte) | 25,8 % |
 
-Manhattan concentre environ 89 % des départs. Une course qui part du Queens est plus longue et plus chère, surtout à cause de JFK et LaGuardia.
+Manhattan concentre environ 88,5 % des départs. Une course qui part du Queens est plus longue et plus chère, surtout à cause de JFK et LaGuardia.
 
-Le modèle de prix atteint un RMSE de test de 4,90 $ (objectif du sujet : moins de 10 $). Voir le README de l'exercice 5.
+Le modèle de prix atteint un RMSE de test de 6,21 $ (objectif du sujet : moins de 10 $). Voir le README de l'exercice 5.
 
 ## Dépannage
 

@@ -27,7 +27,7 @@ Les courses Flex Fare (`payment_type = 0`) ont souvent des champs vides. On les 
 Le schéma de l'exercice 3 doit déjà être créé.
 
 ```bash
-sbt "runMain fr.cytech.integration.Main 2025-01 2025-02"
+sbt "runMain fr.cytech.integration.Main 2025-01 2025-02 2026-10"
 ```
 
 Spark tourne en UTC, pour éviter un décalage possible des dates TLC (heure de New York, sans fuseau) sur une machine à l'heure de Paris. En cas de relance, la branche 2 supprime d'abord les courses du mois.

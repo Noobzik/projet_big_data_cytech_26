@@ -2,7 +2,7 @@
 
 Exemple ::
 
-    python train.py --months 2025-01 2025-02 --sample 2000000
+    python train.py --months 2025-01 2025-02 2026-10 --sample 2000000
 """
 
 import argparse

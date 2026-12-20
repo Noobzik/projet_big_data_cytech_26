@@ -9,7 +9,7 @@ RUSTFS_SECRET_KEY = os.getenv("RUSTFS_SECRET_KEY", "rustfsadmin123")
 
 # Sortie de la branche 1 de l'ex. 2 : un dossier parquet par mois
 CLEAN_PREFIX = "datalake/nyc_clean"
-DEFAULT_MONTHS = ("2025-01", "2025-02")
+DEFAULT_MONTHS = ("2025-01", "2025-02", "2026-10")
 
 # Cibles possibles : le prix payé (par défaut) ou le tarif hors suppléments
 TARGETS = ("total_amount", "fare_amount")
