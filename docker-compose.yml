@@ -1,18 +1,20 @@
+# Les ports publiés n'écoutent que sur cette machine (BIND_ADDRESS, 127.0.0.1 par défaut, voir .env.example), car les
+# identifiants de développement de ce fichier sont publics.
 services:
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7
     container_name: rustfs
     hostname: rustfs
     ports:
-        - "9000:9000"  # S3 API
-        - "9001:9001"  # Web console
+        - "${BIND_ADDRESS:-127.0.0.1}:9000:9000"  # API S3
+        - "${BIND_ADDRESS:-127.0.0.1}:9001:9001"  # console web
     environment:
         - RUSTFS_ADDRESS=0.0.0.0:9000
         - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
         - RUSTFS_CONSOLE_ENABLE=true
-        - RUSTFS_ACCESS_KEY=rustfsadmin
-        - RUSTFS_SECRET_KEY=rustfsadmin
+        - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY:-rustfsadmin}
+        - RUSTFS_SECRET_KEY=${S3_SECRET_KEY:-rustfsadmin}
         - RUSTFS_VOLUMES=/data
     volumes:
         - rustfs-data:/data
@@ -24,8 +26,8 @@ services:
     container_name: spark-master
     hostname: spark-master
     ports:
-      - "8080:8080"
-      - "7077:7077"
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:7077:7077"
     environment:
       - SPARK_NO_DAEMONIZE=true
     entrypoint: ["/opt/spark/bin/spark-class"]
@@ -40,7 +42,7 @@ services:
     depends_on:
       - spark-master
     ports:
-      - "8081:8081"
+      - "${BIND_ADDRESS:-127.0.0.1}:8081:8081"
     environment:
       - SPARK_NO_DAEMONIZE=true
       - SPARK_WORKER_CORES=2
@@ -57,7 +59,7 @@ services:
     depends_on:
       - spark-master
     ports:
-      - "8082:8081"
+      - "${BIND_ADDRESS:-127.0.0.1}:8082:8081"
     environment:
       - SPARK_NO_DAEMONIZE=true
       - SPARK_WORKER_CORES=2
@@ -67,9 +69,113 @@ services:
     networks:
       - spark-net
 
+  # Data Warehouse de l'Ex 3 (PostgreSQL 17). Au premier démarrage, quand le volume pg-data est vide, les scripts de
+  # /docker-entrypoint-initdb.d/ créent le modèle en flocon puis insèrent les données de référence.
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:-nyc}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-nyc}
+    # Réglages pour charger et agréger des dizaines de millions de lignes
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - effective_cache_size=3GB
+    # Mémoire partagée des requêtes parallèles (les 64 Mo de Docker ne suffisent pas)
+    shm_size: 1g
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - spark-net
+
+  # Ex 6 (option). Airflow enchaîne l'Ex 1 puis l'Ex 2. Ce service du profil « airflow » ne démarre qu'avec
+  #   docker compose --profile airflow up -d --build
+  # L'image (exo6_orchestration/Dockerfile) compile les deux jobs Spark à la construction.
+  # Le mode standalone (un conteneur, base SQLite) convient à un usage local, pas à la production.
+  airflow:
+    profiles: ["airflow"]
+    build:
+      context: .
+      dockerfile: exo6_orchestration/Dockerfile
+    image: nyc-taxi-airflow:3.4.1
+    container_name: airflow
+    hostname: airflow
+    command: standalone
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8090:8090"   # interface web
+    environment:
+      - AIRFLOW__API__PORT=8090
+      - AIRFLOW__API__BASE_URL=http://localhost:8090
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      # Le DAG lance ses tâches une à une, deux processus d'exécution suffisent (32 par défaut)
+      - AIRFLOW__CORE__PARALLELISM=2
+      # Pas de compte, tout visiteur est administrateur. Ça reste acceptable parce que le port n'écoute qu'en local
+      # (BIND_ADDRESS à 127.0.0.1 par défaut).
+      - AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS=True
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/state/airflow.db
+      - AIRFLOW__LOGGING__BASE_LOG_FOLDER=/opt/airflow/state/logs
+      # Variables lues par les jobs des Ex 1 et 2 (voir .env.example). Dans le réseau Docker, les hôtes sont rustfs et
+      # postgres.
+      - S3_ENDPOINT=http://rustfs:9000
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-rustfsadmin}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:-rustfsadmin}
+      - S3_BUCKET=${S3_BUCKET:-nyc-datalake}
+      - S3_RAW_PREFIX=${S3_RAW_PREFIX:-nyc_raw}
+      - S3_CLEAN_PREFIX=${S3_CLEAN_PREFIX:-nyc_clean}
+      - S3_REJECTED_PREFIX=${S3_REJECTED_PREFIX:-nyc_rejected}
+      - NYC_TLC_BASE_URL=${NYC_TLC_BASE_URL:-https://d37ci6vzurychx.cloudfront.net/trip-data}
+      - DATA_RAW_DIR=/tmp/data/raw
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:-nyc}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-nyc}
+      - JDBC_WRITE_PARTITIONS=${JDBC_WRITE_PARTITIONS:-8}
+      - SPARK_MASTER=local[*]
+      # Mémoire de la JVM d'un job, comme javaOptions dans build.sbt
+      - JOB_JAVA_OPTS=${JOB_JAVA_OPTS:--Xmx4g}
+    volumes:
+      - ./exo6_orchestration/dags:/opt/airflow/dags:ro
+      - ./exo6_orchestration/tests:/opt/airflow/tests:ro
+      - airflow-state:/opt/airflow/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/api/v2/monitor/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  pg-data:
+  airflow-state:

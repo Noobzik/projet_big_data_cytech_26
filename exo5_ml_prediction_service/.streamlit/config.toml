@@ -1,0 +1,17 @@
+# Réglages de Streamlit, lus quand on lance le front-end depuis exo5_ml_prediction_service/.
+
+[theme]
+# Thème clair fixe, avec les couleurs du tableau de bord de l'Ex 4.
+base = "light"
+primaryColor = "#257de0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f9f9f9"
+textColor = "#191919"
+
+[client]
+# Barre d'outils réduite, sans le bouton de déploiement sur Streamlit Cloud.
+toolbarMode = "minimal"
+
+[browser]
+# Pas de statistiques d'usage envoyées à Streamlit.
+gatherUsageStats = false

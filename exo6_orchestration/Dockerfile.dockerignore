@@ -1,0 +1,9 @@
+# Contexte de construction de l'image de l'Ex 6 (la racine du dépôt). Docker ne reçoit que les fichiers de build et les
+# sources des Ex 1 et 2, sans target/, data/ ni .git/, pour garder un contexte léger.
+*
+!exo1_data_retrieval/build.sbt
+!exo1_data_retrieval/project/build.properties
+!exo1_data_retrieval/src/main
+!exo2_data_ingestion/build.sbt
+!exo2_data_ingestion/project/build.properties
+!exo2_data_ingestion/src/main

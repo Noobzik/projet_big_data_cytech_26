@@ -1,0 +1,60 @@
+# --- Scala et sbt, fichiers générés à la compilation
+target/
+project/project/
+project/target/
+.bsp/
+.bloop/
+.metals/
+metals.sbt
+
+# --- Spark, fichiers créés quand il tourne en local
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoint/
+
+# --- IDE, réglages personnels (IntelliJ, VS Code)
+.idea/
+*.iml
+.vscode/
+
+# --- Python (Ex 4 et 5, avec uv), environnement virtuel et caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+__marimo__/
+
+# --- Données, trop lourdes pour git (50 à 100 Mo par mois). Les .gitkeep gardent l'arborescence de data/.
+data/**
+!data/**/
+!data/**/.gitkeep
+*.parquet
+
+# --- Ex 5, modèle entraîné, recréé par train.py (plusieurs Mo)
+exo5_ml_prediction_service/models/*.joblib
+# Métriques d'un essai (parcours de test du README). models/metrics.json reste celui du rapport.
+exo5_ml_prediction_service/models/metrics_essai.json
+
+# --- Secrets (mots de passe, clés d'accès). Le dépôt est public !
+.env
+.env.*
+!.env.example
+
+# --- SDKMAN. Le .sdkmanrc reste personnel, car l'identifiant du Java 17 Temurin change selon le système et à chaque
+# mise à jour.
+.sdkmanrc
+
+# --- macOS, fichiers cachés du Finder et des disques exFAT
+.DS_Store
+._*
+
+# --- LaTeX, fichiers intermédiaires de la compilation du rapport
+docs/*.aux
+docs/*.log
+docs/*.toc
+docs/*.out
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz

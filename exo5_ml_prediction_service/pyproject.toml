@@ -1,0 +1,31 @@
+[project]
+name = "exo5-ml-prediction-service"
+version = "1.0.0"
+description = "Ex 5 : prédiction du prix payé (total_amount) d'une course de taxi jaune de New York"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "joblib>=1.4",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "pyarrow>=18.0",
+    "scikit-learn>=1.6",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.1",
+    "pyment>=0.3.3",
+    "pytest>=8.3",
+]
+front = [
+    "streamlit>=1.45",
+]
+
+[tool.uv]
+# Le front-end Streamlit (option du sujet) est installé par défaut. « uv sync --no-group front » s'en passe.
+default-groups = ["dev", "front"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

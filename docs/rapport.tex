@@ -1,0 +1,717 @@
+% Rapport du projet Big Data (CY Tech, ING3 option IA).
+% Compilation, depuis le dossier docs/ :
+%   latexmk -pdf rapport.tex      (TeX Live ou MacTeX, pdflatex)
+%   tectonic rapport.tex          (XeTeX, sans installation de TeX Live)
+% Les images sont dans docs/images/ ; le schéma d'architecture est inclus
+% en PDF (images/architecture.pdf, rendu de images/architecture.svg).
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[french]{babel}
+% Légendes en gras sans petites capitales (le gras en petites capitales n'existe pas dans Latin Modern)
+\frenchsetup{SmallCapsFigTabCaptions=false}
+\usepackage[obeyspaces,spaces]{url}
+\usepackage{graphicx}
+\usepackage{tocloft}
+\usepackage{fancyhdr}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+% Configuration de la géométrie de la page
+\geometry{a4paper, margin=2.5cm}
+
+% Configuration des en-têtes et pieds de page
+\pagestyle{fancy}
+\fancyhf{} % Efface en-têtes et pieds existants
+\renewcommand{\headrulewidth}{0pt}
+
+% Numéro de page centré en bas
+\fancyfoot[C]{\thepage}
+
+% Abaisse légèrement la position des numéros de page
+\setlength{\footskip}{40pt}
+
+% Paragraphes séparés par un blanc, sans retrait
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.2em, topsep=0.3em}
+
+% Sommaire : place pour les numéros de section à deux chiffres
+\setlength{\cftsecnumwidth}{2em}
+
+% Légendes des tableaux : « Tableau » plutôt que « Table »
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+
+% Noms de fichiers, de colonnes et de commandes : police à chasse fixe,
+% coupure possible après « _ » et « / »
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\renewcommand{\UrlBreaks}{\do\_\do\/\do\.\do\-\do\,}
+
+% Évite les lignes qui débordent quand un nom de fichier ne se coupe pas
+\setlength{\emergencystretch}{2em}
+
+% Colonnes de tableau
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+% Capture d'écran : figure flottante, citée dans le texte
+% #1 = fichier, #2 = largeur relative, #3 = légende, #4 = étiquette
+\newcommand{\capture}[4]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#2\textwidth,height=0.45\textheight,keepaspectratio]{#1}
+    \caption{#3}
+    \label{#4}
+  \end{figure}}
+
+\begin{document}
+
+% ---------------------------------------------------------------
+% Page de garde
+% ---------------------------------------------------------------
+\begin{titlepage}
+    \begin{center}
+
+        {\Huge \textbf{Data Engineering pour l'IA}} \\[0.9cm]
+        {\LARGE Rapport de projet} \\[1.2cm]
+
+        {\large Projet Big Data} \\[0.2cm]
+        {\large CY Tech, ING3 option IA} \\[1.5cm]
+
+        \includegraphics[width=0.42\textwidth]{images/cy_tech.jpg}
+
+        \vspace{1.5cm}
+
+        {\normalsize
+        \begin{tabular}{rl}
+            \textbf{Groupe} & Arno Guillarme \\
+                            & Faikidine Ahmed \\
+                            & Nathan Guihot \\
+                            & Clément Otero \\
+                            & Elyes Dos Santos \\[0.2cm]
+            \textbf{Classe} & ING3 option IA, groupe A \\[0.2cm]
+            \textbf{Dépôt} & \url{https://github.com/ArnoGrl/projet_big_data_cytech_26} \\
+        \end{tabular}}
+
+        \vfill
+        {\large Année universitaire 2026--2027}
+    \end{center}
+\end{titlepage}
+
+% ---------------------------------------------------------------
+% Sommaire
+% ---------------------------------------------------------------
+\newpage
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------
+% 1. Introduction
+% ---------------------------------------------------------------
+\section{Introduction}
+
+Ce projet consiste à construire une chaîne de données complète sur les courses des taxis jaunes de New York. Ces
+données sont publiées chaque mois par la Taxi \& Limousine Commission (TLC), sous forme de fichiers Parquet.
+
+Les fichiers sont d'abord rangés dans un Data Lake (RustFS), puis un job Spark les nettoie. Les courses valides
+partent ensuite dans deux directions : un Data Warehouse PostgreSQL, qui alimente un tableau de bord, et un modèle de
+machine learning qui prédit le prix d'une course. Enfin, Airflow enchaîne la collecte et l'ingestion chaque mois. La
+figure~\ref{fig:architecture} résume cette architecture.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/architecture.pdf}
+    \caption{Architecture du projet}
+    \label{fig:architecture}
+\end{figure}
+
+Nous avons travaillé sur une année complète, de novembre 2025 à octobre 2026, soit 12 fichiers (octobre 2026 était
+le dernier mois publié au moment du projet). Le tableau~\ref{tab:resume} résume ce que nous avons fait pour chaque
+exercice.
+
+\begin{table}[htbp]
+\small
+\caption{Résumé du travail par exercice}
+\label{tab:resume}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}LL}
+\toprule
+\textbf{Exercice} & \textbf{Ce que nous avons fait} & \textbf{Résultat} \\
+\midrule
+1. Collecte & module Scala : téléchargement local, envoi dans RustFS, ou flux direct vers RustFS
+  & 12 fichiers dans \code{nyc_raw/}, relus par Spark \\
+2. Nettoyage et ingestion & un job Spark (Scala) à deux branches
+  & 46\,431\,943 courses lues, 45\,176\,992 valides, 1\,254\,951 rejetées \\
+3. Data Warehouse & modèle en flocon sous PostgreSQL 17
+  & 45\,176\,992 lignes dans \code{fact_trip}, autant que de courses valides \\
+4. Visualisation & tableau de bord Streamlit connecté à PostgreSQL
+  & indicateurs et 5 onglets, réponses en moins d'une seconde \\
+5. Machine learning & gradient boosting (scikit-learn), scripts Python
+  & RMSE de 6,94~\$ sur octobre 2026 (objectif : moins de 10~\$) \\
+6. Orchestration (option) & DAG Airflow : exercice~1, exercice~2, puis bilan du chargement
+  & un mois traité en 1~min~14~s, bilan vérifié \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Côté outils, nous avons utilisé Docker Compose (RustFS, PostgreSQL 17 et le cluster Spark fourni avec le template),
+Java 17, Scala 2.13.18 avec sbt, Spark 4.2.0, Python 3.12 avec uv, et Airflow 3.4.1 pour l'exercice~6.
+
+Avant le rendu, nous avons refait tout le parcours de test sur deux mois de données, à partir d'un clone propre du
+dépôt. Tout s'enchaîne sans intervention en un peu plus de trois minutes, et tous les tests passent (21 pour
+l'exercice~1, 33 pour l'exercice~2, 43 pour l'exercice~4 et 59 pour l'exercice~5).
+
+% ---------------------------------------------------------------
+% 2. Répartition du travail
+% ---------------------------------------------------------------
+\section{Répartition du travail}
+
+Chaque membre du groupe a pris en charge une partie du projet (tableau~\ref{tab:equipe}).
+
+\begin{table}[htbp]
+\small
+\caption{Répartition du travail dans le groupe}
+\label{tab:equipe}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4cm}L}
+\toprule
+\textbf{Membre} & \textbf{Travail principal} \\
+\midrule
+Arno Guillarme & mise en place de l'environnement (Docker Compose, Java 17, modules sbt) ; exercice~5 (modèle de prix
+  et front-end) \\
+Faikidine Ahmed & exercice~4 (tableau de bord) ; exercice~6 (DAG Airflow) \\
+Nathan Guihot & exercice~1 (collecte des données) ; rédaction du rapport et des README \\
+Clément Otero & exercice~2 (validation, Parquet dans RustFS, chargement dans PostgreSQL) \\
+Elyes Dos Santos & exercice~3 (Data Warehouse en flocon) ; relecture du rapport \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------
+% 3. Exercice 1
+% ---------------------------------------------------------------
+\section{Exercice 1 : collecte des données}
+
+Le module \code{exo1_data_retrieval}, écrit en Scala, télécharge les fichiers mensuels sur le site de la TLC et les
+range dans le Data Lake, dans le bucket \code{nyc-datalake}. Un nom de bucket S3 ne peut pas contenir de tiret bas,
+donc \code{nyc_raw} n'est pas un bucket mais un préfixe (l'équivalent d'un dossier) dans ce bucket. Le programme crée
+le bucket s'il n'existe pas encore.
+
+Le programme a trois modes, un pour chaque étape de l'exercice (tableau~\ref{tab:modes}).
+
+\begin{table}[htbp]
+\small
+\caption{Les trois modes du programme de collecte}
+\label{tab:modes}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{1.6cm}L}
+\toprule
+\textbf{Mode} & \textbf{Étape} & \textbf{Ce qui se passe} \\
+\midrule
+\code{--mode download} & 1 & téléchargement dans \code{data/raw/} \\
+\code{--mode local} & 1 et 2 & téléchargement dans \code{data/raw/}, puis envoi dans \code{nyc_raw/} \\
+\code{--mode direct} (défaut) & 3 & le flux HTTP part directement dans RustFS, sans fichier sur le disque \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le mode direct est celui par défaut. Le fichier est lu sur le site de la TLC par blocs de 1~Mo et envoyé au fur et à
+mesure dans RustFS avec le connecteur S3A de Hadoop (le même que celui de Spark), sans jamais être écrit sur le
+disque. Si le transfert échoue, l'envoi est annulé et aucun fichier incomplet n'apparaît dans le bucket. Le programme
+vérifie aussi que la taille reçue correspond à celle annoncée par le serveur, et il ne renvoie pas un fichier déjà
+présent avec la bonne taille. À la fin, Spark relit chaque fichier dans RustFS pour contrôler son nombre de lignes et
+son schéma. Si un mois n'est pas encore publié, le serveur répond par une erreur HTTP 403 ; le programme l'affiche et
+s'arrête avec le code 1.
+
+Par exemple, le fichier de septembre 2026 (environ 67~Mo) arrive dans RustFS en un peu plus d'une seconde. Le module
+est couvert par 21 tests unitaires (\code{sbt test}).
+
+% ---------------------------------------------------------------
+% 4. Exercice 2
+% ---------------------------------------------------------------
+\section{Exercice 2 : nettoyage et ingestion multi-branche}
+
+Le module \code{exo2_data_ingestion} est un seul job Spark. Pour chaque mois présent dans \code{nyc_raw/}, il :
+
+\begin{enumerate}
+    \item ramène le fichier à un schéma commun, car les fichiers ne sont pas tous identiques d'un mois à l'autre
+          (par exemple, \code{request_source} n'existe qu'à partir de juin 2026, et la colonne \code{airport_fee} du
+          dictionnaire s'écrit \code{Airport_fee} dans les fichiers) ;
+    \item valide chaque course et note la liste de ses motifs de rejet ;
+    \item garde le résultat en cache, puis l'envoie dans deux branches : la branche~1 écrit dans le Data Lake, la
+          branche~2 charge le Data Warehouse.
+\end{enumerate}
+
+\subsection{Validation des courses}
+
+Nos règles suivent le dictionnaire de données des taxis jaunes publié par la TLC, qui décrit chaque colonne et les
+codes autorisés. Ce dictionnaire ne donne en revanche aucun seuil de vraisemblance. Les seuils du
+tableau~\ref{tab:regles} (6~h, 100~miles, 100~mph, 1\,000~\$) sont donc des choix de notre part.
+
+\begin{table}[htbp]
+\small
+\caption{Règles de validation et nombre de courses rejetées par règle sur l'année}
+\label{tab:regles}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.1cm}Lr}
+\toprule
+\textbf{Règle} & \textbf{Une course est rejetée si…} & \textbf{Rejets} \\
+\midrule
+\code{montant_negatif} & un montant est négatif & 638\,519 \\
+\code{duree_negative_ou_nulle} & la dépose précède la prise en charge, ou la suit de moins d'une seconde & 593\,834 \\
+\code{duree_excessive} & la course dure plus de 6 heures & 11\,564 \\
+\code{vitesse_impossible} & la vitesse moyenne dépasse 100 mph & 10\,509 \\
+\code{distance_invalide} & la distance est absente, négative ou supérieure à 100 miles & 1\,941 \\
+\code{hors_mois_fichier} & la prise en charge tombe hors du mois du fichier & 236 \\
+\code{montant_excessif} & un montant dépasse 1\,000~\$ & 76 \\
+\code{vendor_invalide} & \code{VendorID} est absent ou hors de \{1, 2, 6, 7\} & 0 \\
+\code{date_manquante} & une des deux dates est absente & 0 \\
+\code{passagers_invalide} & le nombre de passagers sort de 0 à 9 (absent autorisé) & 0 \\
+\code{ratecode_invalide} & \code{RatecodeID} sort de \{1, 2, 3, 4, 5, 6, 99\} (absent autorisé) & 0 \\
+\code{store_and_fwd_invalide} & \code{store_and_fwd_flag} vaut autre chose que Y ou N (absent autorisé) & 0 \\
+\code{zone_invalide} & une zone est absente ou hors de 1 à 265 & 0 \\
+\code{paiement_invalide} & \code{payment_type} est absent ou hors de 0 à 6 & 0 \\
+\code{montant_manquant} & un montant obligatoire est absent & 0 \\
+\code{source_demande_invalide} & \code{request_source} ne suit pas CC, A, HVxxxx ou EHxxxx (absent autorisé) & 0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Une course peut enfreindre plusieurs règles à la fois. C'est pour cela que le total des rejets par règle
+(1\,256\,679) est un peu plus grand que le nombre de courses rejetées (1\,254\,951, soit 2,7~\% des courses lues).
+Neuf règles ne rejettent aucune course sur notre année : elles vérifient les codes et les valeurs obligatoires du
+dictionnaire, que ces fichiers respectent déjà.
+
+Il manque aux courses \og Flex Fare\fg{} (\code{payment_type} = 0) le nombre de passagers, le \code{RatecodeID},
+le \code{store_and_fwd_flag} et certains suppléments. Nous acceptons ces valeurs manquantes, et ces courses restent
+valides.
+
+Le tableau~\ref{tab:mois} donne le bilan mois par mois. Novembre 2025 se distingue avec 11~\% de rejets. Près de
+396\,000 courses y ont un montant négatif, contre 14\,000 à 49\,000 les autres mois, et il s'agit presque toujours de
+\code{fare_amount}. Nous n'avons pas trouvé d'explication à ce pic dans les données.
+
+\begin{table}[htbp]
+\small
+\centering
+\caption{Courses lues, valides et rejetées par mois}
+\label{tab:mois}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Mois} & \textbf{Lues} & \textbf{Valides} & \textbf{Rejetées} & \textbf{Taux de rejet} \\
+\midrule
+2025-11 & 4\,181\,444 & 3\,721\,189 & 460\,255 & 11,01~\% \\
+2025-12 & 4\,305\,006 & 4\,195\,416 & 109\,590 & 2,55~\% \\
+2026-01 & 3\,724\,889 & 3\,637\,707 & 87\,182 & 2,34~\% \\
+2026-02 & 3\,399\,866 & 3\,330\,124 & 69\,742 & 2,05~\% \\
+2026-03 & 3\,952\,451 & 3\,880\,138 & 72\,313 & 1,83~\% \\
+2026-04 & 3\,831\,240 & 3\,764\,996 & 66\,244 & 1,73~\% \\
+2026-05 & 4\,090\,836 & 4\,021\,981 & 68\,855 & 1,68~\% \\
+2026-06 & 3\,837\,248 & 3\,771\,331 & 65\,917 & 1,72~\% \\
+2026-07 & 3\,530\,109 & 3\,471\,240 & 58\,869 & 1,67~\% \\
+2026-08 & 3\,336\,716 & 3\,277\,497 & 59\,219 & 1,77~\% \\
+2026-09 & 3\,876\,044 & 3\,811\,482 & 64\,562 & 1,67~\% \\
+2026-10 & 4\,366\,094 & 4\,293\,891 & 72\,203 & 1,65~\% \\
+\midrule
+\textbf{Total} & \textbf{46\,431\,943} & \textbf{45\,176\,992} & \textbf{1\,254\,951} & \textbf{2,70~\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Branche 1 : écriture dans le Data Lake}
+
+Les courses rejetées ne sont pas supprimées. Elles sont écrites à part dans \code{nyc_rejected/}, avec une colonne
+\code{rejection_reasons} qui contient leurs motifs. Les courses valides vont dans \code{nyc_clean/}, en Parquet
+partitionné par année et par mois. C'est dans cette zone que l'exercice~5 lit ses données. Chaque mois est réécrit en
+entier à chaque exécution, donc relancer le job ne crée pas de doublon.
+
+\subsection{Branche 2 : chargement dans le Data Warehouse}
+
+La deuxième branche charge les courses valides dans PostgreSQL. Elles sont d'abord transformées en mémoire en lignes
+de la table de faits de l'exercice~3 :
+
+\begin{itemize}
+    \item calcul des clés vers les dimensions : date au format \code{AAAAMMJJ}, minute de la journée
+          (heure~$\times$~60 + minute), zones, fournisseur, code tarifaire (un code absent devient 99,
+          \og Null/unknown\fg{} dans le dictionnaire) et mode de paiement ;
+    \item calcul de la durée en secondes, passage de l'indicateur Y/N en booléen, et arrondi des montants et de la
+          distance au centime.
+\end{itemize}
+
+Avant d'écrire quoi que ce soit, le job vérifie que chaque clé existe bien dans sa dimension ; si une clé est
+inconnue, le mois s'arrête. Ensuite, il vide la partition du mois (\code{TRUNCATE}) puis y écrit les lignes en JDBC,
+avec 8 connexions en parallèle. Relancer un mois le remplace donc sans doublon. En revanche, le vidage et
+l'écriture ne forment pas une seule transaction : si l'écriture s'arrête au milieu, la partition reste incomplète
+jusqu'à ce qu'on relance le mois.
+
+À la fin, la partition doit contenir autant de lignes que de courses valides, sinon le mois est considéré en échec.
+Chaque chargement est enregistré dans \code{etl_load_log} (courses lues, valides, rejetées et chargées), et les rejets
+par règle dans \code{etl_rejection_stats}.
+
+Sur notre année, chaque mois s'est chargé en 42 à 55 secondes, les deux branches comprises (Spark en
+\code{local[*]}). Pour les 12 mois, le nombre de lignes chargées est égal au nombre de courses
+valides. Le module est couvert par 33 tests unitaires (règles de validation, transformations et options).
+
+% ---------------------------------------------------------------
+% 5. Exercice 3
+% ---------------------------------------------------------------
+\section{Exercice 3 : le Data Warehouse en flocon}
+\label{sec:flocon}
+
+Le fichier de la TLC est une seule table plate : chaque ligne répète des codes (zone, tarif, paiement…) sans leur
+signification. Nous l'avons transformé en modèle multidimensionnel. Le script \code{creation.sql} crée les tables et
+leurs contraintes, \code{insertion.sql} insère les données de référence, et les deux scripts s'exécutent
+automatiquement à la première création du conteneur PostgreSQL. Le tableau~\ref{tab:tables} présente les tables.
+
+\begin{table}[htbp]
+\small
+\caption{Tables du Data Warehouse}
+\label{tab:tables}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm}L}
+\toprule
+\textbf{Table} & \textbf{Contenu} \\
+\midrule
+\code{fact_trip} & une ligne par course valide : distance, durée, passagers et les dix montants ; partitionnée
+  par mois \\
+\code{dim_date}, \code{dim_time} & calendrier de 2009 à 2035 ; les 1\,440 minutes d'une journée \\
+\code{dim_location} & les 265 zones de la TLC (\code{references/taxi_zone_lookup.csv}), utilisée deux fois : départ
+  et arrivée \\
+\code{dim_borough}, \code{dim_service_zone} & arrondissements et types de zone, sous-dimensions de
+  \code{dim_location} \\
+\code{dim_vendor}, \code{dim_rate_code}, \code{dim_payment_type} & les codes du dictionnaire ; libellé français pour
+  les tarifs et les paiements \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nous avons choisi un modèle en flocon parce que la géographie forme une vraie hiérarchie : une zone appartient à un
+arrondissement et à un type de zone. En normalisant cette hiérarchie, on évite de répéter le nom de l'arrondissement
+dans les 265 zones, et cela ne coûte qu'une jointure vers deux petites tables (8 et 5 lignes). Une constellation
+n'aurait pas eu de sens ici, car elle sert quand il y a plusieurs tables de faits, et nos données ne décrivent que des
+courses.
+
+Chaque table a une clé primaire, et \code{fact_trip} a 7 clés étrangères vers ses 6 dimensions (\code{dim_location}
+sert deux fois, pour le départ et l'arrivée). Les colonnes obligatoires d'après le dictionnaire sont en
+\code{NOT NULL}, et des contraintes \code{CHECK} reprennent les bornes de l'exercice~2, comme dernier garde-fou.
+
+Pour les performances, nous avons fait trois choix :
+
+\begin{itemize}
+    \item la table de faits est partitionnée par mois, ce qui permet de vider un mois instantanément quand on le
+          recharge ;
+    \item les clés étrangères de la table de faits n'ont pas d'index, car les analyses lisent des mois entiers ;
+          chaque index aurait pris environ 0,3~Go sur l'année (près de 30~Mo mesurés pour le seul mois d'octobre
+          2026) ;
+    \item trois vues matérialisées résument les faits (par jour, par heure, et par zone et par mois). Elles font
+          entre 2\,000 et 18\,000 lignes, au lieu de 45 millions, et l'exercice~2 les recalcule à la fin de chaque
+          exécution (12~s pour l'année).
+\end{itemize}
+
+Au total, l'année complète occupe 7,2~Go dans PostgreSQL.
+
+% ---------------------------------------------------------------
+% 6. Exercice 4
+% ---------------------------------------------------------------
+\section{Exercice 4 : le tableau de bord}
+\label{sec:dashboard}
+
+Comme le groupe travaille sous Mac, Linux et Windows (WSL), nous n'avons pas pris Power BI Desktop, qui n'existe que
+sous Windows, ni Tableau Desktop, qui ne tourne pas sous Linux. Nous avons choisi Streamlit : il fonctionne partout,
+s'installe avec uv comme l'exercice~5, et son code est versionné et testé avec le reste du dépôt.
+
+Le tableau de bord se connecte directement à PostgreSQL. Il lit les vues matérialisées et les dimensions, jamais
+directement les 45 millions de lignes de la table de faits, ce qui permet à chaque requête de répondre en moins d'une
+seconde. Un curseur permet de choisir la période, et le bouton \og Voir les données\fg{} sous chaque graphique affiche
+les valeurs utilisées.
+
+La figure~\ref{fig:evolution} montre l'en-tête (période et indicateurs) et l'onglet Évolution. Quand on survole la
+courbe des courses par jour, une info-bulle affiche la date, le nombre de courses et le chiffre d'affaires du jour
+(figure~\ref{fig:survol}).
+
+\capture{images/ex4_1_evolution.png}{1}{En-tête (période et indicateurs) et onglet Évolution : courses par jour et
+par mois, prix moyen}{fig:evolution}
+
+\capture{images/ex4_0_survol.png}{1}{Survol de la courbe des courses par jour : date, nombre de courses et chiffre
+d'affaires du jour}{fig:survol}
+
+En moyenne, le jeudi est le jour le plus chargé (environ 135\,000 courses) et le lundi le plus calme (environ
+104\,000). Plusieurs creux correspondent à des jours fériés, comme Thanksgiving (27~novembre 2025), Noël ou Memorial
+Day (25~mai 2026). Les deux creux les plus profonds correspondent à de fortes tempêtes de neige : le 25~janvier 2026
+(44\,124 courses) et le blizzard des 22 et 23~février 2026 (25\,747 courses le 23), avec une interdiction de circuler
+dans la ville pendant la nuit du dimanche au lundi.
+
+Les autres onglets sont présentés dans les figures~\ref{fig:heures} à~\ref{fig:qualite} : affluence par jour et par
+heure et vitesse moyenne, zones et arrondissements, modes de paiement et fournisseurs, et enfin qualité des données
+(rejets par mois et par règle).
+
+\capture{images/ex4_2_heures_et_jours.png}{1}{Onglet Heures et jours : affluence par jour et par heure, vitesse
+moyenne}{fig:heures}
+
+\capture{images/ex4_3_zones.png}{1}{Onglet Zones : zones de départ les plus fréquentes, départs et arrivées par
+arrondissement}{fig:zones}
+
+\capture{images/ex4_4_paiements.png}{1}{Onglet Paiements : modes de paiement et fournisseurs}{fig:paiements}
+
+\capture{images/ex4_5_qualite_des_donnees.png}{1}{Onglet Qualité des données : lignes rejetées par mois et par
+règle}{fig:qualite}
+
+% ---------------------------------------------------------------
+% 7. Exercice 5
+% ---------------------------------------------------------------
+\section{Exercice 5 : prédire le prix payé}
+
+Le modèle prédit le prix payé par le passager, c'est-à-dire la colonne \code{total_amount} (\og \emph{the total
+amount charged to passengers}\fg{} dans le dictionnaire de la TLC). Il y a deux scripts Python : \code{train.py}
+pour l'entraînement et \code{predict.py} pour la prédiction.
+
+Les données viennent de la zone propre du Data Lake (branche~1 de l'exercice~2), que l'on lit avec pyarrow via l'API
+S3 de RustFS. Nous ne gardons que les courses dont la distance et le prix sont strictement positifs, soit 96,5~\% des
+courses d'octobre 2026.
+
+Le découpage entre entraînement et test suit le temps. Le modèle apprend sur les 11 mois qui précèdent le mois de
+test, avec 200\,000 courses tirées au hasard par mois (environ 2,1 millions après le filtre). Il est ensuite évalué
+sur tout le mois d'octobre 2026, soit environ 4,1 millions de courses. Cela correspond à l'usage réel, où l'on prédit
+des courses futures à partir du passé. Un découpage au hasard aurait mélangé les mois et donné un score trop
+optimiste.
+
+En entrée, le modèle reçoit la distance, l'heure et le jour de la semaine, le mois, le nombre de passagers, les zones
+de départ et d'arrivée et le trajet qu'elles forment, les arrondissements et types de zone, le fournisseur, le code
+tarifaire et le mode de paiement. Nous avons écarté toutes les composantes du prix (\code{fare_amount}, pourboire,
+péages, suppléments, taxes), car leur somme donne directement le prix et le modèle n'aurait plus qu'à les
+additionner. L'heure de dépose et la durée sont écartées aussi, puisqu'on ne les connaît qu'à l'arrivée.
+
+Trois variables ne sont pas vraiment connues au départ de la course. La distance est mesurée à l'arrivée ; en
+production, il faudrait la remplacer par celle d'un calcul d'itinéraire. Le code tarifaire est, d'après le
+dictionnaire de la TLC, celui en vigueur à la fin de la course. Enfin, le mode de paiement devrait être demandé au
+client. Il compte beaucoup, car le prix inclut le pourboire enregistré : en octobre 2026, 91~\% des courses payées
+par carte ont un pourboire, contre 0,02~\% de celles payées en espèces.
+
+Nous avons utilisé un gradient boosting d'arbres (\code{HistGradientBoostingRegressor} de scikit-learn), qui gère
+bien les cas non linéaires comme le forfait JFK, les péages ou les suppléments selon l'heure. Comme les 265 zones
+donnent jusqu'à 70\,000 trajets possibles, chaque zone et chaque trajet sont remplacés par leur prix moyen observé
+(\code{TargetEncoder}, avec une validation croisée en 5 plis pour éviter d'apprendre la réponse).
+
+Le sujet demande un RMSE inférieur à 10~\$. Notre modèle obtient 6,94~\$ sur octobre 2026, bien mieux que deux
+références simples (tableau~\ref{tab:ml}). Le MAE, c'est-à-dire l'erreur absolue moyenne, est plus facile à lire :
+en moyenne, le modèle se trompe de 3,94~\$.
+
+\begin{table}[htbp]
+\small
+\centering
+\caption{Résultats sur octobre 2026}
+\label{tab:ml}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Prédiction} & \textbf{RMSE} & \textbf{MAE} & \textbf{R\textsuperscript{2}} \\
+\midrule
+Prix moyen de l'entraînement & 21,95~\$ & 14,47~\$ & $-0{,}006$ \\
+Droite prix = a $\times$ distance + b & 10,75~\$ & 6,44~\$ & 0,759 \\
+\textbf{Gradient boosting} & \textbf{6,94~\$} & \textbf{3,94~\$} & \textbf{0,899} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'erreur dépend du type de course. Elle est de 4,21~\$ (RMSE) au tarif standard et de 9,33~\$ pour les courses Flex
+Fare, qui représentent 29~\% du mois et n'ont pas de code tarifaire. Elle est beaucoup plus forte pour les prix fixés
+hors compteur, comme Nassau ou Westchester (47,45~\$) ou les prix négociés (32,09~\$), mais ces deux cas ne font que
+0,7~\% des courses. Les variables qui comptent le plus sont la distance, le code tarifaire, le trajet et l'heure.
+
+Pour un essai rapide sur deux mois seulement, le modèle apprend sur un seul mois et obtient un RMSE de 7,17~\$.
+
+Côté qualité du code, les docstrings sont au format NumpyDoc : nous les avons générées avec \code{pyment}, puis
+complétées à la main. \code{flake8} ne signale aucune erreur, et 59 tests pytest couvrent les données d'entrée,
+l'entraînement et l'inférence. Ils tournent sans Docker, sur des données fabriquées et un petit Data Lake local.
+Enfin, un front-end Streamlit permet d'estimer le prix d'une course saisie dans un formulaire
+(figure~\ref{fig:front}).
+
+\capture{images/ex5_front.png}{0.6}{Front-end Streamlit de l'exercice~5}{fig:front}
+
+% ---------------------------------------------------------------
+% 8. Exercice 6
+% ---------------------------------------------------------------
+\section{Exercice 6 (option) : orchestration avec Airflow}
+\label{sec:airflow}
+
+Nous avons choisi Airflow plutôt qu'Argo Workflows, qui nécessite Kubernetes. Notre stack tourne sous Docker Compose,
+et Airflow s'y ajoute avec un seul service (profil \code{airflow} dans \code{docker-compose.yml}, interface sur le
+port 8090).
+
+Le DAG \code{nyc_taxi_integration} se lance le 1\textsuperscript{er} de chaque mois et enchaîne trois tâches :
+
+\begin{enumerate}
+    \item \code{ex1_collecte} lance le job de l'exercice~1, qui envoie le dernier mois publié dans RustFS ;
+    \item \code{ex2_ingestion} lance le job de l'exercice~2 (validation, Parquet propre dans RustFS, chargement dans
+          PostgreSQL) ;
+    \item \code{bilan} relit dans \code{etl_load_log} les chargements faits pendant cette exécution, et la fait
+          échouer si un mois n'a pas autant de lignes chargées que de courses valides.
+\end{enumerate}
+
+On peut aussi lancer le DAG à la main sur un mois ou une plage de mois, avec le paramètre \code{mois}. Comme cette
+valeur est passée à une commande shell, une expression régulière refuse tout ce qui n'est pas un mois. En cas
+d'échec, Airflow relance automatiquement un job jusqu'à deux fois. Ce n'est pas un problème, car l'exercice~1 ne renvoie pas un fichier déjà
+présent et l'exercice~2 remplace le mois sans créer de doublon.
+
+L'image Docker compile les deux jobs avec sbt, puis les installe avec Java~17 dans l'image d'Airflow 3.4.1. Chaque
+tâche lance son job comme le ferait \code{sbt run}, avec Spark en \code{local[*]} dans le conteneur. Airflow tourne en
+mode \emph{standalone}, avec un seul conteneur et une base SQLite. Ce mode est simple à mettre en place (environ 1~Go
+de mémoire au repos), mais il ne convient qu'à un usage local, pas à la production. Vingt-trois tests vérifient le
+DAG, son paramètre, le bilan et le contenu de l'image.
+
+Une exécution lancée à la main sur octobre 2026 a pris 1~min~14~s au total : 4,9~s pour l'exercice~1 (le fichier
+était déjà dans RustFS), 1~min~7~s pour l'exercice~2 et 0,1~s pour le bilan, qui retrouve bien les 4\,293\,891
+courses valides dans PostgreSQL (figures~\ref{fig:run} et~\ref{fig:bilan}).
+
+\capture{images/ex6_run.png}{1}{Exécution du DAG lancée avec mois = 2026-10 : les trois tâches réussies et leur
+durée}{fig:run}
+
+\capture{images/ex6_bilan.png}{1}{Journal de la tâche bilan : la requête sur \texttt{etl\_load\_log} et le bilan du
+mois}{fig:bilan}
+
+% ---------------------------------------------------------------
+% 9. Difficultés rencontrées
+% ---------------------------------------------------------------
+\section{Difficultés rencontrées}
+
+Plusieurs problèmes nous ont demandé du temps.
+
+\begin{itemize}
+    \item \textbf{Les versions.} Spark 4.2.0 demande Java 17 ou plus, alors que le sujet autorise Java 8, 11 ou 17 :
+          nous avons donc pris Java 17. De plus, la version de Scala du template (2.13.17) est refusée par sbt 1.12,
+          car Spark 4.2.0 est compilé avec la 2.13.18. Nous avons changé de version et ajouté dans \code{build.sbt}
+          une vérification qui arrête sbt si Java 17 n'est pas utilisé.
+    \item \textbf{La configuration S3.} Le README du template utilise la clé \code{fs.s3a.connection.ssl.enable},
+          que Hadoop ne lit pas ; la bonne clé est \code{fs.s3a.connection.ssl.enabled}. Par ailleurs,
+          \code{nyc_raw} ne peut pas être un nom de bucket à cause du tiret bas, d'où le bucket
+          \code{nyc-datalake} avec des préfixes.
+    \item \textbf{Des fichiers qui ne suivent pas tous le dictionnaire.} Les fichiers écrivent \code{Airport_fee}
+          avec une majuscule, alors que le dictionnaire écrit \code{airport_fee}, et \code{request_source}
+          n'apparaît qu'en juin 2026. Il a fallu ramener chaque fichier au même schéma avant de le valider. Nous
+          avons aussi passé du temps sur les montants négatifs de novembre 2025, sans leur trouver de cause.
+    \item \textbf{La mémoire et les machines.} Au moment le plus chargé de l'exercice~2, la stack et le job demandent
+          environ 9~Go. Sous Windows, WSL~2 ne reçoit par défaut que la moitié de la RAM, et il faut augmenter cette
+          limite. Il arrive aussi qu'un PostgreSQL déjà installé occupe le port 5432 : le port est donc réglable par
+          une variable d'environnement.
+\end{itemize}
+
+% ---------------------------------------------------------------
+% 10. Autres choix
+% ---------------------------------------------------------------
+\section{Autres choix techniques}
+
+Le tableau~\ref{tab:choix} rassemble les autres choix que nous avons faits.
+
+\begin{table}[htbp]
+\small
+\caption{Autres choix techniques}
+\label{tab:choix}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm}L}
+\toprule
+\textbf{Point} & \textbf{Notre choix} \\
+\midrule
+Période & une année, de 2025-11 à 2026-10 ; l'exercice~1 accepte aussi un mois seul ou une plage \\
+Langage de l'exercice~1 & Scala, comme l'exercice~2 \\
+Data Lake & bucket \code{nyc-datalake}, avec les dossiers \code{nyc_raw/}, \code{nyc_clean/} et
+  \code{nyc_rejected/} \\
+Base de données & PostgreSQL 17 \\
+Exécution de Spark & \code{local[*]} ; l'exercice~2 accepte un autre master (\code{SPARK_MASTER}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------
+% 11. Organisation du dépôt
+% ---------------------------------------------------------------
+\section{Organisation du dépôt}
+
+Le dépôt est un fork du template du cours, \code{Noobzik/projet_big_data_cytech_26}, et garde son arborescence, avec
+un dossier par exercice (tableau~\ref{tab:depot}).
+
+\begin{table}[htbp]
+\small
+\caption{Organisation du dépôt}
+\label{tab:depot}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{6cm}L}
+\toprule
+\textbf{Dossier ou fichier} & \textbf{Contenu} \\
+\midrule
+\code{exo1_data_retrieval/} & exercice~1 : module sbt (Scala) et ses tests \\
+\code{exo2_data_ingestion/} & exercice~2 : module sbt (Scala) et ses tests \\
+\code{exo3_sql_olap/} & exercice~3 : \code{creation.sql} et \code{insertion.sql} \\
+\code{exo4_dashboard/} & exercice~4 : tableau de bord Streamlit (projet uv) \\
+\code{exo5_ml_prediction_service/} & exercice~5 : \code{train.py}, \code{predict.py} et le front-end Streamlit
+  (projet uv) \\
+\code{exo6_orchestration/} & exercice~6 : DAG Airflow et image Docker \\
+\code{references/} & table des zones de la TLC \\
+\code{docs/} & ce rapport et ses images \\
+\code{docker-compose.yml} & l'infrastructure locale : RustFS, PostgreSQL et le cluster Spark \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Chaque module Python a son propre \code{pyproject.toml} et son environnement uv. Seule l'étape~1 de l'exercice~1
+écrit les fichiers de la TLC sur le disque local (dans \code{data/raw/}) ; sinon, les données brutes, propres et
+rejetées restent dans RustFS. Nous
+n'avons pas fait de notebook, car nous avons exploré les données directement dans le tableau de bord.
+
+% ---------------------------------------------------------------
+% 12. Limites
+% ---------------------------------------------------------------
+\section{Limites}
+
+\begin{itemize}
+    \item Spark tourne en local (\code{local[*]}), dans une JVM lancée par sbt, ou dans le conteneur d'Airflow pour
+          l'exercice~6. Le cluster Spark du template démarre, mais nous ne lui envoyons pas les jobs.
+    \item Le modèle vieillit, car les prix augmentent : le prix moyen passe de 28,5~\$ en novembre 2025 à 32,2~\$ en
+          octobre 2026. La variable \og mois\fg{} ne suffit pas à suivre cette hausse, car un modèle à base d'arbres
+          ne sait pas extrapoler : un mois futur est traité comme le dernier mois vu. Il faudrait donc réentraîner le
+          modèle chaque mois, et le DAG de l'exercice~6 ne le fait pas encore.
+    \item Les seuils de validation (durée, vitesse, montants) restent des choix. Avec d'autres seuils, quelques
+          milliers de courses par mois passeraient de valides à rejetées, ou l'inverse.
+\end{itemize}
+
+% ---------------------------------------------------------------
+% 13. Conclusion
+% ---------------------------------------------------------------
+\section{Conclusion}
+
+Le projet couvre toute la chaîne demandée : collecte des fichiers dans un Data Lake, nettoyage et ingestion avec
+Spark, Data Warehouse en flocon, tableau de bord, modèle de prix, et orchestration avec Airflow en option. Sur
+l'année traitée, plus de 45 millions de courses valides sont chargées dans PostgreSQL, et le modèle atteint un RMSE
+de 6,94~\$, sous l'objectif de 10~\$.
+
+Ce projet nous a surtout appris à faire fonctionner ensemble des outils très différents (Scala, SQL, Python, Docker)
+et à contrôler les données à chaque étape. Avec plus de temps, nous aurions ajouté le réentraînement du modèle dans le
+DAG, et lancé les jobs sur le cluster Spark plutôt qu'en local.
+
+% ---------------------------------------------------------------
+% Sources
+% ---------------------------------------------------------------
+\section*{Sources}
+\addcontentsline{toc}{section}{Sources}
+
+{\raggedright
+\begin{itemize}
+    \item Données de la TLC :\\
+          \url{https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page}
+    \item Fichiers mensuels :\\
+          \url{https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_AAAA-MM.parquet}
+    \item Table des zones :\\
+          \url{https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv}
+    \item Dictionnaire de données des taxis jaunes :\\
+          \url{https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf}
+    \item Tempête de neige du 25 janvier 2026 (alerte neige de la ville de New York) :\\
+          \url{https://www.nyc.gov/site/dsny/news/26-006/dsny-issues-snow-alert-sunday-january-25-2026-1-am}
+    \item Blizzard des 22 et 23 février 2026 (NPR) :\\
+          \url{https://www.npr.org/2026/02/23/g-s1-111202/winter-storm-northeast-travel-airport-flight-train-roads-new-york-boston}
+\end{itemize}
+\par}
+
+\end{document}

@@ -1,0 +1,23 @@
+[project]
+name = "exo4-dashboard"
+version = "1.0.0"
+description = "Ex 4 : tableau de bord Streamlit des taxis jaunes de New York, connecté au Data Warehouse PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "altair>=5.5",
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0",
+    "streamlit>=1.45",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.1",
+    "pytest>=8.3",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
