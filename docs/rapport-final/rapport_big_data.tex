@@ -1,0 +1,390 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[
+  Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[
+  Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{lmmono10-regular}[Extension=.otf, Scale=0.95]
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.2cm,top=2cm,bottom=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage[font=small,labelfont={bf,sf},format=plain,justification=justified,singlelinecheck=true]{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{14213D}
+\definecolor{teal}{HTML}{0B7285}
+\definecolor{coral}{HTML}{D9593A}
+\definecolor{sable}{HTML}{F3F0EA}
+
+\hypersetup{
+  pdftitle={Taxis jaunes de New York — Du fichier mensuel au devis},
+  pdfauthor={Aziz Masmoudi, Adem Jerbi, Rayane Kahlaoui, Jawad Harizi},
+  colorlinks=true, linkcolor=navy, urlcolor=teal, citecolor=navy}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1em}{0.35em}
+
+\newcommand{\exo}[1]{\hfill{\normalsize\mdseries\color{coral}#1}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{navy}Projet Big Data — Taxis jaunes de New York}
+\fancyhead[R]{\sffamily\small\color{navy}CY Tech 2026–2027}
+\fancyfoot[C]{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\dol}{\,\$}
+
+\begin{document}
+
+% ---------------------------------------------------------------- titre
+\thispagestyle{empty}
+\begin{center}
+  {\sffamily\small\color{coral}\bfseries PROJET BIG DATA}\\[0.6em]
+  {\sffamily\huge\bfseries\color{navy} Taxis jaunes de New York}\\[0.3em]
+  {\sffamily\Large\color{navy} Du fichier mensuel au devis}\\[1em]
+  {\large Aziz Masmoudi, Adem Jerbi, Rayane Kahlaoui et Jawad Harizi}\\[0.3em]
+  {CY Tech — 2026–2027}\\[0.4em]
+  {\small Code : \href{https://github.com/amasmoudi-tech/projet_big_data_cytech_26}{\texttt{github.com/amasmoudi-tech/projet\_big\_data\_cytech\_26}}}
+\end{center}
+\vspace{0.6em}
+
+% ---------------------------------------------------------------- introduction
+\section*{Introduction}
+
+Comment exploiter les mêmes données pour suivre l'activité des taxis et estimer le prix d'une course
+dès la réservation ? Nous avons traité six mois de fichiers de la Taxi and Limousine Commission (TLC)
+de New York, d'octobre 2024 à mars 2025. Un contrat de données commun détermine quelles courses
+alimentent l'entrepôt décisionnel et le modèle de prédiction.
+
+Sur 22\,346\,537 lignes lues, nous avons retenu 21\,099\,511 courses. En mars 2025, le modèle retenu
+estime le prix hors pourboire avec une erreur absolue moyenne de 1,98\dol. Cette mesure repose sur la
+distance réelle du trajet, encore inconnue au moment du devis (voir la conclusion).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=navy, line width=0.6pt, rounded corners=3pt, fill=white, align=center,
+              font=\sffamily\footnotesize, minimum width=2.35cm, minimum height=1.05cm, inner sep=3pt},
+  store/.style={box, fill=sable},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.7pt, draw=navy},
+  lbl/.style={font=\sffamily\scriptsize, text=navy!80},
+]
+\newcommand{\ex}[1]{{\scriptsize\bfseries\color{coral}#1}\\}
+\node[box]   (tlc)   at (0,0)       {Site de la TLC\\{\scriptsize parquet mensuel}};
+\node[box]   (e1)    at (3.1,0)     {\ex{Exo 1}Collecte\\{\scriptsize Scala, Spark}};
+\node[store] (raw)   at (6.2,0)     {RustFS\\{\scriptsize\ttfamily nyc\_raw/}};
+\node[box]   (e2)    at (9.3,0)     {\ex{Exo 2}Validation\\{\scriptsize contrat YAML}};
+\node[store] (quar)  at (12.6,0.75) {RustFS\\{\scriptsize\ttfamily quarantine/}};
+\node[store] (clean) at (12.6,-0.75){RustFS\\{\scriptsize\ttfamily nyc\_clean/}};
+\node[store] (dw)    at (9.3,-2.5)  {\ex{Exo 3}PostgreSQL\\{\scriptsize flocon, \ttfamily ops.*}};
+\node[box]   (dash)  at (4.65,-2.5) {\ex{Exo 4}Tableau de bord\\{\scriptsize Streamlit}};
+\node[box]   (ml)    at (12.6,-2.5) {\ex{Exo 5}Modèle de prix\\{\scriptsize scikit-learn}};
+\node[box]   (mlf)   at (12.6,-4.4) {MLflow\\{\scriptsize suivi, registre}};
+\node[box]   (api)   at (9.3,-4.4)  {API de devis\\{\scriptsize FastAPI}};
+
+\draw[arr] (tlc) -- (e1);
+\draw[arr] (e1) -- (raw);
+\draw[arr] (raw) -- (e2);
+\draw[arr] (e2.east) -- ++(0.45,0) |- (quar.west);
+\draw[arr] (e2.east) -- ++(0.45,0) |- (clean.west);
+\draw[arr] (e2) -- node[lbl, right]{JDBC} (dw);
+\draw[arr] (dw) -- node[lbl, below]{lecture seule} (dash);
+\draw[arr] (clean) -- (ml);
+\draw[arr] (ml) -- (mlf);
+\draw[arr] (mlf) -- (api);
+\draw[arr] (dash.south) |- node[lbl, pos=0.75, below]{demande de devis} (api.west);
+\end{tikzpicture}
+\caption{Chaîne de traitement. Tous les services tournent dans Docker Compose ; les jobs Spark
+s'exécutent sur un cluster d'un maître et deux nœuds de calcul.}
+\label{fig:archi}
+\end{figure}
+
+\subsection*{Répartition du travail}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Aziz Masmoudi} (P1) & Infrastructure, collecte (exo~1), chargement de l'entrepôt (exo~2, branche~2) \\
+\textbf{Adem Jerbi} (P2) & Contrat de données, validation (exo~2, branche~1), fiabilité de la collecte, CI \\
+\textbf{Rayane Kahlaoui} (P3) & Modèle décisionnel, analyse SQL (exo~3), tableau de bord (exo~4) \\
+\textbf{Jawad Harizi} (P4) & Modèle prédictif, suivi des expériences, API de devis (exo~5) \\
+\bottomrule
+\end{tabularx}}
+
+Le détail de chaque partie se trouve dans le dossier \texttt{docs/} du dépôt.
+
+% ---------------------------------------------------------------- exos 1 et 2
+\section{De la collecte à la validation \exo{exos 1 et 2}}
+
+Docker Compose démarre le stockage objet RustFS, PostgreSQL, MLflow et un cluster Spark de deux nœuds
+de calcul, chacun doté de deux cœurs et de 2\,Go de mémoire. Le programme Scala peut télécharger un
+fichier Parquet en local, transférer un fichier existant ou envoyer directement le flux HTTP vers
+RustFS. Il donne au fichier son nom définitif une fois le transfert terminé. Une coupure réseau laisse
+ainsi la version précédente intacte. La collecte peut traiter un mois ou une plage complète ; un mois en
+échec n'arrête pas les suivants et un bilan final les signale.
+
+Spark lit les fichiers bruts dans \texttt{nyc\_raw}. Le contrat YAML fixe 20 colonnes et 14 règles
+portant notamment sur les dates, les zones, les distances et les montants. Il harmonise les noms de
+colonnes et conserve l'heure locale de New York. Pour les fichiers de 2024, il fixe à zéro le péage
+urbain encore absent du schéma. La validation ajoute les colonnes absentes prévues par le contrat,
+applique les valeurs par défaut puis contrôle les types et les règles métier. Les fichiers conformes
+et les rejets sont partitionnés par mois, ce qui facilite leur remplacement lors d'une relance.
+
+Les conversions font aussi l'objet d'un contrôle. Par exemple, convertir 1,5 passager en entier
+donnerait 1. La conversion inverse révèle la perte de précision et déclenche un rejet. Spark conserve
+chaque ligne rejetée dans \texttt{quarantine} avec tous ses motifs, ce qui permet de réexaminer les
+anomalies sans relancer la collecte.
+
+\subsection*{Deux usages pour les courses validées}
+
+Spark écrit les courses conformes dans \texttt{nyc\_clean}, par année et par mois. Le modèle apprend à
+partir de ces fichiers Parquet. En parallèle, Spark rattache les mêmes courses aux dimensions de
+l'entrepôt PostgreSQL. Le tableau de bord Streamlit interroge cet entrepôt et appelle l'API de
+prédiction pour les demandes de devis (figure~\ref{fig:archi}).
+
+% ---------------------------------------------------------------- qualité
+\section{Qualité des données \exo{exo 2}}
+
+Les journaux d'ingestion permettent de vérifier chaque mois que le nombre de lignes lues correspond à
+la somme des courses validées et rejetées. Une course qui enfreint plusieurs règles compte une seule
+fois dans le bilan.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Mois & Lignes lues & Validées & Rejetées & Taux de rejet \\
+\midrule
+Octobre 2024  & 3\,833\,771 & 3\,682\,339 & 151\,432 & 3,95\,\% \\
+Novembre 2024 & 3\,646\,369 & 3\,510\,434 & 135\,935 & 3,73\,\% \\
+Décembre 2024 & 3\,668\,371 & 3\,519\,528 & 148\,843 & 4,06\,\% \\
+Janvier 2025  & 3\,475\,226 & 3\,252\,954 & 222\,272 & 6,40\,\% \\
+Février 2025  & 3\,577\,543 & 3\,306\,752 & 270\,791 & 7,57\,\% \\
+Mars 2025     & 4\,145\,257 & 3\,827\,504 & 317\,753 & 7,67\,\% \\
+\midrule
+\textbf{Total} & \textbf{22\,346\,537} & \textbf{21\,099\,511} & \textbf{1\,247\,026} & \textbf{5,58\,\%} \\
+\bottomrule
+\end{tabular}
+\caption{Bilan d'ingestion des six mois, lu dans \texttt{ops.ingestion\_log}.}
+\label{tab:rejets}
+\end{table}
+
+\subsection*{Pourquoi les rejets augmentent-ils en janvier ?}
+
+Le taux de rejet passe de 3,91\,\% au dernier trimestre 2024 à 7,24\,\% au premier trimestre 2025.
+Les courses Flex Fare, dont le prix est fixé à la réservation, expliquent l'essentiel de la hausse.
+Entre décembre et mars, leur volume passe de 326\,291 à 916\,663 et la part rejetée pour montants
+négatifs de 3,1\,\% à 15,3\,\%.
+
+En février, 127\,864 des 127\,975 courses Flex Fare rejetées par cette règle présentent un tarif de
+base négatif et un total positif. Faute de convention documentée, nous les conservons en quarantaine.
+Cette décision peut sous-représenter ce segment dans les indicateurs et dans les données
+d'apprentissage.
+
+Mars présente aussi une anomalie propre à un fournisseur : 21\,481 courses du fournisseur 7 (Helix),
+apparu en décembre, ont une heure de dépose égale à l'heure de prise en charge et sont toutes rejetées
+par la règle de durée. La quarantaine isole ce défaut de saisie sans qu'il atteigne l'entrepôt.
+
+% ---------------------------------------------------------------- exo 3
+\section{Chargement et choix du schéma décisionnel \exo{exo 3}}
+
+Le chargement enregistre son état et les résultats des contrôles dans des tables de suivi. Les
+montants sont convertis en décimaux et les clés des dimensions sont vérifiées avant insertion. Ces
+informations alimentent la page de qualité du tableau de bord.
+
+Dans \texttt{fact\_trip}, chaque ligne représente une course. Le départ et l'arrivée référencent la
+même dimension géographique. Le schéma en flocon relie chaque zone à son arrondissement et à sa
+catégorie de service, ce qui centralise les libellés. Une relance remplace les faits du mois : après
+deux chargements de janvier, la table contient toujours 3\,252\,954 courses. Une interruption entre
+suppression et insertion reste toutefois possible ; le mois est alors marqué en échec et il suffit de
+le relancer.
+
+Sur la base de janvier, nous avons mesuré le temps nécessaire pour compter les courses et sommer les
+montants par arrondissement de départ :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Organisation des données & Temps \\
+\midrule
+Copie aplatie des faits & 1\,140 ms \\
+Flocon (retenu) & 1\,452 ms \\
+Étoile, dimension géographique aplatie & 2\,399 ms \\
+\bottomrule
+\end{tabular}
+\caption{Benchmark sur la base de janvier 2025 (un passage, hors construction des copies).}
+\end{table}
+
+La copie aplatie est la plus rapide, mais elle doit être construite et maintenue. Nous retenons le
+flocon pour la cohérence du référentiel ; ce test unique ne démontre pas qu'il est généralement plus
+rapide que l'étoile.
+
+% ---------------------------------------------------------------- exo 4
+\section{Tableau de bord \exo{exo 4}}
+
+Le tableau de bord lit l'entrepôt avec un compte en lecture seule. Il comporte cinq vues : vue
+générale, péage urbain, qualité des données, carte des zones et formulaire de devis.
+
+\subsection*{Contrôle sur la base de validation de janvier 2025}
+
+Chaque vue a été validée sur une base limitée à janvier 2025. La vue générale affiche un total arrondi
+de 88\,096\,229\dol{} et la vue du péage recense 2\,139\,672 courses en zone. La carte localise
+3\,244\,729 départs. Les 8\,225 départs sans polygone restent dans le total, sans affectation
+arbitraire à un quartier. La vue qualité retrouve les 222\,272 rejets du journal de janvier.
+
+\subsection*{Captures sur trois mois}
+
+Les captures des figures~\ref{fig:overview} à~\ref{fig:qualite} ont été prises sur la version finale, avec une base de trois mois (janvier à
+mars 2025). La vue générale compte 10\,387\,210 courses ; la carte place 10\,363\,838 départs et en
+laisse 23\,372 sans polygone, soit le même total ; la vue qualité affiche 810\,816 rejets, la somme
+exacte des trois mois du journal. Dans la vue du péage, la vitesse est la médiane des courses en zone
+de congestion (9,3 mph) : une moyenne serait faussée par quelques courses de durée quasi nulle. La version finale a aussi été
+vérifiée sur les six mois : la vue générale compte 21\,099\,511 courses et la vitesse médiane en zone
+reste de 9,3 mph.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.68\linewidth]{figures/overview.png}
+\caption{Vue générale : indicateurs, activité, moyens de paiement et demande par heure de prise en
+charge (janvier à mars 2025).}
+\label{fig:overview}
+
+\vspace{0.6em}
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/taxi-zones.png}
+  \caption{Carte des départs par zone TLC.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/urban-toll.png}
+  \caption{Péage urbain : recettes, courses en zone, vitesse médiane.}
+\end{subfigure}
+\caption{Carte des zones et suivi du péage urbain de Manhattan (janvier à mars 2025).}
+\label{fig:zones}
+
+\vspace{0.6em}
+\includegraphics[width=0.68\linewidth]{figures/data-quality.png}
+\caption{Vue qualité : dernier mois chargé, rejets cumulés et journal d'ingestion par mois.}
+\label{fig:qualite}
+\end{figure}
+
+% ---------------------------------------------------------------- exo 5
+\section{Prédiction du prix et mise en service \exo{exo 5}}
+
+Le devis vise le montant total diminué du pourboire, facultatif et absent des relevés de paiement en
+espèces. Le modèle utilise les zones de départ et d'arrivée, la distance, le créneau horaire, le tarif,
+le fournisseur et le nombre de passagers. Nous excluons la durée réelle, l'heure d'arrivée et les
+montants facturés pour éviter toute fuite d'information.
+
+\subsection*{Évaluation chronologique}
+
+Nous avons réglé les modèles sur février après apprentissage d'octobre à janvier. Le modèle final
+utilise un échantillon de 20\,\% des courses d'octobre à février, soit 3,44 millions après filtrage
+des valeurs aberrantes. Mars reste réservé au test final, qui couvre 3,81 millions de courses après
+filtrage.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Modèle & RMSE & MAE & Erreur abs. médiane & Biais & R² \\
+\midrule
+Grille tarifaire TLC & 7,45 & 4,88 & 3,50 & $-4{,}68$ & 0,83 \\
+Régression Ridge     & 4,95 & 2,84 & 1,88 & $-0{,}26$ & 0,92 \\
+\textbf{Gradient boosting (retenu)} & \textbf{3,93} & \textbf{1,98} & \textbf{1,20} & $\mathbf{-0{,}42}$ & \textbf{0,95} \\
+\bottomrule
+\end{tabular}
+\caption{Test sur tout mars 2025. Erreurs et biais en dollars américains ; un biais négatif indique
+une sous-estimation.}
+\end{table}
+
+La racine de l'erreur quadratique moyenne (RMSE) pénalise les écarts importants. Les trois méthodes
+satisfont l'objectif de 10\dol. Le gradient boosting réduit la RMSE de 47\,\% par rapport à la grille
+TLC et ramène l'erreur absolue moyenne (MAE) à 1,98\dol. Sur un échantillon de 20\,\% de mars, sa RMSE
+atteint toutefois 8,90\dol{} avec péage autoroutier et 24,08\dol{} pour les tarifs négociés.
+
+\subsection*{Du modèle au formulaire de devis}
+
+MLflow suit chaque entraînement : paramètres, métriques et versions du modèle sont enregistrés dans une
+base PostgreSQL distincte de l'entrepôt, et les modèles sont conservés dans RustFS. L'API FastAPI
+charge le modèle au démarrage et fournit une prédiction individuelle ou par lot (jusqu'à 1\,000
+courses), ainsi qu'un contrôle de disponibilité ; les demandes invalides sont rejetées avant la
+prédiction.
+
+Le formulaire du tableau de bord appelle cette API (figure~\ref{fig:devis}). Lors de l'essai
+d'intégration, avec un modèle d'essai (régression Ridge entraînée sur janvier 2025), il obtient un
+devis de 79,94\dol{} pour un trajet de Midtown (zone 161) à JFK (zone 132), de 17,5 miles, au tarif
+aéroport (code 2). Avec le modèle retenu (gradient boosting, enregistré dans le registre MLflow), le
+même formulaire renvoie 80,12\dol{} pour ce trajet un dimanche à 10\,h\,32. Le montant dépend des
+paramètres de la requête et du modèle chargé.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.58\linewidth]{figures/fare-quote.png}
+\caption{Formulaire de devis du tableau de bord, relié à l'API FastAPI.}
+\label{fig:devis}
+\end{figure}
+
+\subsection*{Surveillance après l'introduction du péage urbain}
+
+Evidently détecte une dérive sur 3 des 25 variables suivies entre les deux trimestres. Dans un essai
+distinct, un modèle entraîné en octobre et novembre affiche, pour les trajets internes à la zone, une
+RMSE de 4,20\dol{} en décembre puis de 2,50 à 2,80\dol{} après le 5 janvier. La saisonnalité empêche
+d'isoler l'effet du péage. Le suivi mensuel de l'erreur par segment doit donc guider le
+réentraînement.
+
+% ---------------------------------------------------------------- vérification
+\section{Vérification de la chaîne}
+
+Sur une copie neuve du dépôt, le chargement de janvier et février a pris 3 min 31 s, compilation
+comprise. Le tableau de bord a retrouvé les 6\,559\,706 courses validées et les 493\,063 rejets des
+deux mois. L'intégration continue exécute les 94 tests Scala et les 113 tests Python à chaque demande
+de fusion, ainsi que les scripts de l'entrepôt sur une base neuve.
+
+% ---------------------------------------------------------------- conclusion
+\section*{Conclusion}
+
+Les scripts de collecte, de validation et de prédiction sont accompagnés de tests automatisés. La
+configuration Docker, les commandes du Makefile et le suivi MLflow rendent la chaîne reproductible sur
+une machine disposant des dépendances nécessaires. Les traitements et le réentraînement restent
+déclenchés manuellement. Une planification mensuelle et une écriture transactionnelle des faits
+constituent des améliorations possibles.
+
+La chaîne relie chaque indicateur aux courses validées et conserve les rejets pour analyse. La
+priorité avant déploiement est de remplacer la distance du compteur par celle d'un calculateur
+d'itinéraire, puis de mesurer à nouveau l'erreur dans les conditions réelles de réservation.
+
+\vspace{0.8em}
+{\small
+\textbf{Liens.}
+Code : \href{https://github.com/amasmoudi-tech/projet_big_data_cytech_26}{github.com/amasmoudi-tech/projet\_big\_data\_cytech\_26}
+\quad·\quad
+Données : \href{https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page}{NYC TLC Trip Record Data}}
+
+\end{document}
