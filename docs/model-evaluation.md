@@ -157,6 +157,9 @@ baseline RMSE is that of the constant May baseline on the same served trips:
 | Gradient boosting | Inbound | unsupported | 400 | 0 | 0.0000 | n/a | n/a | n/a | n/a |
 | Gradient boosting | Outbound | unsupported | 17,563 | 0 | 0.0000 | n/a | n/a | n/a | n/a |
 
+On the internal June trips, the constant May baseline has an MAE of 14.1072 USD and an R²
+of -0.000008. Its R² is just below zero because it predicts the May mean, not the June mean.
+
 | Candidate | Served trips | Servable trips | Servable coverage | Eligible trips | Dataset coverage |
 |---|---:|---:|---:|---:|---:|
 | Zone-pair mean | 3,796,221 | 3,814,184 | 0.9953 | 3,822,922 | 0.9930 |
@@ -230,6 +233,9 @@ observed and predicted amounts:
 | Frozen model | Internal | yes | 3,487,800 | 3,487,800 | 1.0000 | 10.0389 | 5.3536 | 0.7633 | 20.6441 |
 | Frozen model | Inbound | unsupported | 477 | 0 | 0.0000 | n/a | n/a | n/a | n/a |
 | Frozen model | Outbound | unsupported | 19,303 | 0 | 0.0000 | n/a | n/a | n/a | n/a |
+
+On the served July trips, the constant May baseline has an MAE of 13.8521 USD and an R²
+of -0.0008.
 
 | Scope | Served trips | RMSE | MAE | R² |
 |---|---:|---:|---:|---:|

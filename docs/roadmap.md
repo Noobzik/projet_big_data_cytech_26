@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 20 December 2026, M8.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1 to M6.3, M8.1, and the optional tasks M7.1 and M7.2. The other optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 20 December 2026, M8.3 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1 to M6.3, M8.1 and M8.2, and the optional tasks M7.1 and M7.2. The other optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,8 +14,8 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **20 December 2026**, **M1, M2, M4, M5, M6, tasks M3.1 to M3.3 and M8.1, and the optional
-tasks M7.1 and M7.2 are complete**.
+As of **20 December 2026**, **M1, M2, M4, M5, M6, tasks M3.1 to M3.3, M8.1 and M8.2, and the
+optional tasks M7.1 and M7.2 are complete**.
 M2 covers source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
@@ -33,7 +33,8 @@ M7.1 schedules the direct retrieval, the warehouse scripts, and the validation j
 branches in one Airflow DAG.
 M7.2 estimates one request with the versioned model on an optional interactive page.
 M8.1 reproduces the complete workflow on the three months and accepts it.
-**M8.2 is ready to start** because its prerequisite is complete.
+M8.2 consolidates the results, the dashboard screenshots, and the limits in the final report.
+**M8.3 is ready to start** because its prerequisite is complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
 Gantt record this status without changing its dependency steps. Other tasks remain
 uncompleted.
@@ -339,6 +340,13 @@ a memory error and found the 11,458,193 rows of both branches equal row by row. 
 stays **10.0389 USD**, above the 10 USD target, and the M8.2 report presents the miss as a
 limitation. The acceptance found no blocking or major defect, and it
 records two minor findings, two observations, and this open point.
+
+**M8.2 is complete.** The [final report](report/report.pdf), verified on **20 December 2026**,
+describes the five required exercises in seven sections, from data retrieval to fare prediction.
+It presents the architecture, the choices of each exercise, dashboard screenshots, the measured
+results, and the limits. It keeps RMSE as the metric and presents the July RMSE of
+**10.0389 USD**, above the 10 USD target, as a limitation. Its three appendices hold more
+dashboard views, the evaluation protocol, and the two optional extensions M7.1 and M7.2.
 
 ## Transversal Activities
 
