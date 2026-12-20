@@ -45,8 +45,10 @@ with it, without RustFS, PostgreSQL, or Spark, verified on 18 December 2026. The
 [inference guide](exo5_ml_prediction_service/README.md#inference) gives the commands.
 M6 is complete. M8.1 reproduced the complete workflow on the three months from an export of
 the repository, on the host and on the Spark cluster, and was verified on 19 December 2026. The
-[workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2 is ready
-to start. M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
+[workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2
+consolidates the results, the dashboard screenshots, and the limits in the
+[final report](docs/report/report.pdf), verified on 20 December 2026. M8.3 is ready to start.
+M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
 both branches in one scheduled Airflow DAG, verified on 19 December 2026.
 The optional M7.2 estimates one request with the versioned model on an
 [interactive page](exo5_ml_prediction_service/README.md#interactive-page), offline, verified on
@@ -91,6 +93,9 @@ selected model, and its July scores.
 
 See the [workflow acceptance](docs/workflow-acceptance.md) for the commands that reproduce the
 complete workflow on the three months, with the expected and measured result of each step.
+
+See the [final report](docs/report/report.pdf) for the architecture, the choices of each exercise,
+the dashboard screenshots, the measured results, and the limits.
 
 ## Setup
 
