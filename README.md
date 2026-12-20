@@ -48,6 +48,9 @@ the repository, on the host and on the Spark cluster, and was verified on 19 Dec
 [workflow acceptance](docs/workflow-acceptance.md) gives its commands and results. M8.2 is ready
 to start. M7.1 runs the direct retrieval, the warehouse scripts, and the validation job with
 both branches in one scheduled Airflow DAG, verified on 19 December 2026.
+The optional M7.2 estimates one request with the versioned model on an
+[interactive page](exo5_ml_prediction_service/README.md#interactive-page), offline, verified on
+20 December 2026.
 
 ## Project Structure
 
@@ -144,7 +147,7 @@ uv run --locked flake8 .
 
 These checks require no Docker services or taxi data. The dashboard declares
 Altair, PyArrow, psycopg, and Streamlit. The prediction service declares NumPy,
-PyArrow, scikit-learn, and tzdata.
+PyArrow, scikit-learn, Streamlit, and tzdata.
 
 Stop the infrastructure while retaining the RustFS and PostgreSQL data volumes:
 

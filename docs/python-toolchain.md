@@ -8,7 +8,9 @@ requires, builds the charts of the dashboard. The prediction project declares
 NumPy 2.5.5, PyArrow 26.0.1, scikit-learn 1.10.0, and tzdata 2026.6 as runtime
 dependencies. The first three read the cleaned months and fit and score the
 models of M6.2. tzdata gives inference the New York time zone rules when the
-system has no time zone database.
+system has no time zone database. The prediction project also declares
+Streamlit 1.68.0, the version of the dashboard project, for the interactive page
+of M7.2.
 
 ## Shared Versions
 

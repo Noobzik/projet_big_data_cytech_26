@@ -1,6 +1,6 @@
 # Project Roadmap
 
-[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 19 December 2026, M8.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1 to M6.3, M8.1, and the optional task M7.1. The other optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
+[![Detailed project Gantt showing 26 tasks across M1–M8 and illustrative dependency steps 00–10. As of 20 December 2026, M8.2 is ready to start, and milestones M1 and M2 with tasks M1.1 to M1.3 and M2.1 to M2.4 are complete, as are tasks M3.1 to M3.3, M4.1 to M4.4, M5.1 to M5.3, M6.1 to M6.3, M8.1, and the optional tasks M7.1 and M7.2. The other optional extensions and three transversal activities remain on the roadmap.](diagrams/roadmap-gantt.svg)](diagrams/roadmap-gantt.svg)
 
 [Editable Excalidraw source](diagrams/roadmap-gantt.excalidraw).
 
@@ -14,8 +14,8 @@ Build a reproducible pipeline using yellow taxi records for **May, June, and Jul
 
 The tasks below provide a basis for allocation between both collaborators. Each task has a stable ID, an expected output, and explicit prerequisites. A prerequisite's accepted output must be available before the dependent task can be completed. Planned dates, effort estimates, and owners remain unset.
 
-As of **19 December 2026**, **M1, M2, M4, M5, M6, tasks M3.1 to M3.3 and M8.1, and the optional
-task M7.1 are complete**.
+As of **20 December 2026**, **M1, M2, M4, M5, M6, tasks M3.1 to M3.3 and M8.1, and the optional
+tasks M7.1 and M7.2 are complete**.
 M2 covers source identification, local retrieval, RustFS publication, and direct retrieval.
 M3.1 defines the cleaned data contract, and M3.2 applies it to the raw files in Spark.
 M3.3 publishes the accepted rows as cleaned Parquet.
@@ -31,6 +31,7 @@ M6.2 trains, compares, and tests the models as it requires, and M6.3 saves the t
 estimates the fare of one request with it. M6 covers tasks M6.1 to M6.3.
 M7.1 schedules the direct retrieval, the warehouse scripts, and the validation job with both
 branches in one Airflow DAG.
+M7.2 estimates one request with the versioned model on an optional interactive page.
 M8.1 reproduces the complete workflow on the three months and accepts it.
 **M8.2 is ready to start** because its prerequisite is complete.
 Ready does not mean implementation has begun. Completion and readiness labels in the
@@ -307,6 +308,16 @@ May, June, and July, and the replays reused the raw objects without a TLC reques
 duplicate. A run without the exercise 1 jar failed in its first task and started no other
 task. The Airflow UI and the Spark master UI show each run, and the
 [architecture](architecture.md#decisions) records the decisions D36 to D45.
+
+**M7.2 is complete.** The [interactive page](../exo5_ml_prediction_service/README.md#interactive-page),
+verified on **20 December 2026**, estimates one request from a Streamlit form at
+`127.0.0.1:8502` with the versioned model `exo5_ml_prediction_service/models/fare-v1.zip`, without
+RustFS, PostgreSQL, Spark, or network. It passes the four request fields to the inference code of
+M6.3 and shows the estimate rounded to the cent, **98.36 USD** for the internal example as
+`predict.py` prints it, or the refusal reason without an amount. It shows the candidate and the July
+scores of the manifest, with an RMSE of 10.0389 USD, above the 10 USD target. It has no upload and
+no path field, and an unusable archive shows an error without an amount. The
+[architecture](architecture.md#decisions) records the decisions D46 to D51.
 
 ### M8. Final Delivery
 
