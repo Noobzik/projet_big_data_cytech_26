@@ -44,12 +44,14 @@ From the repository root, once the tag exists:
 
 ```bash
 mkdir -p build
-git archive --format=zip --prefix=ING3_IAA_GB_BD/ -o build/ING3_IAA_GB_BD.zip submission
+TZ=UTC git archive --format=zip --prefix=ING3_IAA_GB_BD/ -o build/ING3_IAA_GB_BD.zip submission
 ```
 
 `.gitignore` ignores `build/`, so the ZIP never enters the repository. `git archive` writes the
-commit identifier as the comment of the ZIP and the commit time as the time of each file, so a
-rebuild of the same commit with the same Git gives the same bytes. Check the ZIP:
+commit identifier as the comment of the ZIP and the commit time as the time of each file. The ZIP
+format stores that time in the local time zone, and `TZ=UTC` removes this dependence on the host.
+A rebuild of the same commit with the same version of Git and `TZ=UTC` gives the same bytes.
+Check the ZIP:
 
 ```bash
 unzip -Z1 build/ING3_IAA_GB_BD.zip | grep -v '/$' | sed 's|^ING3_IAA_GB_BD/||' | sort > build/zip-files.txt
@@ -68,26 +70,53 @@ shasum -a 256 build/ING3_IAA_GB_BD.zip
 ## Verification
 
 On **20 December 2026**, on macOS ARM64 with Git 2.54.0, an archive of the tree of this task
-was built with the command above, from the tree instead of the tag:
+was built with the `git archive` options above, from the tree instead of the tag:
 
 - It held 350 files, exactly those of `git ls-files`, in 7.6 MB. It held no `.env`, no
     file of `data/`, and no `target/`, `build/`, `.venv/`, or cache folder.
 - The three shell scripts of `exo3_sql_olap/tests/` kept their executable mode.
 - Every file name was ASCII, and the longest path, with the folder, had 102 characters.
-- Two archives of commit `1d8ec01`, built one after the other, had the same SHA-256.
+- Two archives of commit `1d8ec01` built with `TZ=UTC` had the same SHA-256. Archives of the
+    same commit built in the Europe/Paris and America/New_York time zones had two other digests.
 
 Extracted into a new folder outside the repository, with JDK 21.0.12, sbt 2.0.9, UV 0.12.17,
 and CPython 3.14.7, the copy passed the ordinary suites of the
-[workflow acceptance](workflow-acceptance.md#suites-without-services), without any service:
+[workflow acceptance](workflow-acceptance.md#suites-without-services), without any service.
+Inside `exo1_data_retrieval` and `exo2_data_ingestion`:
+
+```bash
+sbt --batch 'compile; testFull; shutdown'
+```
+
+From the root of the copy:
+
+```bash
+./exo3_sql_olap/tests/runner_test.sh
+```
+
+Inside `exo4_dashboard`, `exo5_ml_prediction_service`, and `exo6_orchestration`, with
+`marimo check` in `exo4_dashboard` only and `uv lock --check` in `exo5_ml_prediction_service`
+only:
+
+```bash
+uv sync --locked
+uv run --locked pytest
+uv run --locked flake8 .
+uv run --locked marimo check notebooks/cleaned_exploration.py notebooks/toolchain_smoke.py
+uv lock --check
+```
 
 | Module | Check | Measured |
 |---|---|---|
-| exo1 | `sbt --batch 'compile; testFull; shutdown'` | 70 passed, 0 failed |
-| exo2 | `sbt --batch 'compile; testFull; shutdown'` | 180 passed, 0 failed |
-| exo3 | `./exo3_sql_olap/tests/runner_test.sh` | `runner_test.sh: 12 cases passed` |
-| exo4 | `uv sync --locked`, `pytest`, `flake8`, `marimo check` | 308 passed, 32 live tests deselected, no output from `flake8` and `marimo check` |
-| exo5 | `uv sync --locked`, `pytest`, `flake8`, `uv lock --check` | 533 passed, 4 live tests deselected, no output from `flake8`, lock file up to date |
-| exo6 | `uv sync --locked`, `pytest`, `flake8` | 39 passed, no output from `flake8` |
+| exo1 | `testFull` | 70 passed, 0 failed |
+| exo2 | `testFull` | 180 passed, 0 failed |
+| exo3 | `runner_test.sh` | `runner_test.sh: 12 cases passed` |
+| exo4 | `pytest` | 308 passed, 32 live tests deselected |
+| exo4 | `flake8`, `marimo check` | No output |
+| exo5 | `pytest` | 533 passed, 4 live tests deselected |
+| exo5 | `flake8`, `uv lock --check` | No output from `flake8`, lock file up to date |
+| exo6 | `pytest` | 39 passed |
+| exo6 | `flake8` | No output |
 
 `scalafmt --check` did not run, since no Scala or sbt file changed after the M8.1 rerun on
 `60b0eff`. Extraction on Windows and Linux was not tested.
@@ -96,18 +125,30 @@ and CPython 3.14.7, the copy passed the ordinary suites of the
 
 After the merge of the M8.3 pull request, before 06:00 on 21 December 2026:
 
-1. Tag the merge commit and push the tag:
+1. Tag the merge commit of the M8.3 pull request, #52, rather than the head of `main`, so a
+    later merge does not change the submitted state. `git log` prints the subject
+    `Merge pull request #52` before the tag is created:
 
     ```bash
-    git switch main
-    git pull --ff-only
-    git tag -a submission -m "Submission of 21 December 2026"
+    git fetch origin
+    merge=$(gh pr view 52 --json mergeCommit --jq .mergeCommit.oid)
+    git log -1 --format='%H %s' "$merge"
+    git tag -a submission -m "Submission of 21 December 2026" "$merge"
     git push origin submission
     ```
 
 2. Build and check the ZIP as [Source ZIP](#source-zip) gives.
-3. On the Teams assignment, deposit `docs/report/report.pdf` and `build/ING3_IAA_GB_BD.zip`.
-4. Email the teacher, at the address of the [assignment](instructions/instructions.pdf), with
-    the report attached and the link <https://github.com/mcrayssac/ING3_IAA_GB_BD/tree/submission>.
-5. Record the SHA-256 of the ZIP and the time of both deposits in the M8.3 issue, and check the
-    Teams item of the M8.3 pull request.
+3. Extract the report from the tag, so that Teams and the email receive the copy held by the ZIP
+    rather than a local file:
+
+    ```bash
+    git cat-file blob submission:docs/report/report.pdf > build/report.pdf
+    shasum -a 256 build/report.pdf
+    ```
+
+4. On the Teams assignment, deposit `build/report.pdf` and `build/ING3_IAA_GB_BD.zip`.
+5. Email the teacher, at the address of the [assignment](instructions/instructions.pdf), with
+    `build/report.pdf` attached and the link
+    <https://github.com/mcrayssac/ING3_IAA_GB_BD/tree/submission>.
+6. Record the SHA-256 of the ZIP and of the report and the time of both deposits in the M8.3
+    issue, and check the Teams item of the M8.3 pull request.
