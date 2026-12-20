@@ -295,7 +295,7 @@ est dans `reports/exo5-derive-peage.html`.
 
 | Colonne | Score | Lecture |
 |---|---|---|
-| `cbd_congestion_fee` | 0,59 | 0 $ avant, 0,75 $ sur 73 % des courses après |
+| `cbd_congestion_fee` | 0,59 | 0 $ avant, 0,75 $ sur 72 % des courses après |
 | `cbd_trip` | 0,58 | variable du modèle, toujours fausse avant le 5 janvier |
 | `fare_amount` | 0,10 | tarif au compteur moyen : 20,10 $ → 18,33 $ |
 
@@ -379,9 +379,12 @@ uv run python drift.py                         # rapport Evidently, environ 1 mi
 uv run python toll_effect.py                   # démo du péage, moins d'une minute
 ```
 
-Pour que le dashboard Docker joigne l'API, la lancer avec
-`--host 0.0.0.0 --port 8000` : sans `--host`, uvicorn n'écoute que sur la
-machine hôte et le conteneur ne peut pas l'atteindre.
+Le dashboard Docker joint l'API par `host.docker.internal:8000`. Avec Docker
+Desktop (Windows, macOS), la commande ci-dessus suffit : vérifié sous
+Windows, le conteneur obtient le devis. Sur Linux, l'adresse passe par la
+passerelle du réseau Docker (`host-gateway`) : lancer alors l'API avec
+`--host 0.0.0.0`, sinon uvicorn n'écoute que sur `127.0.0.1` et le
+conteneur ne peut pas l'atteindre.
 
 Interface MLflow : http://localhost:5001 (définir
 `MLFLOW_TRACKING_URI=http://localhost:5001` dans le `.env`).
