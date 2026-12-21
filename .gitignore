@@ -1,0 +1,24 @@
+# Données (trop volumineuses pour git)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+
+# Scala / sbt
+target/
+project/target/
+project/project/
+.bsp/
+.idea/
+.metals/
+.bloop/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+**/models/*.joblib
+
+# Exercice 6 : jars générés par airflow/build_jars.sh
+airflow/jars/

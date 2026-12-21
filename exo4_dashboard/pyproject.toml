@@ -1,0 +1,22 @@
+[project]
+name = "nyc-taxi-dashboard"
+version = "0.1.0"
+description = "Exercice 4 : application Streamlit NYC Taxi Analytics (BI sur le Data Warehouse, ML et Data Engineering)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.40",
+    "pandas>=2.2",
+    "plotly>=5.24",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "nyc-taxi-ui",
+    "taxi-fare",
+]
+
+[dependency-groups]
+dev = ["flake8>=7.1"]
+
+[tool.uv.sources]
+nyc-taxi-ui = { path = "../ui_kit", editable = true }
+taxi-fare = { path = "../exo5_ml_prediction_service", editable = true }

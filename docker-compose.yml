@@ -19,6 +19,29 @@ services:
     networks:
         - spark-net
 
+  # Data Warehouse (exercices 2 et 3) : creation.sql puis insertion.sql sont
+  # exécutés automatiquement (ordre alphabétique) au premier démarrage du volume.
+  postgres:
+    image: postgres:17
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "5433:5432"  # 5433 côté hôte : évite le conflit avec un PostgreSQL local
+    environment:
+      - POSTGRES_DB=nyc_dwh
+      - POSTGRES_USER=dwh
+      - POSTGRES_PASSWORD=dwh
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dwh -d nyc_dwh"]
+      interval: 5s
+      retries: 10
+    networks:
+      - spark-net
+
   spark-master:
     image: apache/spark:4.2.0
     container_name: spark-master
@@ -67,9 +90,47 @@ services:
     networks:
       - spark-net
 
+  # Exercice 6 (option) : orchestration de l'intégration avec Airflow.
+  # Lancement : docker compose --profile orchestration up -d --build airflow
+  # puis http://localhost:8090 (admin / admin). Prérequis : bash airflow/build_jars.sh
+  airflow:
+    build: ./airflow
+    image: nyc-taxi-airflow:2.10.5
+    container_name: airflow
+    hostname: airflow
+    profiles: ["orchestration"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    ports:
+      - "8090:8080"  # 8080 est déjà pris par le master Spark
+    environment:
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/state/airflow.db
+      - AIRFLOW__WEBSERVER__WORKERS=2
+      - AIRFLOW_CONN_NYC_DWH=postgresql://dwh:dwh@postgres:5432/nyc_dwh
+    command: >
+      bash -c "airflow db migrate &&
+      (airflow users create --username admin --password admin --firstname Admin
+      --lastname NYC --role Admin --email admin@example.org || true) &&
+      exec airflow standalone"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/jars:/opt/airflow/jars:ro
+      - airflow-state:/opt/airflow/state
+      - airflow-logs:/opt/airflow/logs
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  postgres-data:
+  airflow-state:
+  airflow-logs:

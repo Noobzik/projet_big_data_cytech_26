@@ -1,0 +1,36 @@
+{
+  "train_months": [
+    "2025-01"
+  ],
+  "test_months": [
+    "2025-02"
+  ],
+  "train_rows": 3328529,
+  "test_rows": 3389112,
+  "training_seconds": 26.9,
+  "features": [
+    "trip_distance",
+    "pu_location_id",
+    "do_location_id",
+    "pickup_hour",
+    "pickup_dow",
+    "is_weekend",
+    "rate_code_id",
+    "payment_type",
+    "vendor_id",
+    "passenger_count",
+    "pu_airport",
+    "do_airport",
+    "same_zone"
+  ],
+  "baseline_mean": {
+    "rmse": 19.512,
+    "mae": 12.2727,
+    "r2": -0.0001
+  },
+  "model": {
+    "rmse": 5.3478,
+    "mae": 2.7411,
+    "r2": 0.9249
+  }
+}
