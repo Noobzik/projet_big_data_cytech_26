@@ -1,0 +1,43 @@
+docker compose up -d
+
+# ---------- 1. RustFS : bucket ----------
+# via la console http://localhost:9001 (rustfsadmin / rustfsadmin)
+# ou en ligne de commande :
+export AWS_ACCESS_KEY_ID=rustfsadmin
+export AWS_SECRET_ACCESS_KEY=rustfsadmin
+aws s3api create-bucket --bucket nyc-raw \
+  --endpoint-url http://localhost:9000 --region us-east-1
+aws s3 ls --endpoint-url http://localhost:9000
+
+
+java -version
+# doit renvoyer 21
+
+#Exo 1 : données brutes dans le bucket ----------
+cd exo1
+sbt "runMain Main"
+
+#Exo 2 : nettoyage puis import Postgres ----------
+cd ../exo2
+sbt -batch "runMain Main"
+PGPASSWORD=admin sbt "runMain ImportPostgres"
+
+
+#Exo 3 : entrepôt en flocon ----------
+cd ..
+docker exec -i postgres-db psql -U admin -d nyc_taxi_dw < exo3_sql_olap/sql/creation.sql
+
+# dim_location depuis le CSV des zones TLC
+docker cp taxi_zone_lookup.csv postgres-db:/tmp/zones.csv
+docker exec -i postgres-db psql -U admin -d nyc_taxi_dw <<'EOF'
+CREATE TEMP TABLE zones_tmp (locationid int, borough text, zone text, service_zone text);
+COPY zones_tmp FROM '/tmp/zones.csv' WITH (FORMAT csv, HEADER true);
+INSERT INTO dw.dim_location (location_key, source_location_id, zone_name, borough, service_zone)
+SELECT locationid, locationid, zone, borough, service_zone FROM zones_tmp
+ON CONFLICT (source_location_id) DO NOTHING;
+EOF
+
+docker exec -i postgres-db psql -U admin -d nyc_taxi_dw < exo3_sql_olap/sql/insertion.sql
+docker exec -i postgres-db psql -U admin -d nyc_taxi_dw < exo3_sql_olap/sql/transformation.sql
+
+docker exec -i postgres-db psql -U admin -d nyc_taxi_dw -c "SELECT count(*) FROM dw.fact_trip;"

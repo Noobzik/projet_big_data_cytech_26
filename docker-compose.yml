@@ -1,23 +1,22 @@
 services:
-
   rustfs:
     image: rustfs/rustfs:latest
     container_name: rustfs
     hostname: rustfs
     ports:
-        - "9000:9000"  # S3 API
-        - "9001:9001"  # Web console
+      - "9000:9000"
+      - "9001:9001"
     environment:
-        - RUSTFS_ADDRESS=0.0.0.0:9000
-        - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
-        - RUSTFS_CONSOLE_ENABLE=true
-        - RUSTFS_ACCESS_KEY=rustfsadmin
-        - RUSTFS_SECRET_KEY=rustfsadmin
-        - RUSTFS_VOLUMES=/data
+      - RUSTFS_ADDRESS=0.0.0.0:9000
+      - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
+      - RUSTFS_CONSOLE_ENABLE=true
+      - RUSTFS_ACCESS_KEY=rustfsadmin
+      - RUSTFS_SECRET_KEY=rustfsadmin
+      - RUSTFS_VOLUMES=/data
     volumes:
-        - rustfs-data:/data
+      - rustfs-data:/data
     networks:
-        - spark-net
+      - spark-net
 
   spark-master:
     image: apache/spark:4.2.0
@@ -67,9 +66,26 @@ services:
     networks:
       - spark-net
 
+  postgres-db:
+    image: postgres:15
+    container_name: postgres-db
+    hostname: postgres-db
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin
+      #- POSTGRES_MULTIPLE_DATABASES=nyc_raw,nyc_warehouse
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  pg-data:
