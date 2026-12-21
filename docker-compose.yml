@@ -1,75 +1,35 @@
 services:
-
   rustfs:
-    image: rustfs/rustfs:latest
-    container_name: rustfs
-    hostname: rustfs
-    ports:
-        - "9000:9000"  # S3 API
-        - "9001:9001"  # Web console
+    image: rustfs/rustfs:1.0.7
+    command: ["/data"]
     environment:
-        - RUSTFS_ADDRESS=0.0.0.0:9000
-        - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
-        - RUSTFS_CONSOLE_ENABLE=true
-        - RUSTFS_ACCESS_KEY=rustfsadmin
-        - RUSTFS_SECRET_KEY=rustfsadmin
-        - RUSTFS_VOLUMES=/data
+      RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY}"
+      RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY}"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:${RUSTFS_API_PORT}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT}:9001"
     volumes:
-        - rustfs-data:/data
-    networks:
-        - spark-net
+      - rustfs_data:/data
 
-  spark-master:
-    image: apache/spark:4.2.0
-    container_name: spark-master
-    hostname: spark-master
-    ports:
-      - "8080:8080"
-      - "7077:7077"
+  postgres:
+    image: postgres:16.16-bookworm
     environment:
-      - SPARK_NO_DAEMONIZE=true
-    entrypoint: ["/opt/spark/bin/spark-class"]
-    command: ["org.apache.spark.deploy.master.Master"]
-    networks:
-      - spark-net
-
-  spark-worker-1:
-    image: apache/spark:4.2.0
-    container_name: spark-worker-1
-    hostname: spark-worker-1
-    depends_on:
-      - spark-master
+      POSTGRES_DB: "${POSTGRES_DB}"
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
     ports:
-      - "8081:8081"
-    environment:
-      - SPARK_NO_DAEMONIZE=true
-      - SPARK_WORKER_CORES=2
-      - SPARK_WORKER_MEMORY=2g
-    entrypoint: ["/opt/spark/bin/spark-class"]
-    command: ["org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
-    networks:
-      - spark-net
-
-  spark-worker-2:
-    image: apache/spark:4.2.0
-    container_name: spark-worker-2
-    hostname: spark-worker-2
-    depends_on:
-      - spark-master
-    ports:
-      - "8082:8081"
-    environment:
-      - SPARK_NO_DAEMONIZE=true
-      - SPARK_WORKER_CORES=2
-      - SPARK_WORKER_MEMORY=2g
-    entrypoint: ["/opt/spark/bin/spark-class"]
-    command: ["org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
-    networks:
-      - spark-net
-
-networks:
-  spark-net:
-    driver: bridge
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
-  rustfs-data:
+  rustfs_data:
+  postgres_data:
