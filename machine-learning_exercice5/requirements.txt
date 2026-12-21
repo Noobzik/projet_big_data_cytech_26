@@ -1,0 +1,7 @@
+pandas
+pyarrow
+scikit-learn>=1.4
+joblib
+pytest
+flake8
+pyment

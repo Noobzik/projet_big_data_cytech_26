@@ -1,0 +1,6 @@
+# Dépendances ajoutées à l'image Airflow (installées avec la version d'Airflow figée)
+boto3
+pyarrow
+psycopg2-binary
+pytest
+flake8

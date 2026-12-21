@@ -1,0 +1,112 @@
+# Exercice 6 : Airflow pour orchestrer les jobs Spark des exercices 1 et 2.
+# A lancer APRES le docker-compose.yml de la racine (RustFS + PostgreSQL) :
+# les conteneurs Airflow rejoignent son réseau pour joindre « rustfs » et
+# « postgres » par leur nom.
+name: nyc-airflow
+
+x-airflow-common: &airflow-common
+  build: .
+  image: nyc-airflow:3.4.1
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__API_AUTH__JWT_SECRET: nyc-taxi-local-jwt-secret-change-me
+    AIRFLOW__API__SECRET_KEY: nyc-taxi-local-secret-change-me
+    # Usage local : pas d'écran de connexion, tout le monde est admin.
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Paris
+    # Projet monté dans le conteneur + connexions lues par les jobs Scala
+    PROJECT_DIR: /opt/project
+    RUSTFS_ENDPOINT: http://rustfs:9000
+    RUSTFS_ACCESS_KEY: rustfsadmin
+    RUSTFS_SECRET_KEY: rustfsadmin123
+    # sans reWriteBatchedInserts, sinon l'insertion se bloque (voir README)
+    POSTGRES_URL: jdbc:postgresql://postgres:5432/nyc_dwh
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: nyc_dwh
+    POSTGRES_USER: bigdata
+    POSTGRES_PASSWORD: bigdata123
+    SBT_OPTS: -Xmx1g
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./tests:/opt/airflow/tests
+    - ./setup.cfg:/opt/airflow/setup.cfg
+    - airflow_logs:/opt/airflow/logs
+    - ..:/opt/project
+    - sbt_cache:/home/airflow/.sbt
+    - ivy_cache:/home/airflow/.ivy2
+    - coursier_cache:/home/airflow/.cache/coursier
+  networks: [default, bigdata]
+  depends_on: &airflow-depends
+    airflow-db:
+      condition: service_healthy
+
+services:
+  airflow-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    command: db migrate
+    restart: "no"
+
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 15s
+      retries: 10
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+networks:
+  # Réseau créé par le docker-compose.yml de la racine (dossier projet-bigdata)
+  bigdata:
+    external: true
+    name: ${BIGDATA_NETWORK:-projet-bigdata_default}
+
+volumes:
+  airflow_db:
+  airflow_logs:
+  sbt_cache:
+  ivy_cache:
+  coursier_cache:

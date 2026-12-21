@@ -1,0 +1,11 @@
+source:
+  type: postgres
+  config:
+    host_port: localhost:5432
+    database: nyc_dwh
+    username: bigdata
+    password: bigdata123
+sink:
+  type: datahub-rest
+  config:
+    server: http://localhost:18080
