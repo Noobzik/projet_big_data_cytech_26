@@ -1,0 +1,21 @@
+[project]
+name = "exo5-ml-prediction-service"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "joblib>=1.6.0",
+    "pandas>=2.3.3",
+    "pyarrow>=25.0.1",
+    "s3fs>=2026.9.0",
+    "scikit-learn>=1.7.2",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.4.1",
+    "pyment>=0.3.3",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

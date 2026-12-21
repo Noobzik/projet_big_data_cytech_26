@@ -1,0 +1,16 @@
+[project]
+name = "exo4-dashboard"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "altair>=5.4.0",
+    "pandas>=2.3.3",
+    "psycopg2-binary>=2.9.13",
+    "sqlalchemy>=2.0.0",
+    "streamlit>=1.68.0",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.4.1",
+]

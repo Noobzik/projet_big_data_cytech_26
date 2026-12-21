@@ -1,0 +1,16 @@
+# Scala / sbt
+target/
+**/project/project/
+.bsp/
+spark-warehouse/
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+model.joblib
+# Données volumineuses (le CSV des zones dans data/external reste versionné)
+data/raw/
+# Éditeurs
+.idea/
+.vscode/
