@@ -1,0 +1,18 @@
+source:
+  type: s3
+  config:
+    path_specs:
+      - include: "s3://datalake/nyc_raw/*.parquet"
+      - include: "s3://datalake/nyc_clean/{table}/*.parquet"
+    aws_config:
+      aws_access_key_id: rustfsadmin
+      aws_secret_access_key: rustfsadmin123
+      aws_region: us-east-1
+      aws_endpoint_url: http://localhost:9000
+      aws_advanced_config:
+        s3:
+          addressing_style: path
+sink:
+  type: datahub-rest
+  config:
+    server: http://localhost:18080

@@ -1,0 +1,13 @@
+[project]
+name = "machine-learning-exercice5"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "flake8>=7.5.0",
+    "joblib>=1.6.0",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pyment>=0.3.3",
+    "pytest>=9.2.0",
+    "scikit-learn>=1.4",
+]
