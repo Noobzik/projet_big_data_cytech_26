@@ -1,4 +1,12 @@
+# Same layout as the course template (Noobzik/projet_big_data_cytech_26) + our additions below.
+#   docker compose up -d                      -> RustFS + PostgreSQL
+#   docker compose --profile cluster up -d    -> + Spark master and 2 workers (as in the template)
+#   docker compose --profile tools up -d      -> + pgAdmin
+#   docker compose down [-v]                  -> stop [and wipe all data]
+
 services:
+
+  # ---------- From the template ----------
 
   rustfs:
     image: rustfs/rustfs:latest
@@ -6,7 +14,7 @@ services:
     hostname: rustfs
     ports:
         - "9000:9000"  # S3 API
-        - "9001:9001"  # Web console
+        - "9001:9001"  # Web console -> http://localhost:9001/rustfs/console/
     environment:
         - RUSTFS_ADDRESS=0.0.0.0:9000
         - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
@@ -23,6 +31,7 @@ services:
     image: apache/spark:4.2.0
     container_name: spark-master
     hostname: spark-master
+    profiles: ["cluster"]
     ports:
       - "8080:8080"
       - "7077:7077"
@@ -37,6 +46,7 @@ services:
     image: apache/spark:4.2.0
     container_name: spark-worker-1
     hostname: spark-worker-1
+    profiles: ["cluster"]
     depends_on:
       - spark-master
     ports:
@@ -54,6 +64,7 @@ services:
     image: apache/spark:4.2.0
     container_name: spark-worker-2
     hostname: spark-worker-2
+    profiles: ["cluster"]
     depends_on:
       - spark-master
     ports:
@@ -67,9 +78,71 @@ services:
     networks:
       - spark-net
 
+  # ---------- Our additions ----------
+
+  # Creates the buckets once RustFS is up (one-shot container)
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    container_name: rustfs-init
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: >
+      sh -c "
+      for i in 1 2 3 4 5 6 7 8 9 10; do
+        aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1 && break; sleep 3;
+      done;
+      aws --endpoint-url http://rustfs:9000 s3 mb s3://${S3_BUCKET_RAW:-nyc-raw} || true;
+      aws --endpoint-url http://rustfs:9000 s3 mb s3://${S3_BUCKET_CLEAN:-nyc-clean} || true;
+      echo 'buckets ready'
+      "
+    restart: "no"
+    networks:
+      - spark-net
+
+  # Data Warehouse (exo2 branch 2 / exo3 / exo4)
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-nyc_dwh}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # creation.sql then insertion.sql run automatically on the FIRST start only
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+      - ./docs/references:/references:ro
+    restart: unless-stopped
+    networks:
+      - spark-net
+
+  # Optional DB web UI -> http://localhost:5050
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    profiles: ["tools"]
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    depends_on:
+      - postgres
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  pg-data:

@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+__marimo__/
+*.egg-info/
+
+# Secrets
+.env
+
+# Data (too big for git: re-download instead)
+data/**/*.parquet
+data/**/*.csv
+!data/**/.gitkeep
+exo5_ml_prediction_service/models/*
+!exo5_ml_prediction_service/models/.gitkeep
+
+# Scala / sbt / IDE
+target/
+project/target/
+project/project/
+.bsp/
+.bloop/
+.metals/
+.idea/
+.vscode/
+*.iml
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS
+.DS_Store
+Thumbs.db
