@@ -1,15 +1,26 @@
-ThisBuild / version := "0.1.0-SNAPSHOT"
 
-ThisBuild / scalaVersion := "2.13.17"
+ThisBuild / version := "0.1.0-SNAPSHOT"
+ThisBuild / scalaVersion := "2.13.18"
+
+val sparkVersion = "3.5.4"
+val hadoopVersion = "3.3.4"
 
 lazy val root = (project in file("."))
   .settings(
-    name := "exo2_data_ingestion"
-  )
+    name := "spark_data_integration",
+    libraryDependencies ++= Seq(
+      "org.apache.spark" %% "spark-core" % sparkVersion % "provided",
+      "org.apache.spark" %% "spark-sql"  % sparkVersion % "provided",
 
-// https://mvnrepository.com/artifact/org.apache.spark/spark-core
-libraryDependencies += "org.apache.spark" %% "spark-core" % "4.2.0"
-// https://mvnrepository.com/artifact/org.apache.spark/spark-sql
-libraryDependencies += "org.apache.spark" %% "spark-sql" % "4.2.0"
-// Source: https://mvnrepository.com/artifact/org.apache.spark/spark-hadoop-cloud
-libraryDependencies += "org.apache.spark" %% "spark-hadoop-cloud" % "4.2.0"
+      "org.apache.hadoop" % "hadoop-aws" % hadoopVersion,
+
+      "org.postgresql" % "postgresql" % "42.7.4",
+
+      "org.scalatest" %% "scalatest" % "3.2.19" % Test
+    ),
+    Test / fork := true,
+    Test / javaOptions ++= Seq(
+      "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
+      "-Xmx1g"
+    )
+  )
